@@ -32,17 +32,17 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-8 shadow-sm"
+        className="w-full max-w-sm rounded-xl border border-edge bg-surface p-8 shadow-sm"
       >
         <h1 className="mb-1 text-xl font-semibold">Paperclip</h1>
-        <p className="mb-6 text-sm text-zinc-500">Sales intelligence platform</p>
+        <p className="mb-6 text-sm text-muted">Sales intelligence platform</p>
         <label className="mb-2 block text-sm font-medium">
           Email
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-md border border-edge px-3 py-2 text-sm"
             required
           />
         </label>
@@ -52,15 +52,15 @@ export default function LoginPage() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm"
+            className="mt-1 w-full rounded-md border border-edge px-3 py-2 text-sm"
             required
           />
         </label>
-        {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+        {error && <p className="mb-3 text-sm text-danger">{error}</p>}
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md bg-indigo-600 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+          className="w-full rounded-md bg-primary py-2 text-sm font-medium text-white hover:bg-primary-hi disabled:opacity-50"
         >
           {busy ? "Signing in…" : "Sign in"}
         </button>

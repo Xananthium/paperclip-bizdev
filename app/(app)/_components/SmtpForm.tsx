@@ -49,11 +49,11 @@ export function SmtpForm() {
     }
   }
 
-  const input = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm";
+  const input = "mt-1 w-full rounded-md border border-edge px-3 py-2 text-sm";
   const field = "mb-3 block text-sm font-medium";
 
   return (
-    <form onSubmit={submit} className="max-w-md rounded-xl border border-zinc-200 bg-white p-5">
+    <form onSubmit={submit} className="max-w-md rounded-xl border border-edge bg-surface p-5">
       <h3 className="mb-4 font-medium">Add SMTP connection</h3>
       <label className={field}>
         From email
@@ -106,9 +106,9 @@ export function SmtpForm() {
             onChange={(e) => setForm({ ...form, imapPort: Number(e.target.value) })} />
         </label>
       </div>
-      {error && <p className="mb-3 text-sm text-red-600">{String(error)}</p>}
+      {error && <p className="mb-3 text-sm text-danger">{String(error)}</p>}
       <button type="submit" disabled={busy}
-        className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
         {busy ? "Testing…" : "Connect"}
       </button>
     </form>

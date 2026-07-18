@@ -36,7 +36,7 @@ export function BrandingForm({ initial }: Props) {
   }
 
   const field = "mb-4 block text-sm font-medium";
-  const input = "mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm";
+  const input = "mt-1 w-full rounded-md border border-edge px-3 py-2 text-sm";
 
   return (
     <form onSubmit={submit} className="max-w-md">
@@ -89,7 +89,7 @@ export function BrandingForm({ initial }: Props) {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {saved ? "Saved ✓" : busy ? "Saving…" : "Save"}
       </button>

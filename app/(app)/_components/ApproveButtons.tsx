@@ -19,14 +19,14 @@ export function ApproveButtons({ emailId }: { emailId: string }) {
       <button
         onClick={() => act("approve")}
         disabled={busy}
-        className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-500 disabled:opacity-50"
+        className="rounded-md bg-teal px-3 py-1.5 text-sm font-medium text-white hover:bg-teal/80 disabled:opacity-50"
       >
         Approve &amp; send
       </button>
       <button
         onClick={() => act("cancel")}
         disabled={busy}
-        className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+        className="rounded-md border border-edge px-3 py-1.5 text-sm text-ink/70 hover:bg-raised disabled:opacity-50"
       >
         Cancel
       </button>

@@ -28,7 +28,7 @@ export function StageSelect({ leadId, stage }: { leadId: string; stage: string }
       value={stage}
       disabled={busy}
       onChange={(e) => change(e.target.value)}
-      className="rounded-md border border-zinc-300 px-2 py-1 text-sm"
+      className="rounded-md border border-edge px-2 py-1 text-sm"
     >
       {STAGES.map((s) => (
         <option key={s} value={s}>

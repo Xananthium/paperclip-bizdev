@@ -28,12 +28,12 @@ export function NoteForm({ leadId }: { leadId: string }) {
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Add a note…"
-        className="flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm"
+        className="flex-1 rounded-md border border-edge px-3 py-2 text-sm"
       />
       <button
         type="submit"
         disabled={busy}
-        className="rounded-md bg-zinc-800 px-3 py-2 text-sm text-white disabled:opacity-50"
+        className="rounded-md bg-primary px-3 py-2 text-sm text-white disabled:opacity-50"
       >
         Add
       </button>

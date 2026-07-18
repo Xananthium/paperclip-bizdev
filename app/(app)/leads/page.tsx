@@ -8,16 +8,16 @@ import { leads, schools } from "@/db/schema";
 export const dynamic = "force-dynamic";
 
 const STAGE_COLORS: Record<string, string> = {
-  new: "bg-zinc-100 text-zinc-600",
-  crawled: "bg-sky-100 text-sky-700",
-  qualified: "bg-amber-100 text-amber-700",
-  contacts_found: "bg-amber-100 text-amber-700",
-  drafted: "bg-purple-100 text-purple-700",
-  approved: "bg-indigo-100 text-indigo-700",
-  sent: "bg-blue-100 text-blue-700",
-  replied: "bg-green-100 text-green-700",
-  won: "bg-green-200 text-green-800",
-  lost: "bg-red-100 text-red-700",
+  new: "bg-raised text-ink/70",
+  crawled: "bg-primary/15 text-primary-hi",
+  qualified: "bg-amber/15 text-amber",
+  contacts_found: "bg-amber/15 text-amber",
+  drafted: "bg-magenta/15 text-magenta",
+  approved: "bg-primary/25 text-primary-hi",
+  sent: "bg-teal/15 text-teal",
+  replied: "bg-teal/25 text-teal",
+  won: "bg-teal/35 text-teal",
+  lost: "bg-danger/15 text-danger",
 };
 
 export default async function LeadsPage() {
@@ -44,9 +44,9 @@ export default async function LeadsPage() {
   return (
     <div>
       <h1 className="mb-6 text-2xl font-semibold">Leads</h1>
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-edge bg-surface">
         <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-500">
+          <thead className="bg-raised/40 text-left text-muted">
             <tr>
               <th className="px-4 py-2">School</th>
               <th className="px-4 py-2">Type</th>
@@ -58,9 +58,9 @@ export default async function LeadsPage() {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-t border-zinc-100 hover:bg-zinc-50">
+              <tr key={row.id} className="border-t border-edge/60 hover:bg-raised">
                 <td className="px-4 py-2">
-                  <Link href={`/leads/${row.id}`} className="font-medium text-indigo-600 hover:underline">
+                  <Link href={`/leads/${row.id}`} className="font-medium text-primary-hi hover:underline">
                     {row.schoolName}
                   </Link>
                 </td>
@@ -72,12 +72,12 @@ export default async function LeadsPage() {
                     {row.stage}
                   </span>
                 </td>
-                <td className="px-4 py-2 text-zinc-500">{row.crawlStatus}</td>
+                <td className="px-4 py-2 text-muted">{row.crawlStatus}</td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-muted/70">
                   No leads yet.
                 </td>
               </tr>

@@ -66,18 +66,18 @@ export default async function DashboardPage() {
         {tiles.map((tile) => (
           <div
             key={tile.label}
-            className="rounded-xl border border-zinc-200 bg-white p-4"
+            className="rounded-xl border border-edge bg-surface p-4"
           >
             <div className="text-2xl font-semibold">{tile.value}</div>
-            <div className="text-sm text-zinc-500">{tile.label}</div>
+            <div className="text-sm text-muted">{tile.label}</div>
           </div>
         ))}
       </div>
 
       <h2 className="mb-3 text-lg font-medium">Top prospects</h2>
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-edge bg-surface">
         <table className="w-full text-sm">
-          <thead className="bg-zinc-50 text-left text-zinc-500">
+          <thead className="bg-raised/40 text-left text-muted">
             <tr>
               <th className="px-4 py-2">School</th>
               <th className="px-4 py-2">State</th>
@@ -87,9 +87,9 @@ export default async function DashboardPage() {
           </thead>
           <tbody>
             {topProspects.map((p) => (
-              <tr key={p.id} className="border-t border-zinc-100">
+              <tr key={p.id} className="border-t border-edge/60">
                 <td className="px-4 py-2">
-                  <Link href={`/leads/${p.id}`} className="text-indigo-600 hover:underline">
+                  <Link href={`/leads/${p.id}`} className="text-primary-hi hover:underline">
                     {p.schoolName}
                   </Link>
                 </td>
@@ -100,7 +100,7 @@ export default async function DashboardPage() {
             ))}
             {topProspects.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                <td colSpan={4} className="px-4 py-8 text-center text-muted/70">
                   No leads yet — import schools (pnpm import:csv) then run the pipeline.
                 </td>
               </tr>

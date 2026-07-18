@@ -1,9 +1,124 @@
 @import "tailwindcss";
 
+/* ————— Apex Dark: night-race telemetry —————
+   Base palette from the reference smoke image: deep violet-black with
+   luminous violet / teal / amber / magenta. Every color is a token so a
+   tenant's branding.theme can override any of them (white-label). */
 :root {
-  --brand: #4f46e5;
+  --bg: #0c0a14;            /* tarmac */
+  --surface: #141020;       /* card */
+  --raised: #1d1730;        /* hover / inset */
+  --edge: #2a2242;          /* borders */
+  --ink: #ece8f8;           /* primary text */
+  --muted: #8d84a8;         /* secondary text */
+
+  --primary: #8b5cf6;       /* electric violet */
+  --primary-hi: #a78bfa;
+  --teal: #2dd4bf;          /* signals / success */
+  --amber: #fbbf24;         /* score / warm highlight */
+  --magenta: #f472b6;       /* hot leads / alerts */
+  --danger: #fb7185;
+
+  --glow-primary: 0 0 24px rgba(139, 92, 246, 0.25);
+  --glow-teal: 0 0 20px rgba(45, 212, 191, 0.18);
+}
+
+@theme inline {
+  --color-base: var(--bg);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hi: var(--primary-hi);
+  --color-teal: var(--teal);
+  --color-amber: var(--amber);
+  --color-magenta: var(--magenta);
+  --color-danger: var(--danger);
+  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  /* faint smoke-nebula atmosphere */
+  background-image:
+    radial-gradient(1100px 500px at 85% -10%, rgba(139, 92, 246, 0.09), transparent 60%),
+    radial-gradient(900px 420px at -10% 30%, rgba(45, 212, 191, 0.05), transparent 55%),
+    radial-gradient(700px 380px at 60% 110%, rgba(244, 114, 182, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.4);
+}
+
+/* Native form controls in the dark cockpit */
+input, select, textarea {
+  background: var(--raised);
+  color: var(--ink);
+  color-scheme: dark;
+}
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+
+/* Glow helpers */
+.glow-primary { box-shadow: var(--glow-primary); }
+.glow-teal { box-shadow: var(--glow-teal); }
+
+/* Speed-lines: the racing motif used on live/loading elements */
+@keyframes speedline {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(320%); }
+}
+.speedline {
+  position: relative;
+  overflow: hidden;
+}
+.speedline::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    rgba(139, 92, 246, 0.16) 45%,
+    rgba(45, 212, 191, 0.12) 55%,
+    transparent
+  );
+  animation: speedline 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Live-dot pulse for the activity feed */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.5); }
+  50% { opacity: 0.6; box-shadow: 0 0 0 6px rgba(45, 212, 191, 0); }
+}
+.live-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
+/* Feed rows slide in like passing cars */
+@keyframes feed-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.feed-in {
+  animation: feed-in 0.35s ease-out both;
 }

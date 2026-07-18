@@ -18,8 +18,8 @@ export default async function BrandingSettingsPage() {
   return (
     <div>
       <div className="mb-6 flex gap-4 text-sm">
-        <span className="font-medium text-indigo-600">Branding</span>
-        <Link href="/settings/email" className="text-zinc-500 hover:underline">
+        <span className="font-medium text-primary-hi">Branding</span>
+        <Link href="/settings/email" className="text-muted hover:underline">
           Email connections
         </Link>
       </div>

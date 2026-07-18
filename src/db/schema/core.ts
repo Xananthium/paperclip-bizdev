@@ -11,6 +11,11 @@ export interface TenantBranding {
   productName?: string;
   logoUrl?: string;
   primaryColor?: string;
+  postalAddress?: string;
+  /** White-label theme: CSS-variable overrides keyed WITHOUT the leading
+   * "--" (e.g. { primary: "#ff4d00", teal: "#00e0ff" }). Injected by the
+   * app layout; a future theme-builder GUI writes here. */
+  theme?: Record<string, string>;
 }
 
 export interface TenantSettings {
