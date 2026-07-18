@@ -1,0 +1,5 @@
+allowBuilds:
+  '@embedded-postgres/darwin-arm64': true
+  embedded-postgres: true
+  esbuild: true
+  sharp: true
