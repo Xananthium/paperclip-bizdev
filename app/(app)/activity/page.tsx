@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
 import { ActivityFeed } from "../_components/ActivityFeed";
 import { ResearchForm } from "../_components/ResearchForm";
+import { DiscoverForm } from "../_components/DiscoverForm";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function ActivityPage() {
         Watch the research engine work — every crawl, signal, contact and
         decision, as it happens.
       </p>
+      <DiscoverForm />
       <ResearchForm />
       <ActivityFeed />
     </div>

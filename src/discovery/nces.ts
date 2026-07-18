@@ -1,0 +1,121 @@
+/** Autonomous school discovery from the federal IPEDS directory (NCES).
+ *
+ * The Urban Institute API mirrors the directory but ships EMPTY website
+ * columns in every vintage (verified 2016-2022), so we use the official
+ * IPEDS HD file instead: public data, one small zip, includes WEBADDR for
+ * every US institution. Downloaded once and cached under .data/nces/.
+ *
+ * High-school discovery via the CCD directory file is a follow-up (its
+ * download URLs change per release year); HS lists arrive via CSV import
+ * meanwhile. */
+import { createWriteStream, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import path from "node:path";
+
+const execFileAsync = promisify(execFile);
+
+const DATA_DIR = path.join(process.cwd(), ".data/nces");
+const HD_YEAR = 2023;
+const HD_ZIP_URL = `https://nces.ed.gov/ipeds/datacenter/data/HD${HD_YEAR}.zip`;
+const HD_CSV = path.join(DATA_DIR, `hd${HD_YEAR}.csv`);
+
+export interface DiscoveredSchool {
+  name: string;
+  city: string | null;
+  state: string;
+  websiteUrl: string;
+  ncesId: string;
+}
+
+function splitCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') inQuotes = false;
+      else current += ch;
+    } else if (ch === '"') inQuotes = true;
+    else if (ch === ",") {
+      cells.push(current);
+      current = "";
+    } else current += ch;
+  }
+  cells.push(current);
+  return cells.map((c) => c.trim());
+}
+
+async function ensureHdFile(): Promise<void> {
+  if (existsSync(HD_CSV)) return;
+  mkdirSync(DATA_DIR, { recursive: true });
+  const zipPath = path.join(DATA_DIR, `HD${HD_YEAR}.zip`);
+
+  const res = await fetch(HD_ZIP_URL, {
+    headers: { "User-Agent": "PaperclipBot/0.1 (bizdev research; data import)" },
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) throw new Error(`IPEDS download failed: HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  await new Promise<void>((resolve, reject) => {
+    const out = createWriteStream(zipPath);
+    out.on("error", reject);
+    out.on("finish", () => resolve());
+    out.end(buf);
+  });
+  await execFileAsync("unzip", ["-o", "-LL", zipPath, "-d", DATA_DIR]);
+  if (!existsSync(HD_CSV)) {
+    throw new Error(`IPEDS zip extracted but ${HD_CSV} not found`);
+  }
+}
+
+function normalizeUrl(raw: string): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  if (!cleaned || cleaned.length < 4 || !cleaned.includes(".")) return null;
+  try {
+    return new URL(`https://${cleaned}`).toString();
+  } catch {
+    return null;
+  }
+}
+
+/** All colleges in a state (2-letter code) that have a website on file. */
+export async function discoverColleges(state: string): Promise<DiscoveredSchool[]> {
+  await ensureHdFile();
+  // IPEDS HD is latin1-encoded; a few institution names have accents.
+  // Strip the UTF-8 BOM that precedes the first header column.
+  const text = readFileSync(HD_CSV, "latin1").replace(/^﻿|^\xEF\xBB\xBF/, "");
+  const lines = text.split(/\r?\n/).filter((l) => l.trim());
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const col = (name: string) => headers.indexOf(name);
+  const iName = col("instnm");
+  const iCity = col("city");
+  const iState = col("stabbr");
+  const iWeb = col("webaddr");
+  const iId = col("unitid");
+  if ([iName, iCity, iState, iWeb, iId].some((i) => i < 0)) {
+    throw new Error("IPEDS HD columns not found — file format changed?");
+  }
+
+  const wanted = state.toUpperCase();
+  const out: DiscoveredSchool[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = splitCsvLine(line);
+    if ((cells[iState] ?? "").toUpperCase() !== wanted) continue;
+    const websiteUrl = normalizeUrl(cells[iWeb] ?? "");
+    if (!websiteUrl) continue;
+    out.push({
+      name: cells[iName],
+      city: cells[iCity] || null,
+      state: wanted,
+      websiteUrl,
+      ncesId: cells[iId],
+    });
+  }
+  return out;
+}

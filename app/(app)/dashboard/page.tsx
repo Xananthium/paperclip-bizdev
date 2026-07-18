@@ -47,13 +47,13 @@ export default async function DashboardPage() {
   ]);
 
   const tiles = [
-    { label: "Schools", value: schoolCount?.c ?? 0 },
-    { label: "Qualified leads", value: qualified?.c ?? 0 },
-    { label: "Emails sent", value: sent?.c ?? 0 },
-    { label: "Opened (approx)", value: opened?.c ?? 0 },
-    { label: "Replies", value: replied?.c ?? 0 },
-    { label: "Awaiting approval", value: pendingApproval?.c ?? 0 },
-    { label: "Jobs queued", value: pendingJobs?.c ?? 0 },
+    { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
+    { label: "Qualified leads", value: qualified?.c ?? 0, href: "/leads?min_score=30" },
+    { label: "Emails sent", value: sent?.c ?? 0, href: "/leads?stage=sent" },
+    { label: "Opened (approx)", value: opened?.c ?? 0, href: "/leads?stage=sent" },
+    { label: "Replies", value: replied?.c ?? 0, href: "/leads?stage=replied" },
+    { label: "Awaiting approval", value: pendingApproval?.c ?? 0, href: "/approvals" },
+    { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
   ];
 
   return (
@@ -65,13 +65,14 @@ export default async function DashboardPage() {
 
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {tiles.map((tile) => (
-          <div
+          <Link
             key={tile.label}
-            className="rounded-xl border border-edge bg-surface p-4"
+            href={tile.href}
+            className="rounded-xl border border-edge bg-surface p-4 transition-colors hover:border-primary/60 hover:bg-raised"
           >
             <div className="text-2xl font-semibold">{tile.value}</div>
             <div className="text-sm text-muted">{tile.label}</div>
-          </div>
+          </Link>
         ))}
       </div>
 
