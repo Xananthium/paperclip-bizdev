@@ -1,0 +1,111 @@
+/** Generic SMTP provider (nodemailer) — the universal fallback: works with
+ * Yahoo, custom domains, Workspace app passwords, anything with SMTP.
+ * Reply polling via IMAP (imapflow) when imap settings are configured. */
+import nodemailer from "nodemailer";
+import { ImapFlow } from "imapflow";
+import type {
+  EmailConnection,
+  EmailProvider,
+  InboundReply,
+  OutboundMessage,
+  SendResult,
+  SmtpCredentials,
+} from "./types";
+import { decryptCredentials } from "./crypto";
+
+function transportFor(creds: SmtpCredentials) {
+  return nodemailer.createTransport({
+    host: creds.host,
+    port: creds.port,
+    secure: creds.secure,
+    auth: { user: creds.user, pass: creds.pass },
+  });
+}
+
+async function testConnection(
+  conn: EmailConnection,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
+    await transportFor(creds).verify();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+async function send(
+  conn: EmailConnection,
+  msg: OutboundMessage,
+): Promise<SendResult> {
+  const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
+  const transport = transportFor(creds);
+  const info = await transport.sendMail({
+    from: conn.fromName
+      ? { name: conn.fromName, address: conn.fromEmail }
+      : conn.fromEmail,
+    to: msg.to,
+    subject: msg.subject,
+    text: msg.text,
+    html: msg.html,
+    headers: msg.headers,
+    inReplyTo: msg.inReplyTo,
+    references: msg.inReplyTo,
+  });
+  return {
+    providerMessageId: info.messageId ?? "",
+    messageIdHeader: info.messageId ?? "",
+  };
+}
+
+async function pollReplies(
+  conn: EmailConnection,
+  since: Date,
+): Promise<InboundReply[]> {
+  const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
+  if (!creds.imap) return [];
+
+  const client = new ImapFlow({
+    host: creds.imap.host,
+    port: creds.imap.port,
+    secure: creds.imap.secure,
+    auth: { user: creds.user, pass: creds.pass },
+    logger: false,
+  });
+
+  const replies: InboundReply[] = [];
+  await client.connect();
+  try {
+    const lock = await client.getMailboxLock("INBOX");
+    try {
+      for await (const msg of client.fetch(
+        { since },
+        { envelope: true, bodyStructure: false, source: false },
+      )) {
+        const env = msg.envelope;
+        if (!env) continue;
+        const inReplyTo = env.inReplyTo?.trim();
+        if (!inReplyTo) continue; // only threaded replies matter here
+        replies.push({
+          inReplyToMessageId: inReplyTo,
+          from: env.from?.[0]?.address ?? "",
+          subject: env.subject ?? undefined,
+          snippet: env.subject ?? "",
+          receivedAt: env.date ?? new Date(),
+        });
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => {});
+  }
+  return replies;
+}
+
+export const smtpProvider: EmailProvider = {
+  type: "smtp",
+  testConnection,
+  send,
+  pollReplies,
+};
