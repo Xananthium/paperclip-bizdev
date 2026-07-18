@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getAuth } from "@/auth/session";
 import { BrandingForm } from "../../_components/BrandingForm";
+import { SettingsNav } from "../_components/SettingsNav";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +17,7 @@ export default async function BrandingSettingsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex gap-4 text-sm">
-        <span className="font-medium text-primary-hi">Branding</span>
-        <Link href="/settings/email" className="text-muted hover:underline">
-          Email connections
-        </Link>
-      </div>
+      <SettingsNav active="/settings/branding" />
       <h1 className="mb-6 text-2xl font-semibold">Branding &amp; limits</h1>
       <BrandingForm
         initial={{

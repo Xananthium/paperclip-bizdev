@@ -5,6 +5,7 @@ import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { leads, schools, emails, jobs } from "@/db/schema";
 import { RunPipelineButton } from "../_components/RunPipelineButton";
+import { ActivityFeed } from "../_components/ActivityFeed";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,16 @@ export default async function DashboardPage() {
             <div className="text-sm text-muted">{tile.label}</div>
           </div>
         ))}
+      </div>
+
+      <div className="mb-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-medium">Live now</h2>
+          <Link href="/activity" className="text-sm text-primary-hi hover:underline">
+            Full activity →
+          </Link>
+        </div>
+        <ActivityFeed compact />
       </div>
 
       <h2 className="mb-3 text-lg font-medium">Top prospects</h2>

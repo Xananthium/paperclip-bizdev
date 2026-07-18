@@ -6,6 +6,7 @@ import { leads, schools, contacts, signals, signalDefs, emails, notes } from "@/
 import { NoteForm } from "../../_components/NoteForm";
 import { StageSelect } from "../../_components/StageSelect";
 import { ApproveButtons } from "../../_components/ApproveButtons";
+import { ActivityFeed } from "../../_components/ActivityFeed";
 
 export const dynamic = "force-dynamic";
 
@@ -151,6 +152,11 @@ export default async function LeadDetailPage({
           </div>
         ))}
         {emailRows.length === 0 && <p className="text-sm text-muted/70">No emails yet.</p>}
+      </div>
+
+      <h2 className="mb-2 text-lg font-medium">Research history</h2>
+      <div className="mb-6">
+        <ActivityFeed schoolId={school.id} compact />
       </div>
 
       <h2 className="mb-2 text-lg font-medium">Notes</h2>

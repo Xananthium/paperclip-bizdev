@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { emailConnections } from "@/db/schema";
 import { SmtpForm } from "../../_components/SmtpForm";
+import { SettingsNav } from "../_components/SettingsNav";
 
 export const dynamic = "force-dynamic";
 
@@ -19,12 +19,7 @@ export default async function EmailSettingsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex gap-4 text-sm">
-        <Link href="/settings/branding" className="text-muted hover:underline">
-          Branding
-        </Link>
-        <span className="font-medium text-primary-hi">Email connections</span>
-      </div>
+      <SettingsNav active="/settings/email" />
       <h1 className="mb-2 text-2xl font-semibold">Email connections</h1>
       <p className="mb-6 max-w-xl text-sm text-muted">
         Outreach sends from YOUR account and domain — Gmail/Workspace via

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { CommandBar } from "./_components/CommandBar";
 
 export default async function AppLayout({
   children,
@@ -56,6 +57,7 @@ export default async function AppLayout({
         </div>
       </aside>
       <main className="flex-1 p-8">{children}</main>
+      <CommandBar />
     </div>
   );
 }

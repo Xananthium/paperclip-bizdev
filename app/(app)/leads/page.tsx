@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, ilike } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { leads, schools } from "@/db/schema";
@@ -20,9 +20,23 @@ const STAGE_COLORS: Record<string, string> = {
   lost: "bg-danger/15 text-danger",
 };
 
-export default async function LeadsPage() {
+export default async function LeadsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; state?: string; stage?: string; min_score?: string }>;
+}) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const params = await searchParams;
+
+  const conditions = [eq(leads.tenantId, auth.tenant.id)];
+  if (params.q) conditions.push(ilike(schools.name, `%${params.q}%`));
+  if (params.state) conditions.push(ilike(schools.state, params.state));
+  if (params.stage) conditions.push(eq(leads.stage, params.stage as never));
+  const minScore = Number(params.min_score);
+  if (Number.isFinite(minScore) && params.min_score) conditions.push(gte(leads.score, minScore));
+
+  const filtered = Boolean(params.q || params.state || params.stage || params.min_score);
 
   const rows = await db
     .select({
@@ -37,13 +51,20 @@ export default async function LeadsPage() {
     })
     .from(leads)
     .innerJoin(schools, eq(leads.schoolId, schools.id))
-    .where(eq(leads.tenantId, auth.tenant.id))
+    .where(and(...conditions))
     .orderBy(desc(leads.score), desc(leads.updatedAt))
     .limit(500);
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-semibold">Leads</h1>
+      <div className="mb-6 flex items-center gap-3">
+        <h1 className="text-2xl font-semibold">Leads</h1>
+        {filtered && (
+          <Link href="/leads" className="rounded-full bg-primary/15 px-3 py-1 text-xs text-primary-hi hover:bg-primary/25">
+            filtered — clear ✕
+          </Link>
+        )}
+      </div>
       <div className="overflow-hidden rounded-xl border border-edge bg-surface">
         <table className="w-full text-sm">
           <thead className="bg-raised/40 text-left text-muted">
