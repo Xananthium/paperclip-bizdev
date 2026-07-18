@@ -7,6 +7,9 @@ interface Props {
   initial: {
     productName: string;
     primaryColor: string;
+    accentTeal: string;
+    accentAmber: string;
+    accentMagenta: string;
     postalAddress: string;
     dailySendCap: number;
     draftScoreThreshold: number;
@@ -38,25 +41,44 @@ export function BrandingForm({ initial }: Props) {
   const field = "mb-4 block text-sm font-medium";
   const input = "mt-1 w-full rounded-md border border-edge px-3 py-2 text-sm";
 
+  const colorField = (label: string, key: "primaryColor" | "accentTeal" | "accentAmber" | "accentMagenta") => (
+    <label className="flex flex-col items-center gap-2 text-xs text-muted">
+      <input
+        type="color"
+        value={form[key]}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
+        className="h-12 w-12 cursor-pointer rounded-full border-2 border-edge bg-transparent p-0.5"
+        style={{ boxShadow: `0 0 14px ${form[key]}55` }}
+      />
+      {label}
+    </label>
+  );
+
   return (
     <form onSubmit={submit} className="max-w-md">
       <label className={field}>
-        Product name (white-label)
+        Product name
         <input
           className={input}
           value={form.productName}
           onChange={(e) => setForm({ ...form, productName: e.target.value })}
         />
       </label>
-      <label className={field}>
-        Primary color
-        <input
-          className={input}
-          value={form.primaryColor}
-          onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-          placeholder="#4f46e5"
-        />
-      </label>
+
+      <div className="mb-4">
+        <span className="text-sm font-medium">Brand colors</span>
+        <p className="mb-2 text-xs text-muted">
+          Click a swatch to open the color wheel — changes apply across the
+          whole app when you save.
+        </p>
+        <div className="flex gap-5 rounded-xl border border-edge bg-surface p-4">
+          {colorField("Primary", "primaryColor")}
+          {colorField("Success", "accentTeal")}
+          {colorField("Highlight", "accentAmber")}
+          {colorField("Alerts", "accentMagenta")}
+        </div>
+      </div>
+
       <label className={field}>
         Postal address (required in outreach footers — CAN-SPAM)
         <input

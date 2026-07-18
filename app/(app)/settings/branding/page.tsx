@@ -22,7 +22,10 @@ export default async function BrandingSettingsPage() {
       <BrandingForm
         initial={{
           productName: branding.productName ?? "Paperclip",
-          primaryColor: branding.primaryColor ?? "#4f46e5",
+          primaryColor: auth.tenant.branding.theme?.primary ?? "#8b5cf6",
+          accentTeal: auth.tenant.branding.theme?.teal ?? "#2dd4bf",
+          accentAmber: auth.tenant.branding.theme?.amber ?? "#fbbf24",
+          accentMagenta: auth.tenant.branding.theme?.magenta ?? "#f472b6",
           postalAddress: branding.postalAddress ?? "",
           dailySendCap: auth.tenant.settings.dailySendCap ?? 25,
           draftScoreThreshold: auth.tenant.settings.draftScoreThreshold ?? 30,

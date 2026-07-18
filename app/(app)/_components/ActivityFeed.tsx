@@ -43,9 +43,15 @@ export function ActivityFeed({
   const [paused, setPaused] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const lastIdRef = useRef<string | null>(null);
+  const seenRef = useRef<Set<string>>(new Set());
+  const inFlightRef = useRef(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const poll = useCallback(async () => {
+    // Guard against overlapping polls (StrictMode double-effects, slow
+    // networks) — without this the feed shows duplicate rows.
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     const params = new URLSearchParams();
     if (lastIdRef.current) params.set("after", lastIdRef.current);
     if (schoolId) params.set("schoolId", schoolId);
@@ -53,9 +59,11 @@ export function ActivityFeed({
       const res = await fetch(`/api/activity?${params}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { events: ActivityEvent[] };
-      if (data.events.length > 0) {
-        lastIdRef.current = data.events[data.events.length - 1].id;
-        setEvents((prev) => [...prev, ...data.events].slice(-300));
+      const fresh = data.events.filter((e) => !seenRef.current.has(e.id));
+      if (fresh.length > 0) {
+        for (const e of fresh) seenRef.current.add(e.id);
+        lastIdRef.current = fresh[fresh.length - 1].id;
+        setEvents((prev) => [...prev, ...fresh].slice(-300));
         // pin to bottom like a terminal
         requestAnimationFrame(() => {
           boxRef.current?.scrollTo({ top: boxRef.current.scrollHeight });
@@ -64,6 +72,8 @@ export function ActivityFeed({
       setLoaded(true);
     } catch {
       // transient network errors — next tick retries
+    } finally {
+      inFlightRef.current = false;
     }
   }, [schoolId]);
 
