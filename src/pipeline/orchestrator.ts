@@ -8,6 +8,7 @@ import type { z } from "zod";
 import { db } from "@/db/client";
 import { needleDecisions } from "@/db/schema";
 import { getRoutingAdapter } from "@/adapters/ai/registry";
+import { emitActivity } from "@/activity/emit";
 import type { ToolSpec } from "@/adapters/ai/types";
 
 export interface Decision<TName extends string> {
@@ -19,6 +20,8 @@ export interface Decision<TName extends string> {
 export async function decideTool<TName extends string>(input: {
   jobId?: string;
   tenantId: string;
+  /** For the activity feed. */
+  schoolId?: string;
   routingAdapterId: string | undefined;
   stateSummary: string;
   specs: ToolSpec[];
@@ -60,5 +63,14 @@ export async function decideTool<TName extends string>(input: {
     fallbackTool: chosen ? null : input.fallback,
   });
 
-  return chosen ?? { tool: input.fallback, args: {}, viaAI: false };
+  const decision = chosen ?? { tool: input.fallback, args: {}, viaAI: false };
+  await emitActivity(
+    input.tenantId,
+    "needle_decision",
+    decision.viaAI
+      ? `Needle chose: ${decision.tool.replace(/_/g, " ")}`
+      : `Fallback route: ${decision.tool.replace(/_/g, " ")} (Needle: ${result.reason})`,
+    { schoolId: input.schoolId, meta: { viaAI: decision.viaAI, reason: result.reason } },
+  );
+  return decision;
 }

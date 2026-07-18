@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { leads } from "@/db/schema";
 import { scoreSchool } from "@/scoring/engine";
 import { enqueueJob, type Job } from "@/worker/queue";
+import { emitActivity } from "@/activity/emit";
 import { ensureLead, getSchool } from "./shared";
 
 export async function scoreLeadStep(job: Job): Promise<void> {
@@ -19,6 +20,11 @@ export async function scoreLeadStep(job: Job): Promise<void> {
     .where(eq(leads.id, lead.id));
 
   console.log(`[score_lead] ${school.name}: ${score}`);
+  await emitActivity(job.tenantId, "lead_scored", `${school.name} scored ${score}/100`, {
+    schoolId: school.id,
+    leadId: lead.id,
+    meta: { score, signals: breakdown.filter((b) => b.weight > 0).map((b) => b.label) },
+  });
 
   await enqueueJob(job.tenantId, "build_summary", { schoolId: school.id }, {
     dedupeKey: `build_summary:${school.id}`,

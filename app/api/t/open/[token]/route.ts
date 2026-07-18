@@ -3,6 +3,7 @@
 import { eq, isNull, and } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailEvents } from "@/db/schema";
+import { emitActivity } from "@/activity/emit";
 
 const PIXEL = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
@@ -25,6 +26,9 @@ export async function GET(
           .update(emails)
           .set({ openedAt: new Date() })
           .where(and(eq(emails.id, email.id), isNull(emails.openedAt)));
+        await emitActivity(email.tenantId, "email_opened", `Email opened (approx): "${email.subject}"`, {
+          leadId: email.leadId,
+        });
       }
       await db.insert(emailEvents).values({ emailId: email.id, type: "open" });
     }

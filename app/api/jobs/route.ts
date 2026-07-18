@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { jobs } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { enqueueJob } from "@/worker/queue";
+import { emitActivity } from "@/activity/emit";
 
 export const GET = withAuth(async (_req, auth) => {
   const counts = await db
@@ -32,5 +33,6 @@ export const POST = withAuth(async (req, auth) => {
   await enqueueJob(auth.tenant.id, "discover_schools", {}, {
     dedupeKey: `discover_schools:${auth.tenant.id}:${Date.now()}`,
   });
+  await emitActivity(auth.tenant.id, "pipeline_kicked", "Pipeline started — researching all pending schools");
   return NextResponse.json({ ok: true });
 });

@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import { requireEmailProvider } from "@/adapters/email/registry";
 import { enqueueJob, type Job } from "@/worker/queue";
+import { emitActivity } from "@/activity/emit";
 import { getTenant, setLeadStage } from "./shared";
 
 export async function sendEmailStep(job: Job): Promise<void> {
@@ -130,4 +131,8 @@ export async function sendEmailStep(job: Job): Promise<void> {
     dedupeKey: `track_followup:${email.id}`,
   });
   console.log(`[send_email] sent to ${contact.email}`);
+  await emitActivity(job.tenantId, "email_sent", `Email sent to ${contact.name ?? contact.email}`, {
+    leadId: email.leadId,
+    meta: { subject: email.subject },
+  });
 }

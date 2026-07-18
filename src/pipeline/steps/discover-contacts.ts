@@ -120,6 +120,7 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   const decision = await decideTool<EnrichmentToolName>({
     jobId: job.id,
     tenantId: job.tenantId,
+    schoolId: school.id,
     routingAdapterId: tenant.settings.routingAdapter,
     stateSummary,
     specs: enrichmentToolSpecs,

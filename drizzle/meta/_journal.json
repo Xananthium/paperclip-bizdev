@@ -8,6 +8,13 @@
       "when": 1784404382867,
       "tag": "0000_gigantic_shockwave",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1784411659950,
+      "tag": "0001_blue_bushwacker",
+      "breakpoints": true
     }
   ]
 }

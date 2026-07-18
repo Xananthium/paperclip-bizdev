@@ -4,6 +4,7 @@ import { eq, and } from "drizzle-orm";
 import { db } from "@/db/client";
 import { leads, contacts } from "@/db/schema";
 import { enqueueJob, type Job } from "@/worker/queue";
+import { emitActivity } from "@/activity/emit";
 import { ensureLead, getSchool, getTenant, sendableContact } from "./shared";
 
 export async function buildSummaryStep(job: Job): Promise<void> {
@@ -40,6 +41,10 @@ export async function buildSummaryStep(job: Job): Promise<void> {
     .update(leads)
     .set({ summary: parts.join(" "), updatedAt: new Date() })
     .where(eq(leads.id, lead.id));
+  await emitActivity(job.tenantId, "summary_built", `Research summary ready for ${school.name}`, {
+    schoolId: school.id,
+    leadId: lead.id,
+  });
 
   // Guards: only draft when the lead clears the tenant's score threshold AND
   // a verbatim-scraped (sendable) contact exists.

@@ -6,6 +6,7 @@ import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emailConnections, emails, emailEvents, leads, suppressions, contacts } from "@/db/schema";
 import { requireEmailProvider } from "@/adapters/email/registry";
+import { emitActivity } from "@/activity/emit";
 
 const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 7;
 
@@ -86,6 +87,10 @@ export async function pollRepliesOnce(): Promise<void> {
               and(eq(leads.id, sent.leadId), ne(leads.stage, "won"), ne(leads.stage, "lost")),
             );
           console.log(`[reply-poller] reply from ${reply.from}`);
+          await emitActivity(conn.tenantId, "email_replied", `Reply received from ${reply.from}`, {
+            leadId: sent.leadId,
+            meta: { snippet: reply.snippet.slice(0, 200) },
+          });
         }
       }
 

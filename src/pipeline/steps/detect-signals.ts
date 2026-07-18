@@ -6,6 +6,7 @@ import { db } from "@/db/client";
 import { pages, signals } from "@/db/schema";
 import { domainOf } from "@/crawler/fetch";
 import { enqueueJob, type Job } from "@/worker/queue";
+import { emitActivity } from "@/activity/emit";
 import { ensureLead, getPack, getPackSignalDefs, getSchool, setLeadStage } from "./shared";
 
 const EVIDENCE_CONTEXT_CHARS = 160;
@@ -66,6 +67,14 @@ export async function detectSignalsStep(job: Job): Promise<void> {
           .onConflictDoNothing()
           .returning({ id: signals.id });
         detected += inserted.length;
+        if (inserted.length > 0) {
+          await emitActivity(
+            job.tenantId,
+            "signal_detected",
+            `Signal: ${def.label} — “…${match.slice(0, 100)}…”`,
+            { schoolId: school.id, meta: { sourceUrl: page.url, signal: def.key } },
+          );
+        }
       }
     }
   }

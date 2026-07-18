@@ -104,11 +104,13 @@ export interface CrawlResult {
   failures: number;
 }
 
-/** Sitemap-first, priority-pattern site crawl, capped at maxPages. */
+/** Sitemap-first, priority-pattern site crawl, capped at maxPages.
+ * onPage fires per successfully-fetched page (used for the activity feed). */
 export async function crawlSite(
   startUrl: string,
   priorityPatterns: string[],
   maxPages = 30,
+  onPage?: (page: { url: string; title: string }) => void | Promise<void>,
 ): Promise<CrawlResult> {
   const domain = domainOf(startUrl);
   const visited = new Set<string>();
@@ -142,6 +144,13 @@ export async function crawlSite(
       title: fetched.page.title,
       text: fetched.page.text,
     });
+    if (onPage) {
+      try {
+        await onPage({ url: next.url, title: fetched.page.title });
+      } catch {
+        // feed callback must never break the crawl
+      }
+    }
     for (const m of fetched.page.mailtos) {
       result.mailtos.push({ ...m, sourceUrl: next.url });
     }

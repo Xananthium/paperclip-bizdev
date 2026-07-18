@@ -6,6 +6,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
 import { renderTemplate, buildEvidenceSentence } from "@/templates/render";
+import { emitActivity } from "@/activity/emit";
 import type { Job } from "@/worker/queue";
 import { ensureLead, getPack, getSchool, getTenant, sendableContact, setLeadStage } from "./shared";
 
@@ -105,4 +106,10 @@ export async function draftEmailStep(job: Job): Promise<void> {
   await setLeadStage(lead.id, "drafted");
   await db.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, lead.id));
   console.log(`[draft_email] ${school.name}: draft ready for approval (${contact.email})`);
+  await emitActivity(
+    job.tenantId,
+    "draft_created",
+    `Draft ready for ${school.name} → ${contact.name ?? contact.email} — awaiting your approval`,
+    { schoolId: school.id, leadId: lead.id, meta: { template: templateKey } },
+  );
 }

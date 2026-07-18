@@ -3,6 +3,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, contacts, suppressions } from "@/db/schema";
+import { emitActivity } from "@/activity/emit";
 
 async function suppress(token: string): Promise<boolean> {
   const [email] = await db
@@ -23,6 +24,9 @@ async function suppress(token: string): Promise<boolean> {
       reason: "unsubscribe",
     })
     .onConflictDoNothing();
+  await emitActivity(email.tenantId, "unsubscribed", `Unsubscribed: ${contact.email}`, {
+    leadId: email.leadId,
+  });
   return true;
 }
 
