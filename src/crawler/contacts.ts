@@ -30,10 +30,18 @@ const TITLE_PATTERNS: { pattern: RegExp; title: string }[] = [
   { pattern: /gaming (club|team)/i, title: "Gaming Club Advisor" },
 ];
 
-/** Very common non-person inboxes we skip. */
-const GENERIC_LOCALPARTS = new Set([
+/** Very common non-person inboxes we skip. (Waynesburg test: a draft
+ * targeted admissions@ — generic inboxes never convert and look spammy.)
+ * Exported so the draft path can filter contacts stored before this list
+ * grew. */
+export const GENERIC_LOCALPARTS = new Set([
   "info", "office", "admin", "webmaster", "contact", "support", "noreply",
-  "no-reply", "help", "frontdesk", "attendance", "registrar",
+  "no-reply", "help", "frontdesk", "attendance", "registrar", "admissions",
+  "admission", "financialaid", "finaid", "hr", "humanresources", "library",
+  "bookstore", "alumni", "development", "advancement", "marketing",
+  "communications", "media", "news", "events", "tickets", "security",
+  "helpdesk", "it", "itsupport", "techsupport", "careers", "jobs",
+  "president", "provost",
 ]);
 
 function guessNameFromContext(context: string, email: string): string | null {

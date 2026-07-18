@@ -63,13 +63,18 @@ export async function setLeadStage(leadId: string, stage: LeadStage) {
 }
 
 export async function sendableContact(tenantId: string, schoolId: string) {
+  const { GENERIC_LOCALPARTS } = await import("@/crawler/contacts");
   const rows = await db
     .select()
     .from(contacts)
     .where(and(eq(contacts.tenantId, tenantId), eq(contacts.schoolId, schoolId)));
-  // Only "found" (scraped-verbatim) emails may be sent to; prefer titled ones.
+  // Only "found" (scraped-verbatim) emails may be sent to; never generic
+  // inboxes (admissions@, info@ …); prefer titled people.
   const sendable = rows.filter(
-    (c) => c.email && c.emailConfidence === "found",
+    (c) =>
+      c.email &&
+      c.emailConfidence === "found" &&
+      !GENERIC_LOCALPARTS.has(c.email.split("@")[0].toLowerCase()),
   );
   return sendable.sort((a, b) => (a.title && !b.title ? -1 : !a.title && b.title ? 1 : 0))[0] ?? null;
 }
