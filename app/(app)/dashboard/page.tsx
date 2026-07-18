@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { and, desc, eq, gte, isNotNull, sql as dsql } from "drizzle-orm";
+import { getAuth } from "@/auth/session";
+import { db } from "@/db/client";
+import { leads, schools, emails, jobs } from "@/db/schema";
+import { RunPipelineButton } from "../_components/RunPipelineButton";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const auth = await getAuth();
+  if (!auth) redirect("/login");
+  const tenantId = auth.tenant.id;
+
+  const [
+    [schoolCount],
+    [qualified],
+    [sent],
+    [opened],
+    [replied],
+    [pendingApproval],
+    [pendingJobs],
+    topProspects,
+  ] = await Promise.all([
+    db.select({ c: dsql<number>`count(*)::int` }).from(schools).where(eq(schools.tenantId, tenantId)),
+    db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, 30))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), eq(emails.status, "sent"))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), isNotNull(emails.openedAt))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), isNotNull(emails.repliedAt))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), eq(emails.status, "pending_approval"))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(jobs).where(and(eq(jobs.tenantId, tenantId), eq(jobs.status, "pending"))),
+    db
+      .select({
+        id: leads.id,
+        score: leads.score,
+        stage: leads.stage,
+        schoolName: schools.name,
+        state: schools.state,
+      })
+      .from(leads)
+      .innerJoin(schools, eq(leads.schoolId, schools.id))
+      .where(eq(leads.tenantId, tenantId))
+      .orderBy(desc(leads.score))
+      .limit(10),
+  ]);
+
+  const tiles = [
+    { label: "Schools", value: schoolCount?.c ?? 0 },
+    { label: "Qualified leads", value: qualified?.c ?? 0 },
+    { label: "Emails sent", value: sent?.c ?? 0 },
+    { label: "Opened (approx)", value: opened?.c ?? 0 },
+    { label: "Replies", value: replied?.c ?? 0 },
+    { label: "Awaiting approval", value: pendingApproval?.c ?? 0 },
+    { label: "Jobs queued", value: pendingJobs?.c ?? 0 },
+  ];
+
+  return (
+    <div>
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <RunPipelineButton />
+      </div>
+
+      <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {tiles.map((tile) => (
+          <div
+            key={tile.label}
+            className="rounded-xl border border-zinc-200 bg-white p-4"
+          >
+            <div className="text-2xl font-semibold">{tile.value}</div>
+            <div className="text-sm text-zinc-500">{tile.label}</div>
+          </div>
+        ))}
+      </div>
+
+      <h2 className="mb-3 text-lg font-medium">Top prospects</h2>
+      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="bg-zinc-50 text-left text-zinc-500">
+            <tr>
+              <th className="px-4 py-2">School</th>
+              <th className="px-4 py-2">State</th>
+              <th className="px-4 py-2">Score</th>
+              <th className="px-4 py-2">Stage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {topProspects.map((p) => (
+              <tr key={p.id} className="border-t border-zinc-100">
+                <td className="px-4 py-2">
+                  <Link href={`/leads/${p.id}`} className="text-indigo-600 hover:underline">
+                    {p.schoolName}
+                  </Link>
+                </td>
+                <td className="px-4 py-2">{p.state ?? "—"}</td>
+                <td className="px-4 py-2 font-medium">{p.score}</td>
+                <td className="px-4 py-2">{p.stage}</td>
+              </tr>
+            ))}
+            {topProspects.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                  No leads yet — import schools (pnpm import:csv) then run the pipeline.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
