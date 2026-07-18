@@ -1,0 +1,86 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  jsonb,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { tenants } from "./core";
+import { leads, contacts } from "./schools";
+import { emailTemplates } from "./packs";
+
+export const emailConnections = pgTable("email_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+  provider: text("provider", { enum: ["gmail_oauth", "smtp", "microsoft_oauth"] }).notNull(),
+  fromEmail: text("from_email").notNull(),
+  fromName: text("from_name"),
+  /** AES-256-GCM ciphertext of provider-specific credentials JSON. */
+  credentialsEncrypted: text("credentials_encrypted").notNull(),
+  status: text("status", { enum: ["active", "error", "needs_reauth"] })
+    .notNull()
+    .default("active"),
+  lastError: text("last_error"),
+  lastPolledAt: timestamp("last_polled_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type EmailStatus =
+  | "draft"
+  | "pending_approval"
+  | "approved"
+  | "sent"
+  | "failed"
+  | "cancelled";
+
+export const emails = pgTable(
+  "emails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    leadId: uuid("lead_id").notNull().references(() => leads.id),
+    contactId: uuid("contact_id").notNull().references(() => contacts.id),
+    connectionId: uuid("connection_id").references(() => emailConnections.id),
+    templateId: uuid("template_id").references(() => emailTemplates.id),
+    subject: text("subject").notNull(),
+    bodyHtml: text("body_html").notNull(),
+    bodyText: text("body_text").notNull(),
+    status: text("status").$type<EmailStatus>().notNull().default("draft"),
+    providerMessageId: text("provider_message_id"),
+    providerThreadId: text("provider_thread_id"),
+    messageIdHeader: text("message_id_header"),
+    trackingToken: text("tracking_token").notNull().unique(),
+    lastError: text("last_error"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("emails_tenant_status_ix").on(t.tenantId, t.status), index("emails_lead_ix").on(t.leadId)],
+);
+
+export const emailEvents = pgTable(
+  "email_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    emailId: uuid("email_id").notNull().references(() => emails.id),
+    type: text("type", { enum: ["open", "reply", "bounce", "send", "error"] }).notNull(),
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("email_events_email_ix").on(t.emailId)],
+);
+
+export const suppressions = pgTable(
+  "suppressions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    email: text("email").notNull(),
+    reason: text("reason", { enum: ["unsubscribe", "bounce", "manual"] }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("suppressions_tenant_email_ux").on(t.tenantId, t.email)],
+);

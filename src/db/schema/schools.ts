@@ -1,0 +1,160 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  jsonb,
+  integer,
+  boolean,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { tenants, users } from "./core";
+import { signalDefs } from "./packs";
+
+export const schools = pgTable(
+  "schools",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    name: text("name").notNull(),
+    type: text("type", { enum: ["high_school", "college"] }).notNull(),
+    city: text("city"),
+    state: text("state"),
+    websiteUrl: text("website_url"),
+    ncesId: text("nces_id"),
+    source: text("source", { enum: ["csv", "nces", "league", "search", "manual"] })
+      .notNull()
+      .default("manual"),
+    crawlStatus: text("crawl_status", {
+      enum: ["pending", "crawling", "crawled", "blocked", "unreachable", "exhausted"],
+    })
+      .notNull()
+      .default("pending"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schools_tenant_ix").on(t.tenantId)],
+);
+
+/** Per-domain politeness state, shared across tenants (a domain is a domain). */
+export const domains = pgTable("domains", {
+  domain: text("domain").primaryKey(),
+  robotsTxt: text("robots_txt"),
+  robotsFetchedAt: timestamp("robots_fetched_at", { withTimezone: true }),
+  crawlDelayMs: integer("crawl_delay_ms").notNull().default(2000),
+  lastFetchAt: timestamp("last_fetch_at", { withTimezone: true }),
+  blocked: boolean("blocked").notNull().default(false),
+});
+
+/** Crawl cache — fetched page text, 30-day TTL enforced at read time. */
+export const pages = pgTable(
+  "pages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    domain: text("domain").notNull(),
+    url: text("url").notNull(),
+    urlHash: text("url_hash").notNull().unique(),
+    statusCode: integer("status_code"),
+    title: text("title"),
+    textContent: text("text_content"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pages_domain_ix").on(t.domain)],
+);
+
+/** Explainable evidence: one row per signal match on a school. */
+export const signals = pgTable(
+  "signals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: uuid("school_id").notNull().references(() => schools.id),
+    signalDefId: uuid("signal_def_id").notNull().references(() => signalDefs.id),
+    matchedText: text("matched_text").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("signals_school_ix").on(t.schoolId),
+    uniqueIndex("signals_school_def_url_ux").on(t.schoolId, t.signalDefId, t.sourceUrl),
+  ],
+);
+
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    schoolId: uuid("school_id").notNull().references(() => schools.id),
+    name: text("name"),
+    title: text("title"),
+    email: text("email"),
+    /** "found" = scraped verbatim from the school site; "inferred" = pattern
+     * guess — inferred contacts are BLOCKED from the send path. */
+    emailConfidence: text("email_confidence", { enum: ["found", "inferred"] }),
+    phone: text("phone"),
+    department: text("department"),
+    sourceUrl: text("source_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("contacts_school_ix").on(t.schoolId)],
+);
+
+export type LeadStage =
+  | "new"
+  | "crawled"
+  | "qualified"
+  | "contacts_found"
+  | "drafted"
+  | "approved"
+  | "sent"
+  | "replied"
+  | "won"
+  | "lost";
+
+export interface ScoreBreakdownEntry {
+  signalKey: string;
+  label: string;
+  weight: number;
+  matchedText: string;
+  sourceUrl: string;
+}
+
+export const leads = pgTable(
+  "leads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    schoolId: uuid("school_id").notNull().references(() => schools.id),
+    score: integer("score").notNull().default(0),
+    scoreBreakdown: jsonb("score_breakdown")
+      .$type<ScoreBreakdownEntry[]>()
+      .notNull()
+      .default([]),
+    stage: text("stage")
+      .$type<LeadStage>()
+      .notNull()
+      .default("new"),
+    summary: text("summary"),
+    nextActionAt: timestamp("next_action_at", { withTimezone: true }),
+    ownerUserId: uuid("owner_user_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("leads_tenant_ix").on(t.tenantId),
+    uniqueIndex("leads_tenant_school_ux").on(t.tenantId, t.schoolId),
+  ],
+);
+
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    leadId: uuid("lead_id").notNull().references(() => leads.id),
+    userId: uuid("user_id").references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("notes_lead_ix").on(t.leadId)],
+);

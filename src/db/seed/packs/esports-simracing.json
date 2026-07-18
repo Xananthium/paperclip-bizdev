@@ -1,0 +1,108 @@
+{
+  "key": "esports-simracing",
+  "name": "Esports & Sim Racing (Education)",
+  "version": 1,
+  "config": {
+    "discoveryHints": {
+      "leagues": [
+        { "name": "PlayVS", "url": "https://www.playvs.com" },
+        { "name": "NASEF", "url": "https://www.nasef.org" },
+        { "name": "HSEL", "url": "https://www.highschoolesportsleague.com" },
+        { "name": "NACE Starleague", "url": "https://nacesports.org" }
+      ],
+      "searchTerms": [
+        "high school esports program",
+        "college esports arena",
+        "scholastic sim racing"
+      ]
+    },
+    "crawlPriorityPatterns": [
+      "esport", "e-sport", "athletic", "club", "activities", "staff",
+      "directory", "faculty", "stem", "cte", "career-tech", "motorsport",
+      "racing", "gaming", "technology"
+    ]
+  },
+  "signals": [
+    {
+      "key": "esports_program",
+      "label": "Esports program",
+      "defaultWeight": 30,
+      "patterns": {
+        "keywords": ["esports", "e-sports", "esport team", "esports club", "esports arena", "varsity gaming"],
+        "regexes": ["\\be-?sports?\\b"]
+      }
+    },
+    {
+      "key": "sim_racing",
+      "label": "Sim racing mention",
+      "defaultWeight": 40,
+      "patterns": {
+        "keywords": ["sim racing", "simracing", "racing simulator", "iracing", "racing sim", "motorsports gaming", "f1 esports", "gran turismo"],
+        "regexes": ["\\bsim[- ]?racing\\b", "\\biracing\\b"]
+      }
+    },
+    {
+      "key": "simulators_owned",
+      "label": "Owns simulators / rigs",
+      "defaultWeight": 20,
+      "patterns": {
+        "keywords": ["racing rig", "simulator lab", "driving simulator", "sim rig", "full motion simulator"]
+      }
+    },
+    {
+      "key": "stem_cte",
+      "label": "STEM / CTE program",
+      "defaultWeight": 10,
+      "patterns": {
+        "keywords": ["stem program", "stem academy", "career and technical education", "cte pathway", "engineering pathway", "automotive technology"],
+        "regexes": ["\\bCTE\\b"]
+      }
+    },
+    {
+      "key": "grants_funding",
+      "label": "Grant / tech funding",
+      "defaultWeight": 20,
+      "patterns": {
+        "keywords": ["esports grant", "technology grant", "perkins grant", "perkins v", "grant funded", "essa funds", "bond measure technology"]
+      }
+    },
+    {
+      "key": "league_membership",
+      "label": "Collegiate/scholastic league",
+      "defaultWeight": 15,
+      "patterns": {
+        "keywords": ["playvs", "nasef", "hsel", "nace starleague", "necc", "high school esports league", "varsity esports league"]
+      }
+    },
+    {
+      "key": "nil_mention",
+      "label": "NIL / athletics expansion",
+      "defaultWeight": 5,
+      "patterns": {
+        "keywords": ["name image likeness", "nil deal", "nil policy"]
+      }
+    },
+    {
+      "key": "ea_titles",
+      "label": "Racing game titles mentioned",
+      "defaultWeight": 10,
+      "patterns": {
+        "keywords": ["rocket league", "forza", "f1 23", "f1 24", "f1 25", "assetto corsa", "ea sports"]
+      }
+    }
+  ],
+  "templates": [
+    {
+      "key": "intro_sim_racing",
+      "requiredSlots": ["contact_greeting", "school_name", "signal_evidence_sentence", "sender_name", "sender_company", "unsubscribe_url"],
+      "subjectTemplate": "Sim racing for {{school_name}}'s esports program",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Many programs like yours are adding sim racing as their next title — it draws students who never joined a traditional esports roster, ties directly into STEM/CTE curriculum, and runs on hardware that doubles as a driver-education tool.\n\nWe help schools stand up a sim racing program end-to-end: rigs, league placement, curriculum hooks, and coach onboarding. If it's useful, I can send over a one-page overview tailored to {{school_name}}.\n\nWould a short call in the next couple of weeks make sense?\n\n{{sender_name}}\n{{sender_company}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+    },
+    {
+      "key": "intro_no_esports_yet",
+      "requiredSlots": ["contact_greeting", "school_name", "sender_name", "sender_company", "unsubscribe_url"],
+      "subjectTemplate": "Starting esports at {{school_name}} — the sim racing route",
+      "bodyTemplate": "{{contact_greeting}},\n\nSchools launching their first esports program are increasingly starting with sim racing: it's the one title parents and administrators immediately understand, it connects to STEM/CTE funding, and one rig serves a whole roster of students.\n\nWe help schools like {{school_name}} go from zero to a running program — equipment, league placement, and coach training included.\n\nOpen to a quick call?\n\n{{sender_name}}\n{{sender_company}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+    }
+  ]
+}
