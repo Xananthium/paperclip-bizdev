@@ -1,0 +1,16 @@
+# /etc/systemd/system/paperclip-web.service — used when moving off the Mac
+[Unit]
+Description=Paperclip web (Next.js)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=paperclip
+WorkingDirectory=/opt/paperclip-bizdev
+EnvironmentFile=/opt/paperclip-bizdev/.env
+ExecStart=/usr/bin/env pnpm start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

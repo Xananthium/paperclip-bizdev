@@ -1,0 +1,17 @@
+# /etc/systemd/system/needle.service — the 26M-param tool router (CPU is fine)
+[Unit]
+Description=Needle tool-router (Flask)
+After=network.target
+
+[Service]
+Type=simple
+User=paperclip
+WorkingDirectory=/opt/needle
+ExecStart=/opt/needle/.venv/bin/python server.py
+Environment=NEEDLE_HOST=127.0.0.1
+Environment=NEEDLE_PORT=8484
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

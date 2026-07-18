@@ -1,0 +1,7 @@
+# Caddyfile fragment for the eventual server deploy.
+# Domain TBD — the DXD-Sales org will get its own domain when the product
+# proves out (do NOT default to a digitaldisconnections.com subdomain).
+paperclip.example.com {
+    reverse_proxy 127.0.0.1:3200
+    encode gzip
+}
