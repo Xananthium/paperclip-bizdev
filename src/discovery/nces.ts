@@ -84,7 +84,16 @@ function normalizeUrl(raw: string): string | null {
   }
 }
 
-/** All colleges in a state (2-letter code) that have a website on file. */
+/** Institutions that will never buy sim-racing rigs — filtered BEFORE any
+ * crawl time is spent. (First TX run wasted crawls on seminaries, district
+ * admin offices, and nursing schools.) */
+const EXCLUDE_NAME =
+  /seminar|theolog|divinity|bible|rabbinical|yeshiva|beauty|cosmetolog|barber|nail|esthetic|massage|mortuary|funeral|chiroprac|acupunctur|nursing|health profession|health science|medical branch|school of medicine|central office|district office|system office|career institute|welding/i;
+
+/** Colleges in a state worth researching, best candidates first.
+ * Filters: has website; degree-granting 2yr/4yr (ICLEVEL 1|2); not an
+ * excluded institution type. Orders publics + 4-years first — that's where
+ * esports programs live. */
 export async function discoverColleges(state: string): Promise<DiscoveredSchool[]> {
   await ensureHdFile();
   // IPEDS HD is latin1-encoded; a few institution names have accents.
@@ -98,24 +107,42 @@ export async function discoverColleges(state: string): Promise<DiscoveredSchool[
   const iState = col("stabbr");
   const iWeb = col("webaddr");
   const iId = col("unitid");
+  const iLevel = col("iclevel");
+  const iSector = col("sector");
+  const iDeg = col("deggrant");
   if ([iName, iCity, iState, iWeb, iId].some((i) => i < 0)) {
     throw new Error("IPEDS HD columns not found — file format changed?");
   }
 
   const wanted = state.toUpperCase();
-  const out: DiscoveredSchool[] = [];
+  const out: (DiscoveredSchool & { rank: number })[] = [];
   for (const line of lines.slice(1)) {
     const cells = splitCsvLine(line);
     if ((cells[iState] ?? "").toUpperCase() !== wanted) continue;
     const websiteUrl = normalizeUrl(cells[iWeb] ?? "");
     if (!websiteUrl) continue;
+
+    const name = cells[iName];
+    if (EXCLUDE_NAME.test(name)) continue;
+    const level = iLevel >= 0 ? Number(cells[iLevel]) : 1;
+    // 1 = 4-year, 2 = 2-year; 3 = <2-year trade programs — out.
+    if (level !== 1 && level !== 2) continue;
+    if (iDeg >= 0 && cells[iDeg] === "0") continue; // non-degree-granting
+
+    // Rank: public 4yr (sector 1) → private nonprofit 4yr (2) → public 2yr
+    // (4) → everything else. Esports programs concentrate at the top.
+    const sector = iSector >= 0 ? Number(cells[iSector]) : 9;
+    const rank = sector === 1 ? 0 : sector === 2 ? 1 : sector === 4 ? 2 : 3;
+
     out.push({
-      name: cells[iName],
+      name,
       city: cells[iCity] || null,
       state: wanted,
       websiteUrl,
       ncesId: cells[iId],
+      rank,
     });
   }
-  return out;
+  out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+  return out.map(({ rank: _rank, ...school }) => school);
 }
