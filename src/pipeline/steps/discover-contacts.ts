@@ -110,12 +110,12 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     return;
   }
 
-  const contactCount = (await db.select({ id: contacts.id }).from(contacts).where(eq(contacts.schoolId, school.id))).length;
+  // Needle is a 26M single-shot router: short imperative queries route far
+  // better than status-report prose (verified empirically — long summaries
+  // return []).
   const stateSummary =
-    `School ${school.name} (${school.type.replace("_", " ")}): site crawled, ` +
-    `${contactCount} contacts found but none with a usable email. ` +
-    `Enrichment already tried: ${tried.length ? tried.join(", ") : "none"}. ` +
-    `Pick the next way to find staff contact emails.`;
+    `find staff contact emails for ${school.name}` +
+    (tried.length ? ` (already tried: ${tried.join(", ")})` : "");
 
   const decision = await decideTool<EnrichmentToolName>({
     jobId: job.id,

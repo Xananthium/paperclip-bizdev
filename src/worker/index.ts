@@ -1,3 +1,4 @@
+import "../env";
 /** The Paperclip worker: long-lived process that drains the Postgres job
  * queue with a small concurrency pool (crawl politeness is additionally
  * enforced per-domain inside the crawler), reaps stale locks, and runs the

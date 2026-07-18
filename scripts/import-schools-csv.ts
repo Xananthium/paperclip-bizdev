@@ -1,3 +1,4 @@
+import "../src/env";
 /**
  * Import schools from a CSV. The workhorse discovery source for a real
  * client engagement.

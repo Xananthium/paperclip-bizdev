@@ -11,8 +11,9 @@
 import type { AIAdapter, RouteReason, RouteResult, ToolCall, ToolSpec } from "./types";
 
 const ROUTE_PATH = "/route";
-/** Measured ~3s round-trip on CPU for a 4-tool schema; 2x safety margin. */
-const REQUEST_TIMEOUT_MS = 6000;
+/** Measured ~4.8s round-trip on this Mac (CPU JAX, 4-tool schema); the
+ * worker consults Needle off the request path so a generous margin is free. */
+const REQUEST_TIMEOUT_MS = 12000;
 /** Response body cap enforced before JSON parsing (legit responses are <1KB). */
 const MAX_RESPONSE_BYTES = 65536;
 /** Truncate anomalous many-call responses rather than rejecting them. */

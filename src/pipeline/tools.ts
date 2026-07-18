@@ -15,37 +15,35 @@ export const enrichmentToolSchemas = {
 
 export type EnrichmentToolName = keyof typeof enrichmentToolSchemas;
 
+// Descriptions are deliberately terse: the 26M Needle router degrades to []
+// when tool descriptions run long (verified empirically). Keep them to one
+// crisp sentence.
 export const enrichmentToolSpecs: ToolSpec[] = [
   {
     name: "crawl_staff_directory",
     description:
-      "Fetch the school's staff or faculty directory pages to find contact names, titles and emails. Use when no contacts have been found yet and the staff directory has not been crawled.",
+      "Fetch the school staff or faculty directory pages to find contact names, titles and emails.",
     parameters: {
       type: "object",
       properties: {
-        path_hint: {
-          type: "string",
-          description: "Optional URL path likely to hold the directory, e.g. /staff or /directory",
-        },
+        path_hint: { type: "string" },
       },
     },
   },
   {
     name: "crawl_athletics_pages",
     description:
-      "Fetch the school's athletics and activities pages to find coach and program contacts. Use when the staff directory yielded nothing.",
+      "Fetch the school athletics and activities pages to find coach and program contacts.",
     parameters: { type: "object", properties: {} },
   },
   {
     name: "recrawl_with_sitemap",
-    description:
-      "Re-crawl the site starting from its sitemap to reach pages missed by link-following. Use when few pages were crawled.",
+    description: "Re-crawl the site starting from its sitemap.",
     parameters: { type: "object", properties: {} },
   },
   {
     name: "mark_exhausted",
-    description:
-      "Give up on finding contacts for this school. Use when directory, athletics and sitemap crawls have all been tried.",
+    description: "Give up on finding contacts for this school.",
     parameters: { type: "object", properties: {} },
   },
 ];

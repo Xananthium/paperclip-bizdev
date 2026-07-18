@@ -1,3 +1,4 @@
+import "../env";
 /**
  * Idempotent seed: global esports-simracing industry pack (signals +
  * templates) and a first tenant + owner user. Prints the owner password

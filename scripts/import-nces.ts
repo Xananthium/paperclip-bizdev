@@ -1,3 +1,4 @@
+import "../src/env";
 /**
  * Import schools from NCES bulk data files (free federal directories):
  *  - Public schools: CCD "Directory" flat file (https://nces.ed.gov/ccd/files.asp)
