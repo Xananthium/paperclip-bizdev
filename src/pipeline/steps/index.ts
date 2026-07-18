@@ -1,0 +1,23 @@
+import type { JobType } from "@/db/schema";
+import type { Job } from "@/worker/queue";
+import { discoverSchools } from "./discover-schools";
+import { crawlSiteStep } from "./crawl-site";
+import { detectSignalsStep } from "./detect-signals";
+import { discoverContactsStep } from "./discover-contacts";
+import { scoreLeadStep } from "./score-lead";
+import { buildSummaryStep } from "./build-summary";
+import { draftEmailStep } from "./draft-email";
+import { sendEmailStep } from "./send-email";
+import { trackFollowupStep } from "./track-followup";
+
+export const stepHandlers: Record<JobType, (job: Job) => Promise<void>> = {
+  discover_schools: discoverSchools,
+  crawl_site: crawlSiteStep,
+  detect_signals: detectSignalsStep,
+  discover_contacts: discoverContactsStep,
+  score_lead: scoreLeadStep,
+  build_summary: buildSummaryStep,
+  draft_email: draftEmailStep,
+  send_email: sendEmailStep,
+  track_followup: trackFollowupStep,
+};
