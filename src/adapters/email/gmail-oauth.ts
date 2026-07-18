@@ -47,15 +47,22 @@ function toBase64Url(input: string): string {
     .replace(/=+$/, "");
 }
 
+/** RFC 2047 encoded-word for header values containing non-ASCII (em-dashes,
+ * accented names…). Without this Gmail renders mojibake like "Ã¢Â€Â”". */
+function encodeHeaderWord(value: string): string {
+  if (/^[\x20-\x7e]*$/.test(value)) return value;
+  return `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
+}
+
 function buildRawMessage(conn: EmailConnection, msg: OutboundMessage): string {
   const boundary = `pc-${Date.now().toString(36)}`;
   const from = conn.fromName
-    ? `"${conn.fromName.replace(/"/g, "")}" <${conn.fromEmail}>`
+    ? `"${encodeHeaderWord(conn.fromName.replace(/"/g, ""))}" <${conn.fromEmail}>`
     : conn.fromEmail;
   const headers: string[] = [
     `From: ${from}`,
     `To: ${msg.to}`,
-    `Subject: ${msg.subject}`,
+    `Subject: ${encodeHeaderWord(msg.subject)}`,
     "MIME-Version: 1.0",
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];
