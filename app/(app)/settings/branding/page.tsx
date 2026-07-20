@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import { BrandingForm } from "../../_components/BrandingForm";
 import { SettingsNav } from "../_components/SettingsNav";
 
@@ -21,7 +22,7 @@ export default async function BrandingSettingsPage() {
       <h1 className="mb-6 text-2xl font-semibold">Branding &amp; limits</h1>
       <BrandingForm
         initial={{
-          productName: branding.productName ?? "Paperclip",
+          productName: branding.productName ?? DEFAULT_PRODUCT_NAME,
           primaryColor: auth.tenant.branding.theme?.primary ?? "#8b5cf6",
           accentTeal: auth.tenant.branding.theme?.teal ?? "#2dd4bf",
           accentAmber: auth.tenant.branding.theme?.amber ?? "#fbbf24",

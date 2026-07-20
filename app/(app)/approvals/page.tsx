@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { emails, leads, schools, contacts } from "@/db/schema";
+import { isSendingEnabled } from "@/env";
 import { ApproveButtons } from "../_components/ApproveButtons";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +32,28 @@ export default async function ApprovalsPage() {
     .where(and(eq(emails.tenantId, auth.tenant.id), eq(emails.status, "pending_approval")))
     .orderBy(desc(leads.score));
 
+  const sendingEnabled = isSendingEnabled();
+
   return (
     <div className="max-w-3xl">
       <h1 className="mb-2 text-2xl font-semibold">Approvals</h1>
       <p className="mb-6 text-sm text-muted">
         Nothing sends without your sign-off. Review each draft, then approve or cancel.
       </p>
+
+      {/* Kill switch banner. Loud and above everything else — approving a
+          draft while this is up still flips the row to "approved" but the
+          worker will fail it closed with no provider ever called. */}
+      {!sendingEnabled && (
+        <div className="mb-6 rounded-xl border-2 border-danger bg-danger/10 p-4">
+          <p className="text-sm font-bold text-danger">✕ Sending is disabled on this instance</p>
+          <p className="mt-1 text-xs text-danger">
+            Approving a draft below will not deliver any mail. The worker blocks every
+            send until <code>SENDING_ENABLED=true</code> is set on this deployment.
+          </p>
+        </div>
+      )}
+
       <div className="space-y-4">
         {rows.map((row) => (
           <div key={row.id} className="rounded-xl border border-edge bg-surface p-5">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { DEFAULT_PRODUCT_NAME } from "@/branding";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -34,8 +35,8 @@ export default function LoginPage() {
         onSubmit={submit}
         className="w-full max-w-sm rounded-xl border border-edge bg-surface p-8 shadow-sm"
       >
-        <h1 className="mb-1 text-xl font-semibold">Paperclip</h1>
-        <p className="mb-6 text-sm text-muted">Sales intelligence platform</p>
+        <h1 className="mb-1 text-xl font-semibold">{DEFAULT_PRODUCT_NAME}</h1>
+        <p className="mb-6 text-sm text-muted">Sign in to your workspace</p>
         <label className="mb-2 block text-sm font-medium">
           Email
           <input

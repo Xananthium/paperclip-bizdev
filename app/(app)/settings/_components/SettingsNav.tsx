@@ -5,7 +5,9 @@ const TABS = [
   { href: "/settings/discovery", label: "Discovery" },
   { href: "/settings/email", label: "Email connections" },
   { href: "/settings/templates", label: "Templates" },
-  { href: "/settings/integrations", label: "Integrations" },
+  // "Integrations" tab hidden for the customer demo (links to the internal
+  // agent-system integration surface, which the demo tenant can't use).
+  // Restore by re-adding: { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/ai", label: "AI" },
 ];
 

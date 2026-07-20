@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 interface Props {
+  productName: string;
   configured: boolean;
   status: string | null;
   lastError: string | null;
@@ -16,7 +17,14 @@ interface Props {
   canEdit: boolean;
 }
 
-export function AiKeyForm({ configured, status, lastError, initial, canEdit }: Props) {
+export function AiKeyForm({
+  productName,
+  configured,
+  status,
+  lastError,
+  initial,
+  canEdit,
+}: Props) {
   const router = useRouter();
   const [form, setForm] = useState({ ...initial, apiKey: "" });
   const [busy, setBusy] = useState(false);
@@ -62,7 +70,7 @@ export function AiKeyForm({ configured, status, lastError, initial, canEdit }: P
       <form onSubmit={submit} className="rounded-xl border border-edge bg-surface p-5">
         <h2 className="mb-1 font-medium">Bring your own key</h2>
         <p className="mb-4 text-xs text-muted">
-          Your key, your provider account, your bill. Paperclip stores it
+          Your key, your provider account, your bill. {productName} stores it
           encrypted (AES-256-GCM) and never shows it again — not to your
           browser, not to us.
           {configured && <span className="ml-1 text-teal">Currently connected.</span>}
@@ -126,28 +134,14 @@ export function AiKeyForm({ configured, status, lastError, initial, canEdit }: P
           />
         </label>
 
-        <label className={field}>
-          Monthly spend cap (USD)
-          <input
-            type="number"
-            min={1}
-            className={input}
-            value={form.spendCapUsd}
-            disabled={!canEdit}
-            onChange={(e) => setForm({ ...form, spendCapUsd: Number(e.target.value) })}
-          />
-        </label>
-
-        {/* Stated exactly as built. Claiming a cap that does not stop
-            anything would be worse than having no cap field at all: the
-            customer would stop watching their provider dashboard. */}
-        <div className="mb-4 rounded-md border border-amber/60 bg-amber/10 p-3 text-xs text-amber">
-          <strong>This cap is saved, not yet enforced.</strong> Nothing in
-          Paperclip calls your key today — the LLM adapter is not wired up — so
-          there is no spend for it to stop and no usage meter behind it. When
-          the adapter lands, enforcement belongs at that call site. Until then,
-          treat your provider&apos;s own billing limits as the real ceiling.
-        </div>
+        {/* Spend-cap UI is hidden until enforcement is actually wired up at
+            the LLM adapter call site — an unenforced cap reads as a broken
+            promise to a customer, so we don't show it rather than caveat
+            it. The field + submit payload are left in place (still sent as
+            `form.spendCapUsd`, seeded from the tenant's saved value) so
+            re-enabling this is a pure UI change: restore the <label> block
+            below (git history has the exact markup + the amber disclaimer)
+            once enforcement ships. */}
 
         <div className="flex gap-2">
           <button

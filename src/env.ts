@@ -9,3 +9,14 @@ try {
 } catch {
   // best effort — explicit env vars still win
 }
+
+/** Outbound-email kill switch for customer demo instances exposed on the
+ * internet. Fail closed: sending is enabled ONLY when SENDING_ENABLED is
+ * exactly the string "true". Unset, empty, "1", "TRUE", or any typo all
+ * block. Read fresh on every call (not cached) so it can't go stale within
+ * a long-running worker process and so tests can flip it per-case. Shared
+ * by the send-email pipeline step and the approvals UI so both read the
+ * same gate. */
+export function isSendingEnabled(): boolean {
+  return process.env.SENDING_ENABLED === "true";
+}

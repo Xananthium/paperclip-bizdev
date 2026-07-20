@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import { CommandBar } from "./_components/CommandBar";
 
 export default async function AppLayout({
@@ -11,7 +12,7 @@ export default async function AppLayout({
   const auth = await getAuth();
   if (!auth) redirect("/login");
 
-  const productName = auth.tenant.branding.productName ?? "Paperclip";
+  const productName = auth.tenant.branding.productName ?? DEFAULT_PRODUCT_NAME;
 
   // White-label: tenant theme tokens override the Apex Dark defaults.
   const themeOverrides = auth.tenant.branding.theme ?? {};
@@ -33,7 +34,15 @@ export default async function AppLayout({
       {themeCss && <style>{`:root { ${themeCss} }`}</style>}
       <aside className="flex w-56 flex-col border-r border-edge bg-surface p-4">
         <div className="mb-8">
-          <span className="text-lg font-bold text-primary-hi">📎 {productName}</span>
+          <span className="flex items-center gap-2 text-lg font-bold text-primary-hi">
+            <span
+              aria-hidden="true"
+              className="glow-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary text-xs font-bold text-white"
+            >
+              {productName.charAt(0).toUpperCase()}
+            </span>
+            {productName}
+          </span>
           <div className="text-xs text-muted">{auth.tenant.name}</div>
         </div>
         <nav className="flex flex-col gap-1">

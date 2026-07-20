@@ -8,7 +8,16 @@ import { IntegrationsForm } from "../../_components/IntegrationsForm";
 
 export const dynamic = "force-dynamic";
 
+// Disabled for the customer demo — the nav link is removed (see
+// SettingsNav.tsx) but the route itself must also refuse to render the
+// Paperclip Agents form for anyone hitting the URL directly. Restore by
+// flipping this back to false. (Typed as `boolean`, not `true`, so the
+// unreachable-when-disabled code below still gets full type-checking.)
+const DEMO_DISABLE_INTEGRATIONS: boolean = true;
+
 export default async function IntegrationsPage() {
+  if (DEMO_DISABLE_INTEGRATIONS) redirect("/settings/branding");
+
   const auth = await getAuth();
   if (!auth) redirect("/login");
 

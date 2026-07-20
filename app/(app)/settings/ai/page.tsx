@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { integrations } from "@/db/schema";
+import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import { SettingsNav } from "../_components/SettingsNav";
 import { AiKeyForm } from "../../_components/AiKeyForm";
 
@@ -21,6 +22,7 @@ export default async function AiSettingsPage() {
     .where(and(eq(integrations.tenantId, auth.tenant.id), eq(integrations.kind, "ai_provider")));
 
   const settings = auth.tenant.settings;
+  const productName = auth.tenant.branding.productName ?? DEFAULT_PRODUCT_NAME;
 
   return (
     <div>
@@ -34,14 +36,15 @@ export default async function AiSettingsPage() {
       <div className="mb-6 max-w-2xl rounded-xl border border-teal/50 bg-teal/10 p-4">
         <p className="text-sm font-semibold text-teal">Discovery works without this.</p>
         <p className="mt-1 text-sm text-muted">
-          Paperclip finds schools, crawls them, scores leads and drafts outreach
-          with no API key and no GPU. Everything on this page is extra
-          capability you can switch on if you want it — never a requirement,
-          and never a degraded experience if you skip it.
+          {productName} finds schools, crawls them, scores leads and drafts
+          outreach with no API key and no GPU. Everything on this page is
+          extra capability you can switch on if you want it — never a
+          requirement, and never a degraded experience if you skip it.
         </p>
       </div>
 
       <AiKeyForm
+        productName={productName}
         configured={existing?.status === "active"}
         status={existing?.status ?? null}
         lastError={existing?.lastError ?? null}

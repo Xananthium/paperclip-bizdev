@@ -144,10 +144,10 @@ export default async function DiscoverySettingsPage() {
       <SettingsNav active="/settings/discovery" />
       <h1 className="mb-1 text-2xl font-semibold">Discovery</h1>
       <p className="mb-6 max-w-2xl text-sm text-muted">
-        Schools are found by reading the collegiate sim-racing leagues&apos; own
-        rosters on a schedule. These are third-party endpoints with no
-        guarantees, so every source reports its own health — and a source that
-        breaks is never allowed to look like a quiet day.
+        Prospects are found by reading your target sources&apos; own listings on
+        a schedule. These are third-party endpoints with no guarantees, so
+        every source reports its own health — and a source that breaks is
+        never allowed to look like a quiet day.
       </p>
 
       {/* The loud one. A broken reader returning zero is indistinguishable

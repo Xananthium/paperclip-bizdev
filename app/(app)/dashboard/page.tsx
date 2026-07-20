@@ -113,7 +113,11 @@ export default async function DashboardPage() {
             {topProspects.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-muted/70">
-                  No leads yet — import schools (pnpm import:csv) then run the pipeline.
+                  No leads yet —{" "}
+                  <Link href="/activity" className="text-primary-hi hover:underline">
+                    open Activity and run Discover
+                  </Link>{" "}
+                  to find prospects, then run the pipeline.
                 </td>
               </tr>
             )}

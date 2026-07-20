@@ -14,6 +14,7 @@ import {
 import { requireEmailProvider } from "@/adapters/email/registry";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
+import { isSendingEnabled } from "@/env";
 import { getTenant, setLeadStage } from "./shared";
 
 export async function sendEmailStep(job: Job): Promise<void> {
@@ -21,6 +22,16 @@ export async function sendEmailStep(job: Job): Promise<void> {
   const [email] = await db.select().from(emails).where(eq(emails.id, emailId));
   if (!email) throw new Error(`email ${emailId} not found`);
   if (email.tenantId !== job.tenantId) throw new Error("tenant mismatch");
+
+  // Kill switch, checked before anything else that could touch a provider.
+  // Fail closed: only the literal "true" proceeds.
+  if (!isSendingEnabled()) {
+    await db
+      .update(emails)
+      .set({ status: "failed", lastError: "sending disabled on this instance" })
+      .where(eq(emails.id, email.id));
+    return;
+  }
 
   if (email.status !== "approved") {
     console.log(`[send_email] ${emailId}: status=${email.status}, refusing`);
