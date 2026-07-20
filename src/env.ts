@@ -20,3 +20,22 @@ try {
 export function isSendingEnabled(): boolean {
   return process.env.SENDING_ENABLED === "true";
 }
+
+/** Demo auto-login gate for temporary, unattended customer demo exposure
+ * (e.g. a few-hour Cloudflare tunnel) where handing out credentials isn't
+ * an option. When DEMO_AUTO_LOGIN_EMAIL is set to a non-empty value,
+ * getAuth() (src/auth/session.ts) resolves any request with no valid
+ * session cookie to that pre-existing user's membership instead of
+ * bouncing to /login — tenant scoping and role checks still apply
+ * unchanged, this only skips the password step.
+ *
+ * Fail closed: unset or empty means completely normal, unmodified auth
+ * behavior. This MUST be unset in any real deployment — while it's on,
+ * anyone who can reach the app gets that one user's tenant access with no
+ * credentials at all. Read fresh on every call (not cached), matching
+ * isSendingEnabled above, so it can't go stale in a long-running process
+ * and so tests can flip it per-case. */
+export function demoAutoLoginEmail(): string | null {
+  const value = process.env.DEMO_AUTO_LOGIN_EMAIL;
+  return value && value.trim() !== "" ? value : null;
+}
