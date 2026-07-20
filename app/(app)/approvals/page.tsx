@@ -48,8 +48,9 @@ export default async function ApprovalsPage() {
         <div className="mb-6 rounded-xl border-2 border-danger bg-danger/10 p-4">
           <p className="text-sm font-bold text-danger">✕ Sending is disabled on this instance</p>
           <p className="mt-1 text-xs text-danger">
-            Approving a draft below will not deliver any mail. The worker blocks every
-            send until <code>SENDING_ENABLED=true</code> is set on this deployment.
+            No email can leave this environment. It&apos;s safe to approve, cancel, or edit
+            drafts below — nothing will be delivered until sending is turned on for this
+            deployment.
           </p>
         </div>
       )}

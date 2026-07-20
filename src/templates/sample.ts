@@ -6,8 +6,7 @@ export const SAMPLE_SLOTS: Record<string, string> = {
   school_name: "Waynesburg University",
   signal_evidence_sentence:
     "I noticed Waynesburg University has an esports program, but I didn't see any mention of sim racing yet.",
-  sender_name: "Mal",
-  sender_company: "Paperclip",
+  sender_signoff: "Mal\nPaperclip",
   sender_postal_address: "123 Example St, Houston, TX 77001",
   unsubscribe_url: "https://example.com/api/u/preview-token",
 };

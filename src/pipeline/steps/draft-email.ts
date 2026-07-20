@@ -8,7 +8,28 @@ import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
 import { renderTemplate, buildEvidenceSentence } from "@/templates/render";
 import { emitActivity } from "@/activity/emit";
 import type { Job } from "@/worker/queue";
-import { ensureLead, getPack, getSchool, getTenant, sendableContact, setLeadStage } from "./shared";
+import {
+  ensureLead,
+  getPack,
+  getSchool,
+  getTenant,
+  resolveGreetingName,
+  sendableContact,
+  setLeadStage,
+} from "./shared";
+
+/** Compose the sign-off block from the sender's (human) name and the
+ * company/product name without repeating one inside the other — e.g. a
+ * tenant named "CRM Demo" whose product is "CRM" must not sign off as
+ * "CRM Demo\nCRM". Generic across tenants: not keyed to any tenant's name. */
+export function buildSenderSignoff(senderName: string, senderCompany: string): string {
+  const name = senderName.trim();
+  const company = senderCompany.trim();
+  if (!company || name.toLowerCase() === company.toLowerCase()) return name;
+  if (name.toLowerCase().includes(company.toLowerCase())) return name;
+  if (company.toLowerCase().includes(name.toLowerCase())) return company;
+  return `${name}\n${company}`;
+}
 
 export async function draftEmailStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
@@ -62,16 +83,15 @@ export async function draftEmailStep(job: Job): Promise<void> {
   const trackingToken = randomBytes(16).toString("base64url");
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
 
-  const greetingName =
-    contact.name?.split(" ")[0] ??
-    (contact.title ? contact.title : "there");
+  const greetingName = resolveGreetingName(contact.name) ?? "there";
+  const senderName = connection?.fromName ?? tenant.name;
+  const senderCompany = tenant.branding.productName ?? tenant.name;
   const slots: Record<string, string> = {
     contact_greeting: `Hi ${greetingName}`,
     contact_title: contact.title ?? "",
     school_name: school.name,
     signal_evidence_sentence: buildEvidenceSentence(school.name, lead.scoreBreakdown),
-    sender_name: connection?.fromName ?? tenant.name,
-    sender_company: tenant.branding.productName ?? tenant.name,
+    sender_signoff: buildSenderSignoff(senderName, senderCompany),
     sender_postal_address:
       (tenant.branding as { postalAddress?: string }).postalAddress ??
       "(set your postal address in Settings → Branding)",

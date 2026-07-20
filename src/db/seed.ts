@@ -81,8 +81,13 @@ async function main() {
   }
 
   for (const t of packFile.templates) {
-    const existing = await db
-      .select({ id: emailTemplates.id })
+    const [existing] = await db
+      .select({
+        id: emailTemplates.id,
+        subjectTemplate: emailTemplates.subjectTemplate,
+        bodyTemplate: emailTemplates.bodyTemplate,
+        requiredSlots: emailTemplates.requiredSlots,
+      })
       .from(emailTemplates)
       .where(
         and(
@@ -91,7 +96,7 @@ async function main() {
           isNull(emailTemplates.tenantId),
         ),
       );
-    if (existing.length === 0) {
+    if (!existing) {
       await db.insert(emailTemplates).values({
         packId: pack.id,
         key: t.key,
@@ -99,6 +104,24 @@ async function main() {
         bodyTemplate: t.bodyTemplate,
         requiredSlots: t.requiredSlots,
       });
+    } else if (
+      // Stock (global) template rows are the pack's source of truth — sync
+      // them forward when the pack file changes so a fix here (e.g. a slot
+      // rename) actually reaches already-seeded databases, not just fresh
+      // ones. Tenant-scoped overrides are never touched.
+      existing.subjectTemplate !== t.subjectTemplate ||
+      existing.bodyTemplate !== t.bodyTemplate ||
+      JSON.stringify(existing.requiredSlots) !== JSON.stringify(t.requiredSlots)
+    ) {
+      await db
+        .update(emailTemplates)
+        .set({
+          subjectTemplate: t.subjectTemplate,
+          bodyTemplate: t.bodyTemplate,
+          requiredSlots: t.requiredSlots,
+        })
+        .where(eq(emailTemplates.id, existing.id));
+      console.log(`[seed] updated stock template ${t.key}`);
     }
   }
 

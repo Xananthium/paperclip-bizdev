@@ -94,15 +94,15 @@
   "templates": [
     {
       "key": "intro_sim_racing",
-      "requiredSlots": ["contact_greeting", "school_name", "signal_evidence_sentence", "sender_name", "sender_company", "unsubscribe_url"],
+      "requiredSlots": ["contact_greeting", "school_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
       "subjectTemplate": "Sim racing for {{school_name}}'s esports program",
-      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Many programs like yours are adding sim racing as their next title — it draws students who never joined a traditional esports roster, ties directly into STEM/CTE curriculum, and runs on hardware that doubles as a driver-education tool.\n\nWe help schools stand up a sim racing program end-to-end: rigs, league placement, curriculum hooks, and coach onboarding. If it's useful, I can send over a one-page overview tailored to {{school_name}}.\n\nWould a short call in the next couple of weeks make sense?\n\n{{sender_name}}\n{{sender_company}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Many programs like yours are adding sim racing as their next title — it draws students who never joined a traditional esports roster, ties directly into STEM/CTE curriculum, and runs on hardware that doubles as a driver-education tool.\n\nWe help schools stand up a sim racing program end-to-end: rigs, league placement, curriculum hooks, and coach onboarding. If it's useful, I can send over a one-page overview tailored to {{school_name}}.\n\nWould a short call in the next couple of weeks make sense?\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
     },
     {
       "key": "intro_no_esports_yet",
-      "requiredSlots": ["contact_greeting", "school_name", "sender_name", "sender_company", "unsubscribe_url"],
+      "requiredSlots": ["contact_greeting", "school_name", "sender_signoff", "unsubscribe_url"],
       "subjectTemplate": "Starting esports at {{school_name}} — the sim racing route",
-      "bodyTemplate": "{{contact_greeting}},\n\nSchools launching their first esports program are increasingly starting with sim racing: it's the one title parents and administrators immediately understand, it connects to STEM/CTE funding, and one rig serves a whole roster of students.\n\nWe help schools like {{school_name}} go from zero to a running program — equipment, league placement, and coach training included.\n\nOpen to a quick call?\n\n{{sender_name}}\n{{sender_company}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+      "bodyTemplate": "{{contact_greeting}},\n\nSchools launching their first esports program are increasingly starting with sim racing: it's the one title parents and administrators immediately understand, it connects to STEM/CTE funding, and one rig serves a whole roster of students.\n\nWe help schools like {{school_name}} go from zero to a running program — equipment, league placement, and coach training included.\n\nOpen to a quick call?\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
     }
   ]
 }
