@@ -33,7 +33,15 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
   const hash = urlHash(url);
 
   const [cached] = await db.select().from(pages).where(eq(pages.urlHash, hash));
-  if (cached && Date.now() - cached.fetchedAt.getTime() < PAGE_TTL_MS) {
+  // Backwards compatibility: rows written before links/mailtos were persisted
+  // have NULL in those columns. We cannot tell "no links on the page" from
+  // "links were never stored", and returning [] would silently yield zero
+  // links/contacts on every re-crawl. So a legacy row is treated as a cache
+  // MISS — it falls through to the network and backfills both columns.
+  // Every write below stores arrays, so NULL only ever means "legacy row".
+  const cacheUsable =
+    cached !== undefined && cached.links !== null && cached.mailtos !== null;
+  if (cached && cacheUsable && Date.now() - cached.fetchedAt.getTime() < PAGE_TTL_MS) {
     if (cached.textContent === null) {
       return { url, statusCode: cached.statusCode ?? 0, fromCache: true, page: null, failure: "error" };
     }
@@ -44,8 +52,8 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
       page: {
         title: cached.title ?? "",
         text: cached.textContent,
-        links: [],
-        mailtos: [],
+        links: cached.links ?? [],
+        mailtos: cached.mailtos ?? [],
       },
     };
   }
@@ -85,6 +93,9 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
     statusCode,
     title: extracted?.title ?? null,
     textContent: extracted?.text ?? null,
+    // Always an array, never null — see the legacy-row note above.
+    links: extracted?.links ?? [],
+    mailtos: extracted?.mailtos ?? [],
     fetchedAt: new Date(),
   };
   await db

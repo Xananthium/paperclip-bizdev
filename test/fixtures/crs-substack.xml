@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Collegiate Racing Series</title>
+    <link>https://drivecrs.substack.com</link>
+    <item>
+      <title>Where we are heading this season</title>
+      <link>https://drivecrs.substack.com/p/where-we-are-heading</link>
+      <pubDate>Wed, 15 Apr 2026 13:00:00 GMT</pubDate>
+      <content:encoded><![CDATA[
+        <p>We are building motorsports programs with __COUNT__ schools right now,
+        __COUNT__ Teams to be exact as of today.</p>
+        <p>This spring we are standing up new programs at these schools:
+        Purdue University, University of Cincinnati and Texas A&amp;M.</p>
+        <p>Ethan Jacobs won at Charlotte Motor Speedway; sponsors include
+        Bitcoin Racing USA and Apex Fabrication.</p>
+      ]]></content:encoded>
+    </item>
+    <item>
+      <title>Race report: round four</title>
+      <link>https://drivecrs.substack.com/p/round-four</link>
+      <pubDate>Tue, 03 Mar 2026 09:30:00 GMT</pubDate>
+      <content:encoded><![CDATA[
+        <p>A clean race at Watkins Glen. Maria Lopez led 40 laps for the
+        Ohio State University student team before a late caution.</p>
+      ]]></content:encoded>
+    </item>
+    <item>
+      <title>Sponsor note</title>
+      <link>https://drivecrs.substack.com/p/sponsor-note</link>
+      <pubDate>Mon, 12 Jan 2026 17:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Apex Fabrication renews for 2026. No school news this week.</p>]]></description>
+    </item>
+  </channel>
+</rss>

@@ -28,6 +28,28 @@ export interface DiscoveredSchool {
   ncesId: string;
 }
 
+/** One IPEDS institution, unfiltered. `websiteUrl` may be null and
+ * `excluded` may be true — discoverColleges() drops those, but the feed
+ * engine needs to SEE them: a league roster naming a cosmetology school
+ * should be matched and rejected on the spot, not silently dropped and
+ * re-researched from scratch on the next sweep. */
+export interface IpedsRecord {
+  name: string;
+  /** IPEDS ships an IALIAS column of pipe-separated alternate names
+   * ("Virginia Tech", "Georgia Tech", "Purdue Fort Wayne"). League rosters
+   * publish exactly these colloquial names, so aliases are what make the
+   * feed→IPEDS match work at all. */
+  aliases: string[];
+  city: string | null;
+  state: string;
+  websiteUrl: string | null;
+  ncesId: string;
+  /** Institution type we never sell to, or not a degree-granting 2yr/4yr. */
+  excluded: boolean;
+  /** 0 = public 4yr, 1 = private nonprofit 4yr, 2 = public 2yr, 3 = other. */
+  rank: number;
+}
+
 function splitCsvLine(line: string): string[] {
   const cells: string[] = [];
   let current = "";
@@ -90,11 +112,15 @@ function normalizeUrl(raw: string): string | null {
 const EXCLUDE_NAME =
   /seminar|theolog|divinity|bible|rabbinical|yeshiva|beauty|cosmetolog|barber|nail|esthetic|massage|mortuary|funeral|chiroprac|acupunctur|nursing|health profession|health science|medical branch|school of medicine|central office|district office|system office|career institute|welding/i;
 
-/** Colleges in a state worth researching, best candidates first.
- * Filters: has website; degree-granting 2yr/4yr (ICLEVEL 1|2); not an
- * excluded institution type. Orders publics + 4-years first — that's where
- * esports programs live. */
-export async function discoverColleges(state: string): Promise<DiscoveredSchool[]> {
+/** Every US institution in the IPEDS directory, unfiltered and every state.
+ * Parsed once per process — the HD file is ~6k rows and both callers want
+ * it whole. discoverColleges() filters this down; the feed engine uses it
+ * as the name→UNITID lookup that turns a bare roster string into a real
+ * institution with a state and a website. */
+let ipedsCache: IpedsRecord[] | null = null;
+
+export async function loadIpedsRows(): Promise<IpedsRecord[]> {
+  if (ipedsCache) return ipedsCache;
   await ensureHdFile();
   // IPEDS HD is latin1-encoded; a few institution names have accents.
   // Strip the UTF-8 BOM that precedes the first header column.
@@ -103,6 +129,7 @@ export async function discoverColleges(state: string): Promise<DiscoveredSchool[
   const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
   const col = (name: string) => headers.indexOf(name);
   const iName = col("instnm");
+  const iAlias = col("ialias");
   const iCity = col("city");
   const iState = col("stabbr");
   const iWeb = col("webaddr");
@@ -114,35 +141,57 @@ export async function discoverColleges(state: string): Promise<DiscoveredSchool[
     throw new Error("IPEDS HD columns not found — file format changed?");
   }
 
-  const wanted = state.toUpperCase();
-  const out: (DiscoveredSchool & { rank: number })[] = [];
+  const out: IpedsRecord[] = [];
   for (const line of lines.slice(1)) {
     const cells = splitCsvLine(line);
-    if ((cells[iState] ?? "").toUpperCase() !== wanted) continue;
-    const websiteUrl = normalizeUrl(cells[iWeb] ?? "");
-    if (!websiteUrl) continue;
-
     const name = cells[iName];
-    if (EXCLUDE_NAME.test(name)) continue;
+    if (!name) continue;
+
     const level = iLevel >= 0 ? Number(cells[iLevel]) : 1;
     // 1 = 4-year, 2 = 2-year; 3 = <2-year trade programs — out.
-    if (level !== 1 && level !== 2) continue;
-    if (iDeg >= 0 && cells[iDeg] === "0") continue; // non-degree-granting
+    const badLevel = level !== 1 && level !== 2;
+    const nonDegree = iDeg >= 0 && cells[iDeg] === "0";
 
     // Rank: public 4yr (sector 1) → private nonprofit 4yr (2) → public 2yr
     // (4) → everything else. Esports programs concentrate at the top.
     const sector = iSector >= 0 ? Number(cells[iSector]) : 9;
-    const rank = sector === 1 ? 0 : sector === 2 ? 1 : sector === 4 ? 2 : 3;
 
     out.push({
       name,
+      aliases:
+        iAlias >= 0
+          ? (cells[iAlias] ?? "")
+              .split("|")
+              .map((a) => a.trim())
+              .filter(Boolean)
+          : [],
       city: cells[iCity] || null,
-      state: wanted,
-      websiteUrl,
+      state: (cells[iState] ?? "").toUpperCase(),
+      websiteUrl: normalizeUrl(cells[iWeb] ?? ""),
       ncesId: cells[iId],
-      rank,
+      excluded: EXCLUDE_NAME.test(name) || badLevel || nonDegree,
+      rank: sector === 1 ? 0 : sector === 2 ? 1 : sector === 4 ? 2 : 3,
     });
   }
-  out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-  return out.map(({ rank: _rank, ...school }) => school);
+  ipedsCache = out;
+  return out;
+}
+
+/** Colleges in a state worth researching, best candidates first.
+ * Filters: has website; degree-granting 2yr/4yr (ICLEVEL 1|2); not an
+ * excluded institution type. Orders publics + 4-years first — that's where
+ * esports programs live. */
+export async function discoverColleges(state: string): Promise<DiscoveredSchool[]> {
+  const wanted = state.toUpperCase();
+  const rows = (await loadIpedsRows())
+    .filter((r) => r.state === wanted && !r.excluded && r.websiteUrl !== null)
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
+
+  return rows.map((r) => ({
+    name: r.name,
+    city: r.city,
+    state: r.state,
+    websiteUrl: r.websiteUrl as string,
+    ncesId: r.ncesId,
+  }));
 }

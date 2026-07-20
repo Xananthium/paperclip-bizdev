@@ -13,6 +13,9 @@ import { tenants } from "./core";
 
 export type JobType =
   | "discover_schools"
+  /** Self-rescheduling daily league-feed sweep. `type` is a plain text
+   * column, so a new member here needs no migration. */
+  | "daily_discovery"
   | "crawl_site"
   | "detect_signals"
   | "discover_contacts"

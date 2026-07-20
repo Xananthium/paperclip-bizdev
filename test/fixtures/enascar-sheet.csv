@@ -1,0 +1,16 @@
+Timestamp,"School
+Name","Driver Name","Team ""Nickname""",Notes,
+2025-08-01,Purdue University,Ethan J,"The ""Boilers""",clean row,
+2025-08-01,Purdue University,Maria L,"The ""Boilers""",same school second driver,
+2025-08-02,Ohio State University,Sam K,"Buckeye
+Racing",team name spans two lines,
+2025-08-02,University of Cincinnati,Dana P,Bearcats,,
+2025-08-03,Texas A&M University,Leo R,"Aggie ""12th Man""",ampersand and escaped quotes,
+2025-08-04,"Queen City
+Crown College",Ava T,Crowns,school name spans two lines,
+2025-08-05,,Unknown D,Independent,blank school cell is skipped,
+2025-08-06,Marian University,Nate F,Knights,,
+2025-08-06,marian university,Owen G,Knights,case-insensitive duplicate,
+2025-08-07,University of Northwestern Ohio,Kai M,"Racers, Inc.",comma inside quotes,
+2025-08-08,Bitcoin Racing USA,Jesse W,Sponsors,not an institution,,,
+,,,,,

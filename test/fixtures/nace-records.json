@@ -1,0 +1,50 @@
+{
+  "_comment": "Trimmed NACE (Softr-over-Airtable) page. The live endpoint returns 100 items while self-reporting total 183 AND complete:true. Only the record SHAPE matters here; the test pads this list to the 100-item cap rather than shipping 100 near-identical fixtures.",
+  "total": 183,
+  "complete": true,
+  "items": [
+    {
+      "id": "rec0000000000001",
+      "fields": {
+        "Institution Name": "Purdue University",
+        "State/Province": { "id": "sel1", "label": "IN" },
+        "Game(s)": [
+          { "id": "g1", "label": "iRacing" },
+          { "id": "g2", "label": "Rocket League" }
+        ]
+      }
+    },
+    {
+      "id": "rec0000000000002",
+      "fields": {
+        "Institution Name": "Ohio State University",
+        "State/Province": { "id": "sel2", "label": "oh" },
+        "Game(s)": [{ "id": "g1", "label": "iRacing" }]
+      }
+    },
+    {
+      "id": "rec0000000000003",
+      "fields": {
+        "Institution Name": "University of Cincinnati",
+        "State/Province": "OH",
+        "Game(s)": ["iRacing", "Valorant"]
+      }
+    },
+    {
+      "id": "rec0000000000004",
+      "fields": {
+        "Institution Name": "Marian University",
+        "State/Province": { "id": "sel1", "label": "IN" },
+        "Game(s)": [{ "id": "g3", "label": "Overwatch 2" }]
+      }
+    },
+    {
+      "id": "rec0000000000005",
+      "fields": {
+        "Institution Name": "Georgia Institute of Technology",
+        "State/Province": { "id": "sel4", "label": "GA" },
+        "Game(s)": null
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ interface ActivityEvent {
 
 const TYPE_STYLE: Record<string, { icon: string; color: string }> = {
   pipeline_kicked: { icon: "🏁", color: "text-primary-hi" },
+  feed_swept: { icon: "📡", color: "text-primary-hi" },
   crawl_started: { icon: "🛰", color: "text-primary-hi" },
   page_fetched: { icon: "·", color: "text-muted" },
   crawl_finished: { icon: "✓", color: "text-teal" },

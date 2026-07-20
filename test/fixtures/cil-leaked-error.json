@@ -1,0 +1,6 @@
+{
+  "error": "TypeError: Cannot read properties of undefined (reading 'seasons')",
+  "label": "Fetch Standings",
+  "nodeId": "b3f0c7e2-4a11-4c9e-9f60-2f1a7d5c8e10",
+  "stack": "at Object.handler (/workspace/nodes/fetchStandings.js:42:19)"
+}

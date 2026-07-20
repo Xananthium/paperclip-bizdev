@@ -1,0 +1,14 @@
+{
+  "Status": "OK",
+  "Standings": {
+    "TeamStandings": [
+      {
+        "Results": [
+          { "Position": 1, "Squad": { "Name": "Purdue University" } },
+          { "Position": 2, "Squad": { "Name": "Ohio State University" } },
+          { "Position": 3, "Squad": { "Name": "University of Cincinnati" } }
+        ]
+      }
+    ]
+  }
+}

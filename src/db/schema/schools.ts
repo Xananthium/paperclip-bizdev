@@ -23,7 +23,11 @@ export const schools = pgTable(
     state: text("state"),
     websiteUrl: text("website_url"),
     ncesId: text("nces_id"),
-    source: text("source", { enum: ["csv", "nces", "league", "search", "manual"] })
+    /** "feed" = league-roster feed discovery (see @/discovery/feeds).
+     * "search" is reserved but unused — no search vendor is wired up. */
+    source: text("source", {
+      enum: ["csv", "nces", "league", "feed", "search", "manual"],
+    })
       .notNull()
       .default("manual"),
     crawlStatus: text("crawl_status", {
@@ -46,6 +50,16 @@ export const domains = pgTable("domains", {
   blocked: boolean("blocked").notNull().default(false),
 });
 
+export interface PageLink {
+  url: string;
+  label: string;
+}
+
+export interface PageMailto {
+  email: string;
+  context: string;
+}
+
 /** Crawl cache — fetched page text, 30-day TTL enforced at read time. */
 export const pages = pgTable(
   "pages",
@@ -57,6 +71,14 @@ export const pages = pgTable(
     statusCode: integer("status_code"),
     title: text("title"),
     textContent: text("text_content"),
+    /** Extracted links/mailtos, persisted so a cache hit returns the same
+     * shape as a fresh fetch. Deliberately nullable with NO default: rows
+     * written before these columns existed have NULL here, which fetch.ts
+     * treats as a cache MISS so the page re-fetches and backfills. Every
+     * write from fetch.ts stores an array (possibly empty), so NULL means
+     * "legacy row", never "page genuinely had no links". */
+    links: jsonb("links").$type<PageLink[]>(),
+    mailtos: jsonb("mailtos").$type<PageMailto[]>(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("pages_domain_ix").on(t.domain)],

@@ -20,6 +20,10 @@ export type ActivityType =
   | "needle_decision"
   | "lead_scored"
   | "summary_built"
+  /** One per completed league-feed sweep. Carries the FULL per-source
+   * health snapshot in `meta`, which is what Settings → Discovery renders
+   * instead of re-fetching every third-party feed on page load. */
+  | "feed_swept"
   | "draft_created"
   | "email_sent"
   | "email_opened"
@@ -50,11 +54,27 @@ export interface PaperclipIntegrationConfig {
   defaultAgentId?: string;
 }
 
-/** Per-tenant external integrations (config encrypted at rest). */
+/** BYO AI provider credentials. Optional — the product runs fully without
+ * one. Only the secret lives here; the non-secret provider/model/base-URL
+ * choices live in `tenants.settings` so no page load has to decrypt. */
+export interface AiIntegrationConfig {
+  provider: "openai" | "anthropic" | "custom";
+  apiKey: string;
+  /** Required for `custom`; an override for the others. */
+  baseUrl?: string;
+  model?: string;
+}
+
+export type IntegrationKind = "paperclip_agents" | "ai_provider";
+
+/** Per-tenant external integrations (config encrypted at rest).
+ *
+ * `kind` is a plain text column with a drizzle-side enum, so widening the
+ * union above needs no migration — verified with `drizzle-kit generate`. */
 export const integrations = pgTable("integrations", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
-  kind: text("kind", { enum: ["paperclip_agents"] }).notNull(),
+  kind: text("kind", { enum: ["paperclip_agents", "ai_provider"] }).notNull(),
   configEncrypted: text("config_encrypted").notNull(),
   status: text("status", { enum: ["unverified", "active", "error"] })
     .notNull()

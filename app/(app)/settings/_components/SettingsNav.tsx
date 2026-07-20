@@ -2,9 +2,11 @@ import Link from "next/link";
 
 const TABS = [
   { href: "/settings/branding", label: "Branding" },
+  { href: "/settings/discovery", label: "Discovery" },
   { href: "/settings/email", label: "Email connections" },
   { href: "/settings/templates", label: "Templates" },
   { href: "/settings/integrations", label: "Integrations" },
+  { href: "/settings/ai", label: "AI" },
 ];
 
 export function SettingsNav({ active }: { active: string }) {

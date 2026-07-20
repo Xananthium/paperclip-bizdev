@@ -1,0 +1,40 @@
+{
+  "Status": "OK",
+  "Standings": {
+    "TeamStandings": [
+      {
+        "Results": [
+          { "Position": 1, "Team": { "Name": "Purdue University" } },
+          { "Position": 2, "Team": { "Name": "Ohio State University" } },
+          { "Position": 3, "Team": { "Name": "University of Cincinnati" } },
+          { "Position": 4, "Team": { "Name": "Texas A&M University" } },
+          { "Position": 5, "Team": { "Name": "Marian University" } },
+          { "Position": 6, "Team": { "Name": "University of Northwestern Ohio" } },
+          { "Position": 7, "Team": { "Name": "Georgia Institute of Technology" } },
+          { "Position": 8, "Team": { "Name": "Clemson University" } },
+          { "Position": 9, "Team": { "Name": "Auburn University" } },
+          { "Position": 10, "Team": { "Name": "University of Alabama" } },
+          { "Position": 11, "Team": { "Name": "Michigan State University" } }
+        ]
+      },
+      {
+        "Results": [
+          { "Position": 12, "Team": { "Name": "Penn State University" } },
+          { "Position": 13, "Team": { "Name": "University of Florida" } },
+          { "Position": 14, "Team": { "Name": "Iowa State University" } },
+          { "Position": 15, "Team": { "Name": "Kansas State University" } },
+          { "Position": 16, "Team": { "Name": "University of Kentucky" } },
+          { "Position": 17, "Team": { "Name": "Virginia Tech" } },
+          { "Position": 18, "Team": { "Name": "West Virginia University" } },
+          { "Position": 19, "Team": { "Name": "University of Nebraska" } },
+          { "Position": 20, "Team": { "Name": "Oklahoma State University" } },
+          { "Position": 21, "Team": { "Name": "Purdue University" } },
+          { "Position": 22, "Team": { "Name": "  " } },
+          { "Position": 23, "Team": {} },
+          { "Position": 24, "Team": { "Name": "Louisiana State University" } },
+          { "Position": 25, "Team": { "Name": "University of Tennessee" } }
+        ]
+      }
+    ]
+  }
+}

@@ -25,6 +25,27 @@ export interface TenantSettings {
   draftScoreThreshold?: number;
   /** AI adapter id used for tool routing. Default "needle". */
   routingAdapter?: string;
+
+  /* --- league-feed discovery (Settings → Discovery) --- */
+
+  /** Master switch for the self-rescheduling `daily_discovery` chain.
+   * `undefined` means enabled — tenants bootstrapped before this setting
+   * existed must keep sweeping. Only an explicit `false` stops the chain. */
+  dailyDiscoveryEnabled?: boolean;
+  /** Cap on NEW institutions evaluated per daily sweep. */
+  dailyDiscoveryLimit?: number;
+
+  /* --- optional BYO AI key (Settings → AI) --- */
+
+  /** Non-secret half of the AI config. The key itself lives AES-GCM
+   * encrypted in `integrations` — never here, and never sent to a client. */
+  aiProvider?: "openai" | "anthropic" | "custom";
+  aiModel?: string;
+  aiBaseUrl?: string;
+  /** Customer-declared monthly ceiling, in whole US dollars.
+   * NOT currently enforced — nothing consumes the key yet. See
+   * app/api/settings/ai/route.ts. */
+  aiSpendCapUsd?: number;
 }
 
 export const tenants = pgTable("tenants", {
