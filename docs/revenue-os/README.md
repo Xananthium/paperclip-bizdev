@@ -5,10 +5,19 @@ deals, 20% commission, lead registration → protected accounts, statements,
 and explainable priority scoring. It's landed here for durable in-repo
 reference alongside the code, ahead of the layer being built.
 
-**Status**: only §1 (AI-settings SSRF fix), §2 (intro-email greeting
-data-fix), and this doc-landing (§6) have shipped so far. The schema/API/
-scoring build-out described in these files (§3–5, §7–9 of the full plan) is
-deferred to a later phase — nothing here is implemented yet.
+**Status (2026-07-24): IMPLEMENTED and serving the live demo.** The
+schema/API/scoring build-out described here is built and running: deals +
+collections + 20% commission statements (`src/deals/*`, `app/(app)/deals/`,
+`app/api/crm/{deals,statements}/`), lead registration → protected accounts +
+nightly protection sweep (`src/db/schema/protection.ts`,
+`app/(app)/registrations/`, `src/pipeline/steps/protection-sweep.ts`),
+explainable scoring v2 (`src/scoring/{spec,persist}.ts`, migration
+`drizzle/0004_wave2_deals_protection_scoring.sql`). All of it is committed on
+the `revenue-os-wip` branch (backed up to the mal057 GitHub remote). Do NOT
+rebuild from this spec — verify against the code first. Remaining gaps: the
+events/live-activation motion (ACT_* codes in `src/scoring/spec.ts` are
+intentionally unused stubs), `/api/crm/reports` completion, and the libraries
+target segment.
 
 ## Files (all reference-only until implementation begins)
 
