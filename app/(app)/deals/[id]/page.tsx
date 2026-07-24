@@ -82,24 +82,31 @@ export default async function DealDetailPage({
       </div>
 
       <h2 className="mb-2 text-lg font-medium">Commission summary</h2>
-      <div className="mb-6 grid grid-cols-4 gap-3 rounded-xl border border-edge bg-surface p-4">
+      {/* 2×2 below lg — a text-3xl "$25,000.00" overflows a quarter-width
+          track in narrower windows and collides with its neighbor. Same
+          responsive pattern as the dashboard/commission stat grids. */}
+      <div className="mb-6 grid grid-cols-2 gap-4 rounded-xl border border-edge bg-surface p-4 lg:grid-cols-4">
         <div>
-          <div className="text-3xl font-bold text-primary-hi">
+          <div className="text-2xl font-bold text-primary-hi xl:text-3xl">
             {formatCents(commissionSummary.collectedCents)}
           </div>
           <div className="text-xs text-muted">Collected</div>
         </div>
         <div>
-          <div className="text-3xl font-bold text-teal">{formatCents(commissionSummary.earnedCents)}</div>
+          <div className="text-2xl font-bold text-teal xl:text-3xl">
+            {formatCents(commissionSummary.earnedCents)}
+          </div>
           <div className="text-xs text-muted">Earned</div>
         </div>
         <div>
-          <div className="text-3xl font-bold text-amber">{formatCents(commissionSummary.paidCents)}</div>
+          <div className="text-2xl font-bold text-amber xl:text-3xl">
+            {formatCents(commissionSummary.paidCents)}
+          </div>
           <div className="text-xs text-muted">Paid</div>
         </div>
         <div>
           <div
-            className={`text-3xl font-bold ${
+            className={`text-2xl font-bold xl:text-3xl ${
               commissionSummary.balanceCents < 0 ? "text-danger" : "text-magenta"
             }`}
           >

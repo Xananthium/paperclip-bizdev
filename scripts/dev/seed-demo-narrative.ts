@@ -56,10 +56,9 @@ async function main() {
     JOIN contacts c ON c.id = e.contact_id
     WHERE l.tenant_id = ${tid}
     ORDER BY l.id, e.created_at DESC`;
-  const top = candidates
-    .sort((a: { school_name: string }, b: { school_name: string }) =>
-      a.school_name.localeCompare(b.school_name))
-    .slice(0, 5);
+  const sorted = [...candidates].sort((a, b) =>
+    String(a.school_name).localeCompare(String(b.school_name)));
+  const top = sorted.slice(0, 5);
   if (top.length < 5) throw new Error(`only ${top.length} draft-bearing leads found`);
 
   // Timeline: oldest sent 6 days ago … newest yesterday.
