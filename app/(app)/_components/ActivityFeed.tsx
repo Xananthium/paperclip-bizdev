@@ -108,7 +108,9 @@ export function ActivityFeed({
           const style = TYPE_STYLE[e.type] ?? { icon: "·", color: "text-muted" };
           return (
             <div key={e.id} className="feed-in flex gap-2">
-              <span className="w-14 shrink-0 text-muted/70">
+              {/* wide enough for "06:00 AM" in 13px mono — w-14 wrapped the
+                  meridiem onto its own line */}
+              <span className="w-[4.6rem] shrink-0 whitespace-nowrap text-muted/70">
                 {new Date(e.createdAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",

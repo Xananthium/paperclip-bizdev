@@ -66,7 +66,10 @@ export default async function DashboardPage() {
 
   const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
 
-  const tiles = [
+  // Count tiles fill two clean rows of four; the two money tiles close the
+  // grid as double-width heroes (see `wide` in the render) — balanced rows
+  // AND the numbers an investor cares about get the emphasis.
+  const tiles: { label: string; value: string | number; href: string; wide?: boolean }[] = [
     { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
     { label: "Qualified leads", value: qualified?.c ?? 0, href: "/leads?min_score=30" },
     { label: "Emails sent", value: sent?.c ?? 0, href: "/leads?stage=sent" },
@@ -74,13 +77,14 @@ export default async function DashboardPage() {
     { label: "Replies", value: replied?.c ?? 0, href: "/leads?stage=replied" },
     { label: "Awaiting approval", value: pendingApproval?.c ?? 0, href: "/approvals" },
     { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
-    { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals" },
+    { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
+    { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals", wide: true },
     {
       label: "Commission earned (this month)",
       value: formatCents(commissionTotals.totalCommissionEarnedCents),
       href: "/commission",
+      wide: true,
     },
-    { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
   ];
 
   return (
@@ -90,12 +94,16 @@ export default async function DashboardPage() {
         <RunPipelineButton />
       </div>
 
+      {/* 8 count tiles = two clean rows of 4; the 2 money tiles close the
+          grid as double-width heroes — no lopsided 4/4/2 tail row. */}
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {tiles.map((tile) => (
           <Link
             key={tile.label}
             href={tile.href}
-            className="rounded-xl border border-edge bg-surface p-4 transition-colors hover:border-primary/60 hover:bg-raised"
+            className={`rounded-xl border border-edge bg-surface p-4 transition-colors hover:border-primary/60 hover:bg-raised ${
+              tile.wide ? "col-span-2" : ""
+            }`}
           >
             <div className="text-2xl font-semibold">{tile.value}</div>
             <div className="text-sm text-muted">{tile.label}</div>
