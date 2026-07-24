@@ -43,12 +43,12 @@ export function ResearchForm() {
   return (
     <form
       onSubmit={submit}
-      className="glow-primary mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-edge bg-surface p-4"
+      className="glow-primary mb-6 flex flex-col gap-3 rounded-xl border border-edge bg-surface p-4 md:flex-row md:flex-wrap md:items-end"
     >
       <label className="flex flex-col gap-1 text-xs text-muted">
         School name
         <input
-          className={`${input} w-56`}
+          className={`${input} w-full md:w-56`}
           required
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -58,7 +58,7 @@ export function ResearchForm() {
       <label className="flex flex-col gap-1 text-xs text-muted">
         Website
         <input
-          className={`${input} w-56`}
+          className={`${input} w-full md:w-56`}
           required
           value={form.websiteUrl}
           onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })}
@@ -68,7 +68,7 @@ export function ResearchForm() {
       <label className="flex flex-col gap-1 text-xs text-muted">
         Type
         <select
-          className={input}
+          className={`${input} w-full md:w-auto`}
           value={form.type}
           onChange={(e) => setForm({ ...form, type: e.target.value as "high_school" | "college" })}
         >
@@ -79,7 +79,7 @@ export function ResearchForm() {
       <label className="flex flex-col gap-1 text-xs text-muted">
         State
         <input
-          className={`${input} w-16`}
+          className={`${input} w-full md:w-16`}
           value={form.state}
           onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
           placeholder="PA"
@@ -89,7 +89,7 @@ export function ResearchForm() {
       <button
         type="submit"
         disabled={busy}
-        className="rounded-md bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hi disabled:opacity-50"
+        className="w-full rounded-md bg-primary px-5 py-2 text-sm font-semibold text-white hover:bg-primary-hi disabled:opacity-50 md:w-auto"
       >
         {kicked ? "Research started 🏁" : busy ? "Starting…" : "Research"}
       </button>

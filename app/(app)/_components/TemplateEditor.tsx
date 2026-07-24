@@ -92,11 +92,11 @@ export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
       </div>
 
       <div>
-        <div className="mb-3 flex items-end gap-3">
+        <div className="mb-3 flex flex-col gap-3 md:flex-row md:items-end">
           <label className="flex flex-col gap-1 text-xs text-muted">
             Key
             <input value={key} onChange={(e) => setKey(e.target.value)}
-              className="w-64 rounded-md border border-edge px-3 py-2 text-sm font-mono" />
+              className="w-full rounded-md border border-edge px-3 py-2 text-sm font-mono md:w-64" />
           </label>
           <button onClick={save} disabled={busy}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hi disabled:opacity-50">

@@ -16,15 +16,30 @@ interface Props {
   };
 }
 
+/** Map the API's error codes (see app/api/settings/branding/route.ts) to a
+ * human-readable message — the form must never fail silently. */
+function friendlyBrandingError(code: string | undefined): string {
+  switch (code) {
+    case "forbidden":
+      return "Only the account owner can change these settings.";
+    case "invalid_request":
+      return "One of the fields is invalid — check colors and numbers.";
+    default:
+      return "Save failed — please try again.";
+  }
+}
+
 export function BrandingForm({ initial }: Props) {
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError(null);
     const res = await fetch("/api/settings/branding", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -32,9 +47,17 @@ export function BrandingForm({ initial }: Props) {
     });
     setBusy(false);
     if (res.ok) {
+      setError(null);
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
       router.refresh();
+    } else {
+      try {
+        const data = (await res.json()) as { error?: string };
+        setError(friendlyBrandingError(data.error));
+      } catch {
+        setError(friendlyBrandingError(undefined));
+      }
     }
   }
 
@@ -115,6 +138,7 @@ export function BrandingForm({ initial }: Props) {
       >
         {saved ? "Saved ✓" : busy ? "Saving…" : "Save"}
       </button>
+      {error && <p className="mt-3 text-sm text-danger">{error}</p>}
     </form>
   );
 }

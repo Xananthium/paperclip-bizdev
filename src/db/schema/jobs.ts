@@ -23,7 +23,11 @@ export type JobType =
   | "build_summary"
   | "draft_email"
   | "send_email"
-  | "track_followup";
+  | "track_followup"
+  /** Self-rescheduling sweep that expires stale `protected_accounts` rows
+   * (review-due timeouts, protection-window expiry). `type` is a plain text
+   * column, so a new member here needs no migration. */
+  | "protection_sweep";
 
 export const jobs = pgTable(
   "jobs",

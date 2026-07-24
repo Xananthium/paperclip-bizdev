@@ -5,3 +5,6 @@ export * from "./email";
 export * from "./jobs";
 export * from "./activity";
 export * from "./discovery";
+export * from "./deals";
+export * from "./protection";
+export * from "./scoring";

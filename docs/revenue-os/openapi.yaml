@@ -1,0 +1,561 @@
+openapi: 3.1.0
+info:
+  title: Sim Racing Revenue OS API
+  version: 0.1.0
+  description: >
+    Core API contract skeleton for account prospecting, explainable intent,
+    sequencing, deal management, provenance, and privacy operations.
+servers:
+  - url: https://api.example.com/v1
+security:
+  - oidc: []
+tags:
+  - name: Accounts
+  - name: Contacts
+  - name: Search
+  - name: Signals
+  - name: Deals
+  - name: Sequences
+  - name: Tasks
+  - name: Privacy
+  - name: Integrations
+paths:
+  /accounts:
+    get:
+      tags: [Accounts]
+      operationId: listAccounts
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: account_type, in: query, schema: {type: string}}
+        - {name: owner_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Account page
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountPage'}
+    post:
+      tags: [Accounts]
+      operationId: createAccount
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AccountWrite'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /accounts/{accountId}:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Accounts]
+      operationId: getAccount360
+      responses:
+        '200':
+          description: Account 360
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account360'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Accounts]
+      operationId: updateAccount
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/AccountWrite'}
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+  /search/accounts:
+    post:
+      tags: [Search]
+      operationId: searchAccounts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filter]
+              properties:
+                filter: {$ref: '#/components/schemas/FilterGroup'}
+                sort:
+                  type: array
+                  items:
+                    type: object
+                    required: [field, direction]
+                    properties:
+                      field: {type: string}
+                      direction: {enum: [asc, desc]}
+                cursor: {type: [string, 'null']}
+                limit: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountPage'}
+  /contacts:
+    get:
+      tags: [Contacts]
+      operationId: listContacts
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: account_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Contacts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Contact'}}
+                  next_cursor: {type: [string, 'null']}
+  /accounts/{accountId}/signals:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Signals]
+      operationId: listAccountSignals
+      responses:
+        '200':
+          description: Signals and evidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Signal'}
+  /accounts/{accountId}/score:
+    parameters:
+      - $ref: '#/components/parameters/AccountId'
+    get:
+      tags: [Signals]
+      operationId: getAccountScore
+      responses:
+        '200':
+          description: Latest explainable score
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Score'}
+  /deals:
+    post:
+      tags: [Deals]
+      operationId: createDeal
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DealWrite'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+  /deals/{dealId}/stage:
+    post:
+      tags: [Deals]
+      operationId: moveDealStage
+      parameters:
+        - {name: dealId, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stage_id]
+              properties:
+                stage_id: {type: string, format: uuid}
+                reason: {type: string}
+                required_field_values: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Moved and historized
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Deal'}
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+  /sequences:
+    post:
+      tags: [Sequences]
+      operationId: createSequence
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SequenceWrite'}
+      responses:
+        '201':
+          description: Draft sequence
+  /sequences/{sequenceId}/publish:
+    post:
+      tags: [Sequences]
+      operationId: publishSequenceVersion
+      parameters:
+        - {name: sequenceId, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Immutable published version
+        '422': {$ref: '#/components/responses/ValidationProblem'}
+  /enrollments:
+    post:
+      tags: [Sequences]
+      operationId: createEnrollments
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sequence_version_id, mailbox_id, contact_ids]
+              properties:
+                sequence_version_id: {type: string, format: uuid}
+                mailbox_id: {type: string, format: uuid}
+                contact_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items: {type: string, format: uuid}
+                mode: {enum: [review, auto], default: review}
+      responses:
+        '202':
+          description: Preflight complete; eligible enrollments queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted_ids: {type: array, items: {type: string, format: uuid}}
+                  rejected:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        contact_id: {type: string, format: uuid}
+                        reason_codes: {type: array, items: {type: string}}
+  /enrollments/{enrollmentId}/stop:
+    post:
+      tags: [Sequences]
+      operationId: stopEnrollment
+      parameters:
+        - {name: enrollmentId, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string}
+      responses:
+        '204': {description: Stopped and pending steps cancelled}
+  /tasks:
+    get:
+      tags: [Tasks]
+      operationId: listTasks
+      parameters:
+        - {name: owner_id, in: query, schema: {type: string, format: uuid}}
+        - {name: due_before, in: query, schema: {type: string, format: date-time}}
+        - {name: state, in: query, schema: {enum: [open, completed]}}
+      responses:
+        '200': {description: Task list}
+  /privacy/requests:
+    post:
+      tags: [Privacy]
+      operationId: createPrivacyRequest
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request_type, requester_locator]
+              properties:
+                request_type: {enum: [access, correction, deletion, objection, opt_out]}
+                requester_locator: {type: string, writeOnly: true}
+                jurisdiction: {type: string}
+                notes: {type: string}
+      responses:
+        '201': {description: Request recorded and processing hold applied}
+  /integrations/google/webhook:
+    post:
+      security: []
+      tags: [Integrations]
+      operationId: receiveGoogleEvent
+      responses:
+        '204': {description: Verified and deduplicated}
+  /integrations/microsoft/webhook:
+    post:
+      security: []
+      tags: [Integrations]
+      operationId: receiveMicrosoftEvent
+      responses:
+        '204': {description: Verified and deduplicated}
+components:
+  securitySchemes:
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      schema: {type: string}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 16, maxLength: 128}
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: {type: string}
+  schemas:
+    Account:
+      type: object
+      required: [id, canonical_name, account_type, row_version]
+      properties:
+        id: {type: string, format: uuid}
+        canonical_name: {type: string}
+        domain: {type: [string, 'null']}
+        account_type: {type: string}
+        account_subtype: {type: [string, 'null']}
+        parent_account_id: {type: [string, 'null'], format: uuid}
+        nces_lea_id: {type: [string, 'null']}
+        nces_school_id: {type: [string, 'null']}
+        ipeds_unitid: {type: [string, 'null']}
+        owner_id: {type: [string, 'null'], format: uuid}
+        lifecycle_state: {type: string}
+        row_version: {type: integer}
+        verified_at: {type: [string, 'null'], format: date-time}
+    AccountWrite:
+      type: object
+      required: [canonical_name, account_type]
+      properties:
+        canonical_name: {type: string, minLength: 1}
+        domain: {type: [string, 'null']}
+        account_type: {type: string}
+        account_subtype: {type: [string, 'null']}
+        parent_account_id: {type: [string, 'null'], format: uuid}
+        owner_id: {type: [string, 'null'], format: uuid}
+    AccountPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Account'}}
+        next_cursor: {type: [string, 'null']}
+    Account360:
+      allOf:
+        - $ref: '#/components/schemas/Account'
+        - type: object
+          properties:
+            score: {$ref: '#/components/schemas/Score'}
+            contacts: {type: array, items: {$ref: '#/components/schemas/Contact'}}
+            recent_signals: {type: array, items: {$ref: '#/components/schemas/Signal'}}
+            open_deals: {type: array, items: {$ref: '#/components/schemas/Deal'}}
+    Contact:
+      type: object
+      required: [id, display_name, contact_kind, adult_business_contact]
+      properties:
+        id: {type: string, format: uuid}
+        display_name: {type: string}
+        contact_kind: {enum: [person, role_address]}
+        adult_business_contact: {type: boolean}
+        current_account_id: {type: [string, 'null'], format: uuid}
+        title: {type: [string, 'null']}
+        buying_role: {type: [string, 'null']}
+        email:
+          type: [object, 'null']
+          properties:
+            value: {type: string, format: email}
+            verification_status: {type: string}
+            verified_at: {type: [string, 'null'], format: date-time}
+        outreach_eligible: {type: boolean}
+        ineligibility_reasons: {type: array, items: {type: string}}
+    Signal:
+      type: object
+      required: [id, signal_type, occurred_at, summary, evidence]
+      properties:
+        id: {type: string, format: uuid}
+        signal_type: {type: string}
+        source_type: {enum: [first_party, public, licensed, manual, derived]}
+        occurred_at: {type: string, format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+        summary: {type: string}
+        confidence: {type: number, minimum: 0, maximum: 1}
+        evidence: {$ref: '#/components/schemas/Evidence'}
+    Evidence:
+      type: object
+      required: [source_name, observed_at]
+      properties:
+        source_name: {type: string}
+        url: {type: [string, 'null'], format: uri}
+        external_id: {type: [string, 'null']}
+        observed_at: {type: string, format: date-time}
+        excerpt: {type: [string, 'null'], maxLength: 500}
+    Score:
+      type: object
+      required: [version, total, eligible, components, reasons, calculated_at]
+      properties:
+        version: {type: string}
+        total: {type: number, minimum: 0, maximum: 100}
+        tier: {enum: [P1, P2, P3, monitor]}
+        eligible: {type: boolean}
+        ineligibility_reasons: {type: array, items: {type: string}}
+        components:
+          type: object
+          required: [fit, demand, engagement, relationship, risk]
+          properties:
+            fit: {type: number}
+            demand: {type: number}
+            engagement: {type: number}
+            relationship: {type: number}
+            risk: {type: number}
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code, label, contribution]
+            properties:
+              code: {type: string}
+              label: {type: string}
+              contribution: {type: number}
+              evidence_ids: {type: array, items: {type: string, format: uuid}}
+        calculated_at: {type: string, format: date-time}
+    Deal:
+      type: object
+      required: [id, account_id, pipeline_id, stage_id, state, row_version]
+      properties:
+        id: {type: string, format: uuid}
+        account_id: {type: string, format: uuid}
+        pipeline_id: {type: string, format: uuid}
+        stage_id: {type: string, format: uuid}
+        state: {enum: [open, won, lost]}
+        amount: {type: [number, 'null']}
+        expected_close_date: {type: [string, 'null'], format: date}
+        next_step: {type: [string, 'null']}
+        next_step_due_at: {type: [string, 'null'], format: date-time}
+        row_version: {type: integer}
+    DealWrite:
+      type: object
+      required: [account_id, pipeline_id, stage_id, owner_id, name]
+      properties:
+        account_id: {type: string, format: uuid}
+        pipeline_id: {type: string, format: uuid}
+        stage_id: {type: string, format: uuid}
+        owner_id: {type: string, format: uuid}
+        name: {type: string}
+        amount: {type: [number, 'null']}
+        expected_close_date: {type: [string, 'null'], format: date}
+    SequenceWrite:
+      type: object
+      required: [name, steps, stop_rules]
+      properties:
+        name: {type: string}
+        motion: {type: [string, 'null']}
+        schedule: {type: object, additionalProperties: true}
+        stop_rules: {type: object, additionalProperties: true}
+        steps:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [position, type]
+            properties:
+              position: {type: integer, minimum: 1}
+              type: {enum: [email_auto, email_review, call_manual, research_manual, social_manual, wait, branch]}
+              delay_seconds: {type: integer, minimum: 0}
+              template: {type: [object, 'null'], additionalProperties: true}
+              condition: {type: [object, 'null'], additionalProperties: true}
+    FilterGroup:
+      type: object
+      required: [operator, clauses]
+      properties:
+        operator: {enum: [and, or]}
+        clauses:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/FilterGroup'
+              - type: object
+                required: [field, operator, value]
+                properties:
+                  field: {type: string}
+                  operator: {enum: [eq, neq, in, not_in, contains, gte, lte, exists]}
+                  value: {}
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code: {type: string}
+              pointer: {type: string}
+              message: {type: string}
+  responses:
+    NotFound:
+      description: Not found
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    Conflict:
+      description: Duplicate or conflicting state
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    PreconditionFailed:
+      description: Stale resource version
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+    ValidationProblem:
+      description: Policy or field validation failed
+      content: {application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}}
+

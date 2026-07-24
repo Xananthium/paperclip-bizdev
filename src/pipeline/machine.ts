@@ -3,7 +3,8 @@
  * approval). AI never controls these transitions. */
 import type { JobType } from "@/db/schema";
 
-export const DEFAULT_NEXT: Record<JobType, JobType | null> = {
+// Partial: not every JobType has a linear successor wired up.
+export const DEFAULT_NEXT: Partial<Record<JobType, JobType | null>> = {
   discover_schools: "crawl_site",
   // No linear successor: the daily sweep fans out by enqueuing a crawl per
   // inserted school itself, and its only other "next" is its own reschedule.
@@ -18,4 +19,7 @@ export const DEFAULT_NEXT: Record<JobType, JobType | null> = {
   draft_email: null,
   send_email: "track_followup",
   track_followup: null,
+  // Self-rescheduling, same reasoning as daily_discovery: its only "next"
+  // is its own reschedule, computed inside protectionSweepStep itself.
+  protection_sweep: null,
 };

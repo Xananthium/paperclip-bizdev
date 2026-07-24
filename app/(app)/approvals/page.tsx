@@ -3,11 +3,38 @@ import { redirect } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { emails, leads, schools, contacts } from "@/db/schema";
+import { emails, leads, schools, contacts, type ScoreBreakdownEntry } from "@/db/schema";
+import type { Explanation } from "@/scoring/spec";
+import { positiveLabels } from "@/scoring/breakdown-compat";
 import { isSendingEnabled } from "@/env";
 import { ApproveButtons } from "../_components/ApproveButtons";
 
 export const dynamic = "force-dynamic";
+
+/** Compact REACH rationale for a pending draft — Objective / Evidence used /
+ * Why it's relevant / Follow-up condition — derived entirely from data
+ * already on the row (score breakdown), no new query. Mirrors the same
+ * evidence-vs-inference discipline as the research summary: only the
+ * positive-weight signals already on file are cited, never invented facts
+ * about the school. */
+function buildReachRationale(
+  schoolName: string,
+  scoreBreakdown: ScoreBreakdownEntry[] | Explanation,
+): { objective: string; evidenceUsed: string; whyRelevant: string; followUp: string } {
+  const positives = positiveLabels(scoreBreakdown);
+  const evidenceUsed = positives.length ? positives.join("; ") : "No qualifying signals on file.";
+  const whyRelevant = positives.length
+    ? `${schoolName}'s existing signals suggest sim racing could be a natural next step or opening conversation.`
+    : "No confirmed signal yet — this message tests whether the topic is relevant at all.";
+
+  return {
+    objective: `Test whether ${schoolName} is open to adding sim racing — earn a reply or a correction.`,
+    evidenceUsed,
+    whyRelevant,
+    followUp:
+      'Only follow up (day 4) with a new detail or a different interpretation — never a "just bumping this."',
+  };
+}
 
 export default async function ApprovalsPage() {
   const auth = await getAuth();
@@ -24,6 +51,8 @@ export default async function ApprovalsPage() {
       contactName: contacts.name,
       contactTitle: contacts.title,
       contactEmail: contacts.email,
+      summary: leads.summary,
+      scoreBreakdown: leads.scoreBreakdown,
     })
     .from(emails)
     .innerJoin(leads, eq(emails.leadId, leads.id))
@@ -56,26 +85,43 @@ export default async function ApprovalsPage() {
       )}
 
       <div className="space-y-4">
-        {rows.map((row) => (
-          <div key={row.id} className="rounded-xl border border-edge bg-surface p-5">
-            <div className="mb-2 flex items-center justify-between">
-              <div>
-                <Link href={`/leads/${row.leadId}`} className="font-medium text-primary-hi hover:underline">
-                  {row.schoolName}
-                </Link>{" "}
-                <span className="text-sm text-muted">
-                  → {row.contactName ?? row.contactEmail}
-                  {row.contactTitle ? ` (${row.contactTitle})` : ""} · score {row.score}
-                </span>
+        {rows.map((row) => {
+          const rationale = buildReachRationale(row.schoolName, row.scoreBreakdown);
+          return (
+            <div key={row.id} className="rounded-xl border border-edge bg-surface p-5">
+              <div className="mb-2 flex items-center justify-between">
+                <div>
+                  <Link href={`/leads/${row.leadId}`} className="font-medium text-primary-hi hover:underline">
+                    {row.schoolName}
+                  </Link>{" "}
+                  <span className="text-sm text-muted">
+                    → {row.contactName ?? row.contactEmail}
+                    {row.contactTitle ? ` (${row.contactTitle})` : ""} · score {row.score}
+                  </span>
+                </div>
               </div>
+              <div className="mb-1 text-sm font-medium">{row.subject}</div>
+              <pre className="mb-4 whitespace-pre-wrap rounded-lg bg-raised/40 p-3 text-sm text-ink/70">
+                {row.bodyText}
+              </pre>
+              <div className="mb-4 space-y-0.5 text-xs text-muted">
+                <p>
+                  <span className="font-medium">Objective:</span> {rationale.objective}
+                </p>
+                <p>
+                  <span className="font-medium">Evidence used:</span> {rationale.evidenceUsed}
+                </p>
+                <p>
+                  <span className="font-medium">Why it&apos;s relevant:</span> {rationale.whyRelevant}
+                </p>
+                <p>
+                  <span className="font-medium">Follow-up condition:</span> {rationale.followUp}
+                </p>
+              </div>
+              <ApproveButtons emailId={row.id} />
             </div>
-            <div className="mb-1 text-sm font-medium">{row.subject}</div>
-            <pre className="mb-4 whitespace-pre-wrap rounded-lg bg-raised/40 p-3 text-sm text-ink/70">
-              {row.bodyText}
-            </pre>
-            <ApproveButtons emailId={row.id} />
-          </div>
-        ))}
+          );
+        })}
         {rows.length === 0 && (
           <p className="rounded-xl border border-dashed border-edge p-8 text-center text-muted/70">
             No drafts waiting for approval.

@@ -65,7 +65,7 @@ export function SmtpForm() {
         <input className={input} value={form.fromName}
           onChange={(e) => setForm({ ...form, fromName: e.target.value })} />
       </label>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
         <label className={`${field} col-span-2`}>
           SMTP host
           <input className={input} required value={form.host}
@@ -93,7 +93,7 @@ export function SmtpForm() {
         <input className={input} type="password" required value={form.pass}
           onChange={(e) => setForm({ ...form, pass: e.target.value })} />
       </label>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
         <label className={`${field} col-span-2`}>
           IMAP host (optional, for reply tracking)
           <input className={input} value={form.imapHost}

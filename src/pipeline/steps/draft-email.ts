@@ -10,6 +10,7 @@ import { emitActivity } from "@/activity/emit";
 import type { Job } from "@/worker/queue";
 import {
   ensureLead,
+  getDetectedSignals,
   getPack,
   getSchool,
   getTenant,
@@ -51,9 +52,11 @@ export async function draftEmailStep(job: Job): Promise<void> {
     .where(and(eq(emails.leadId, lead.id), eq(emails.status, "pending_approval")));
   if (existing.length > 0) return;
 
-  const hasEsports = lead.scoreBreakdown.some(
-    (b) => b.signalKey === "esports_program",
-  );
+  // Detected signals are read directly from `signals`/`signalDefs`,
+  // independent of `leads.scoreBreakdown`'s shape (legacy array vs. new
+  // Explanation object).
+  const detectedSignals = await getDetectedSignals(school.id);
+  const hasEsports = detectedSignals.some((s) => s.key === "esports_program");
   const templateKey = hasEsports ? "intro_sim_racing" : "intro_no_esports_yet";
 
   // Tenant-specific template override wins over the pack default.
@@ -90,7 +93,7 @@ export async function draftEmailStep(job: Job): Promise<void> {
     contact_greeting: `Hi ${greetingName}`,
     contact_title: contact.title ?? "",
     school_name: school.name,
-    signal_evidence_sentence: buildEvidenceSentence(school.name, lead.scoreBreakdown),
+    signal_evidence_sentence: buildEvidenceSentence(school.name, detectedSignals),
     sender_signoff: buildSenderSignoff(senderName, senderCompany),
     sender_postal_address:
       (tenant.branding as { postalAddress?: string }).postalAddress ??

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import "./globals.css";
@@ -20,6 +20,11 @@ export const metadata: Metadata = {
   // hasn't set a custom product name.
   title: DEFAULT_PRODUCT_NAME,
   description: "Sales intelligence & bizdev platform",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

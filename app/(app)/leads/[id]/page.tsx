@@ -1,12 +1,16 @@
 import { redirect, notFound } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, contacts, signals, signalDefs, emails, notes } from "@/db/schema";
+import { leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users } from "@/db/schema";
+import { isExplanation } from "@/scoring/breakdown-compat";
 import { NoteForm } from "../../_components/NoteForm";
 import { StageSelect } from "../../_components/StageSelect";
 import { ApproveButtons } from "../../_components/ApproveButtons";
 import { ActivityFeed } from "../../_components/ActivityFeed";
+import { ScoreFeedbackButtons } from "../../_components/ScoreFeedbackButtons";
+import { CreateDealButton } from "../../_components/CreateDealButton";
+import { RegisterAccountButton } from "../../_components/RegisterAccountButton";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +30,7 @@ export default async function LeadDetailPage({
   if (!lead) notFound();
 
   const [school] = await db.select().from(schools).where(eq(schools.id, lead.schoolId));
-  const [contactRows, signalRows, emailRows, noteRows] = await Promise.all([
+  const [contactRows, signalRows, emailRows, noteRows, activeRegistrationRows] = await Promise.all([
     db
       .select()
       .from(contacts)
@@ -42,15 +46,34 @@ export default async function LeadDetailPage({
       .where(eq(signals.schoolId, lead.schoolId)),
     db.select().from(emails).where(eq(emails.leadId, lead.id)).orderBy(desc(emails.createdAt)),
     db.select().from(notes).where(eq(notes.leadId, lead.id)).orderBy(desc(notes.createdAt)),
+    db
+      .select({
+        id: protectedAccounts.id,
+        status: protectedAccounts.status,
+        reviewDueAt: protectedAccounts.reviewDueAt,
+        protectionExpiresAt: protectedAccounts.protectionExpiresAt,
+        protectedByName: users.name,
+        protectedByEmail: users.email,
+      })
+      .from(protectedAccounts)
+      .innerJoin(users, eq(protectedAccounts.protectedByUserId, users.id))
+      .where(
+        and(
+          eq(protectedAccounts.tenantId, auth.tenant.id),
+          eq(protectedAccounts.schoolId, school.id),
+          inArray(protectedAccounts.status, ["pending_review", "accepted"]),
+        ),
+      ),
   ]);
+  const activeRegistration = activeRegistrationRows[0] ?? null;
 
   return (
     <div className="max-w-4xl">
-      <div className="mb-6 flex items-start justify-between">
+      <div className="mb-6 flex flex-col items-start gap-4 md:flex-row md:items-start md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{school.name}</h1>
           <div className="text-sm text-muted">
-            {school.type === "high_school" ? "High school" : "College"}
+            {school.type === "high_school" ? "High school" : school.type === "college" ? "College" : "Library"}
             {school.city ? ` · ${school.city}` : ""}
             {school.state ? `, ${school.state}` : ""} ·{" "}
             {school.websiteUrl ? (
@@ -68,6 +91,20 @@ export default async function LeadDetailPage({
             <div className="text-xs text-muted">lead score</div>
           </div>
           <StageSelect leadId={lead.id} stage={lead.stage} />
+          <CreateDealButton schoolId={school.id} leadId={lead.id} schoolName={school.name} />
+          {activeRegistration?.status === "pending_review" && (
+            <span className="inline-flex items-center rounded-full bg-amber/20 px-3 py-1 text-xs font-semibold text-amber">
+              Pending review — decision due {activeRegistration.reviewDueAt.toLocaleDateString()}
+            </span>
+          )}
+          {activeRegistration?.status === "accepted" && (
+            <span className="inline-flex items-center rounded-full bg-teal/20 px-3 py-1 text-xs font-semibold text-teal">
+              Protected — expires {activeRegistration.protectionExpiresAt.toLocaleDateString()}
+            </span>
+          )}
+          {!activeRegistration && (
+            <RegisterAccountButton schoolId={school.id} schoolName={school.name} />
+          )}
         </div>
       </div>
 
@@ -78,56 +115,161 @@ export default async function LeadDetailPage({
       )}
 
       <h2 className="mb-2 text-lg font-medium">Score breakdown</h2>
-      <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">
-        <table className="w-full text-sm">
-          <tbody>
-            {lead.scoreBreakdown.map((entry, i) => (
-              <tr key={i} className="border-t border-edge/60 first:border-t-0">
-                <td className="px-4 py-2 font-medium">{entry.label}</td>
-                <td className={`px-4 py-2 font-semibold ${entry.weight >= 0 ? "text-teal" : "text-danger"}`}>
-                  {entry.weight >= 0 ? `+${entry.weight}` : entry.weight}
-                </td>
-                <td className="px-4 py-2 text-muted">
-                  {entry.matchedText ? `“…${entry.matchedText.slice(0, 120)}…”` : ""}
-                  {entry.sourceUrl && (
-                    <>
-                      {" "}
-                      <a href={entry.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
-                        source
-                      </a>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {lead.scoreBreakdown.length === 0 && (
-              <tr><td className="px-4 py-4 text-muted/70">Not scored yet.</td></tr>
+      {isExplanation(lead.scoreBreakdown) ? (
+        <div className="mb-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                lead.scoreBreakdown.tier === "P1"
+                  ? "bg-teal/20 text-teal"
+                  : lead.scoreBreakdown.tier === "P2"
+                    ? "bg-primary-hi/20 text-primary-hi"
+                    : lead.scoreBreakdown.tier === "P3"
+                      ? "bg-amber/20 text-amber"
+                      : "bg-raised text-muted"
+              }`}
+            >
+              {lead.scoreBreakdown.tier.toUpperCase()}
+            </span>
+            {!lead.scoreBreakdown.eligible && (
+              <span className="inline-flex items-center rounded-full bg-danger/20 px-3 py-1 text-xs font-semibold text-danger">
+                Ineligible
+              </span>
             )}
-          </tbody>
-        </table>
+            <span className="text-xs text-muted">
+              score_version {lead.scoreBreakdown.score_version}
+            </span>
+          </div>
+
+          {lead.scoreBreakdown.gates.length > 0 && (
+            <div className="rounded-lg border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+              {lead.scoreBreakdown.gates.map((g) => (
+                <div key={g.code}>
+                  {g.code}: {g.note}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="overflow-hidden rounded-xl border border-edge bg-surface">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <tbody>
+                  {(
+                    [
+                      ["Fit", lead.scoreBreakdown.component_breakdown.fit],
+                      ["Demand", lead.scoreBreakdown.component_breakdown.demand],
+                      ["Engagement", lead.scoreBreakdown.component_breakdown.engagement],
+                      ["Relationship", lead.scoreBreakdown.component_breakdown.relationship],
+                    ] as const
+                  ).map(([name, comp]) => (
+                    <tr key={name} className="border-t border-edge/60 first:border-t-0 align-top">
+                      <td className="px-4 py-2 font-medium">{name}</td>
+                      <td className="whitespace-nowrap px-4 py-2 font-semibold text-teal">
+                        {comp.total.toFixed(1)} / {comp.max}
+                      </td>
+                      <td className="px-4 py-2 text-muted">
+                        {comp.reasons.length
+                          ? comp.reasons.map((r) => `${r.label} (+${r.points})`).join("; ")
+                          : "No qualifying evidence."}
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-edge/60 align-top">
+                    <td className="px-4 py-2 font-medium">Risk</td>
+                    <td className="whitespace-nowrap px-4 py-2 font-semibold text-danger">
+                      -{lead.scoreBreakdown.component_breakdown.risk.total.toFixed(1)}
+                    </td>
+                    <td className="px-4 py-2 text-muted">
+                      {lead.scoreBreakdown.component_breakdown.risk.reasons.length
+                        ? lead.scoreBreakdown.component_breakdown.risk.reasons
+                            .map((r) => `${r.label} (-${r.points})`)
+                            .join("; ")
+                        : "No risk deductions."}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {lead.scoreBreakdown.top_positive_reasons.length > 0 && (
+            <p className="text-sm">
+              <span className="font-medium">Top positives:</span>{" "}
+              {lead.scoreBreakdown.top_positive_reasons.join("; ")}
+            </p>
+          )}
+          {lead.scoreBreakdown.top_negative_reasons.length > 0 && (
+            <p className="text-sm">
+              <span className="font-medium">Top negatives:</span>{" "}
+              {lead.scoreBreakdown.top_negative_reasons.join("; ")}
+            </p>
+          )}
+          {lead.scoreBreakdown.missing_data.length > 0 && (
+            <p className="text-xs text-muted/70">
+              Missing data: {lead.scoreBreakdown.missing_data.join("; ")}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <tbody>
+                {lead.scoreBreakdown.map((entry, i) => (
+                  <tr key={i} className="border-t border-edge/60 first:border-t-0">
+                    <td className="px-4 py-2 font-medium">{entry.label}</td>
+                    <td className={`px-4 py-2 font-semibold ${entry.weight >= 0 ? "text-teal" : "text-danger"}`}>
+                      {entry.weight >= 0 ? `+${entry.weight}` : entry.weight}
+                    </td>
+                    <td className="px-4 py-2 text-muted">
+                      {entry.matchedText ? `“…${entry.matchedText.slice(0, 120)}…”` : ""}
+                      {entry.sourceUrl && (
+                        <>
+                          {" "}
+                          <a href={entry.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
+                            source
+                          </a>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {lead.scoreBreakdown.length === 0 && (
+                  <tr><td className="px-4 py-4 text-muted/70">Not scored yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      <div className="mb-6">
+        <ScoreFeedbackButtons leadId={lead.id} />
       </div>
 
       <h2 className="mb-2 text-lg font-medium">Contacts</h2>
       <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">
-        <table className="w-full text-sm">
-          <tbody>
-            {contactRows.map((c) => (
-              <tr key={c.id} className="border-t border-edge/60 first:border-t-0">
-                <td className="px-4 py-2 font-medium">{c.name ?? "—"}</td>
-                <td className="px-4 py-2">{c.title ?? "—"}</td>
-                <td className="px-4 py-2">{c.email}</td>
-                <td className="px-4 py-2 text-xs">
-                  <span className={c.emailConfidence === "found" ? "text-teal" : "text-amber"}>
-                    {c.emailConfidence}
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {contactRows.length === 0 && (
-              <tr><td className="px-4 py-4 text-muted/70">No contacts found.</td></tr>
-            )}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <tbody>
+              {contactRows.map((c) => (
+                <tr key={c.id} className="border-t border-edge/60 first:border-t-0">
+                  <td className="px-4 py-2 font-medium">{c.name ?? "—"}</td>
+                  <td className="px-4 py-2">{c.title ?? "—"}</td>
+                  <td className="px-4 py-2">{c.email}</td>
+                  <td className="px-4 py-2 text-xs">
+                    <span className={c.emailConfidence === "found" ? "text-teal" : "text-amber"}>
+                      {c.emailConfidence}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {contactRows.length === 0 && (
+                <tr><td className="px-4 py-4 text-muted/70">No contacts found.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <h2 className="mb-2 text-lg font-medium">Emails</h2>

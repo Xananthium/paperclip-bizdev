@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/reach-crm.json",
+  "title": "REACH Business Development CRM Record",
+  "type": "object",
+  "required": ["account", "opportunity", "research", "sequence", "governance"],
+  "properties": {
+    "account": {
+      "type": "object",
+      "required": ["account_id", "name", "lifecycle_stage"],
+      "properties": {
+        "account_id": {"type": "string"},
+        "name": {"type": "string"},
+        "domain": {"type": ["string", "null"]},
+        "segment": {"type": ["string", "null"]},
+        "geography": {"type": ["string", "null"]},
+        "mission_or_business_model": {"type": ["string", "null"]},
+        "lifecycle_stage": {
+          "enum": ["research", "qualified_for_outreach", "sequencing", "engaged", "discovery", "validation", "decision", "nurture", "closed_won", "closed_lost", "disqualified", "do_not_contact"]
+        },
+        "tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["person_id", "name", "role", "role_verified"],
+        "properties": {
+          "person_id": {"type": "string"},
+          "name": {"type": "string"},
+          "role": {"type": "string"},
+          "role_verified": {"type": "boolean"},
+          "role_verified_at": {"type": ["string", "null"], "format": "date-time"},
+          "decision_role": {
+            "enum": ["unknown", "user", "champion", "economic_buyer", "technical_approver", "legal_or_procurement", "blocker", "expert", "connector"]
+          },
+          "public_professional_priorities": {"type": "array", "items": {"type": "string"}},
+          "preferred_language": {"type": "array", "items": {"type": "string"}},
+          "channel_preferences": {"type": "array", "items": {"enum": ["email", "linkedin", "phone", "other"]}},
+          "consent_status": {"enum": ["unknown", "legitimate_business_contact", "opted_in", "restricted", "opted_out"]},
+          "last_verified_at": {"type": ["string", "null"], "format": "date-time"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "research": {
+      "type": "object",
+      "required": ["evidence", "unknowns", "last_researched_at"],
+      "properties": {
+        "last_researched_at": {"type": "string", "format": "date-time"},
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["evidence_id", "statement", "evidence_type", "source", "retrieved_at", "confidence", "approved_for_personalization"],
+            "properties": {
+              "evidence_id": {"type": "string"},
+              "statement": {"type": "string"},
+              "evidence_type": {"enum": ["fact", "reported_claim", "inference", "unknown"]},
+              "source": {"type": ["string", "null"]},
+              "source_published_at": {"type": ["string", "null"], "format": "date-time"},
+              "retrieved_at": {"type": "string", "format": "date-time"},
+              "supporting_excerpt": {"type": ["string", "null"]},
+              "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+              "approved_for_personalization": {"type": "boolean"},
+              "expires_at": {"type": ["string", "null"], "format": "date-time"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "unknowns": {"type": "array", "items": {"type": "string"}},
+        "research_gaps": {"type": "array", "items": {"type": "string"}},
+        "privacy_flags": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "opportunity": {
+      "type": "object",
+      "required": ["hypothesis", "fit_assessment", "readiness"],
+      "properties": {
+        "hypothesis": {
+          "type": "object",
+          "required": ["statement", "evidence_ids", "confidence", "reasons_it_may_be_wrong", "test_question"],
+          "properties": {
+            "statement": {"type": "string"},
+            "evidence_ids": {"type": "array", "items": {"type": "string"}},
+            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "reasons_it_may_be_wrong": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+            "test_question": {"type": "string"},
+            "last_revised_at": {"type": ["string", "null"], "format": "date-time"}
+          },
+          "additionalProperties": false
+        },
+        "fit_assessment": {
+          "type": "object",
+          "required": ["problem_evidence", "offer_fit", "implementation_capacity", "disqualifiers", "recommendation"],
+          "properties": {
+            "problem_evidence": {"type": "integer", "minimum": 0, "maximum": 4},
+            "strategic_alignment": {"type": "integer", "minimum": 0, "maximum": 4},
+            "timing_signal": {"type": "integer", "minimum": 0, "maximum": 4},
+            "offer_fit": {"type": "integer", "minimum": 0, "maximum": 4},
+            "implementation_capacity": {"type": "integer", "minimum": 0, "maximum": 4},
+            "disqualifiers": {"type": "array", "items": {"type": "string"}},
+            "limitations": {"type": "array", "items": {"type": "string"}},
+            "recommendation": {"enum": ["prioritize", "research_more", "nurture", "pause", "disqualify", "human_review"]},
+            "rationale": {"type": "string"}
+          },
+          "additionalProperties": false
+        },
+        "readiness": {
+          "type": "object",
+          "required": ["importance", "confidence_to_implement", "evidence_basis"],
+          "properties": {
+            "importance": {"type": ["integer", "null"], "minimum": 0, "maximum": 10},
+            "confidence_to_implement": {"type": ["integer", "null"], "minimum": 0, "maximum": 10},
+            "evidence_basis": {"type": "string"},
+            "change_talk": {"type": "array", "items": {"type": "string"}},
+            "sustain_talk": {"type": "array", "items": {"type": "string"}}
+          },
+          "additionalProperties": false
+        },
+        "stakeholder_map": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["person_or_group", "decision_role", "perspective", "basis"],
+            "properties": {
+              "person_or_group": {"type": "string"},
+              "decision_role": {"type": "string"},
+              "perspective": {"type": "string"},
+              "basis": {"enum": ["fact", "prospect_statement", "inference", "unknown"]},
+              "needed_involvement": {"type": ["string", "null"]}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "interactions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["interaction_id", "occurred_at", "channel", "direction", "summary", "outcome"],
+        "properties": {
+          "interaction_id": {"type": "string"},
+          "occurred_at": {"type": "string", "format": "date-time"},
+          "channel": {"enum": ["email", "linkedin", "phone", "video", "in_person", "other"]},
+          "direction": {"enum": ["outbound", "inbound", "mutual", "passive_view"]},
+          "summary": {"type": "string"},
+          "verbatim_stakeholder_language": {"type": "array", "items": {"type": "string"}},
+          "change_talk": {"type": "array", "items": {"type": "string"}},
+          "sustain_talk": {"type": "array", "items": {"type": "string"}},
+          "questions_answered": {"type": "array", "items": {"type": "string"}},
+          "new_unknowns": {"type": "array", "items": {"type": "string"}},
+          "outcome": {"enum": ["no_response", "engaged", "replied_positive", "replied_ambivalent", "replied_negative", "opted_out", "meeting_held", "rescheduled", "closed_loop"]},
+          "human_approved": {"type": "boolean", "default": false}
+        },
+        "additionalProperties": false
+      }
+    },
+    "sequence": {
+      "type": "object",
+      "required": ["sequence_name", "status", "current_step", "steps"],
+      "properties": {
+        "sequence_name": {"const": "13-day research-led multichannel sequence"},
+        "status": {"enum": ["not_started", "active", "paused", "completed", "stopped_reply", "stopped_opt_out", "stopped_disqualified"]},
+        "started_at": {"type": ["string", "null"], "format": "date-time"},
+        "current_step": {"type": "integer", "minimum": 0, "maximum": 9},
+        "next_action_at": {"type": ["string", "null"], "format": "date-time"},
+        "stop_reason": {"type": ["string", "null"]},
+        "steps": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "prefixItems": [
+            {"$ref": "#/$defs/sequenceStep1"},
+            {"$ref": "#/$defs/sequenceStep2"},
+            {"$ref": "#/$defs/sequenceStep3"},
+            {"$ref": "#/$defs/sequenceStep4"},
+            {"$ref": "#/$defs/sequenceStep5"},
+            {"$ref": "#/$defs/sequenceStep6"},
+            {"$ref": "#/$defs/sequenceStep7"},
+            {"$ref": "#/$defs/sequenceStep8"},
+            {"$ref": "#/$defs/sequenceStep9"}
+          ],
+          "items": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "next_step": {
+      "type": ["object", "null"],
+      "properties": {
+        "action": {"type": "string"},
+        "purpose": {"type": "string"},
+        "participants": {"type": "array", "items": {"type": "string"}},
+        "owner": {"type": "string"},
+        "due_at": {"type": ["string", "null"], "format": "date-time"},
+        "expected_output": {"type": "string"},
+        "human_approval_required": {"type": "boolean", "default": true}
+      },
+      "required": ["action", "purpose", "owner", "human_approval_required"],
+      "additionalProperties": false
+    },
+    "learning": {
+      "type": "object",
+      "properties": {
+        "evidence_invalidated": {"type": "array", "items": {"type": "string"}},
+        "surprises": {"type": "array", "items": {"type": "string"}},
+        "effective_language": {"type": "array", "items": {"type": "string"}},
+        "ineffective_language": {"type": "array", "items": {"type": "string"}},
+        "loss_or_pause_reason": {"type": ["string", "null"]},
+        "next_adjustment": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "governance": {
+      "type": "object",
+      "required": ["do_not_contact", "human_review_required", "sensitive_data_present"],
+      "properties": {
+        "do_not_contact": {"type": "boolean"},
+        "do_not_contact_reason": {"type": ["string", "null"]},
+        "human_review_required": {"type": "boolean"},
+        "human_review_reasons": {"type": "array", "items": {"type": "string"}},
+        "sensitive_data_present": {"type": "boolean"},
+        "retention_review_at": {"type": ["string", "null"], "format": "date-time"}
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "baseSequenceStep": {
+      "type": "object",
+      "required": ["step", "day", "channel", "action", "status", "human_approval_required"],
+      "properties": {
+        "step": {"type": "integer"},
+        "day": {"type": "integer"},
+        "channel": {"enum": ["email", "linkedin"]},
+        "action": {"type": "string"},
+        "purpose": {"type": "string"},
+        "status": {"enum": ["pending", "due", "drafted", "approved", "completed", "skipped", "cancelled"]},
+        "scheduled_at": {"type": ["string", "null"], "format": "date-time"},
+        "completed_at": {"type": ["string", "null"], "format": "date-time"},
+        "interaction_id": {"type": ["string", "null"]},
+        "human_approval_required": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "sequenceStep1": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 1}, "day": {"const": 1}, "channel": {"const": "email"}, "action": {"const": "main_email_1"}}}]},
+    "sequenceStep2": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 2}, "day": {"const": 1}, "channel": {"const": "linkedin"}, "action": {"const": "view_profile"}}}]},
+    "sequenceStep3": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 3}, "day": {"const": 4}, "channel": {"const": "email"}, "action": {"const": "follow_up_email_1"}}}]},
+    "sequenceStep4": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 4}, "day": {"const": 4}, "channel": {"const": "linkedin"}, "action": {"const": "connect"}}}]},
+    "sequenceStep5": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 5}, "day": {"const": 7}, "channel": {"const": "email"}, "action": {"const": "main_email_2"}}}]},
+    "sequenceStep6": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 6}, "day": {"const": 7}, "channel": {"const": "linkedin"}, "action": {"const": "send_message"}}}]},
+    "sequenceStep7": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 7}, "day": {"const": 10}, "channel": {"const": "email"}, "action": {"const": "follow_up_email_2"}}}]},
+    "sequenceStep8": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 8}, "day": {"const": 10}, "channel": {"const": "linkedin"}, "action": {"const": "view_profile"}}}]},
+    "sequenceStep9": {"allOf": [{"$ref": "#/$defs/baseSequenceStep"}, {"properties": {"step": {"const": 9}, "day": {"const": 13}, "channel": {"const": "email"}, "action": {"const": "main_email_3_breakup"}}}]}
+  },
+  "additionalProperties": false
+}

@@ -9,3 +9,4 @@ dist/
 .data/
 .playwright-mcp/
 tsconfig.tsbuildinfo
+.demo-credentials

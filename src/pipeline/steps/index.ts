@@ -10,8 +10,12 @@ import { buildSummaryStep } from "./build-summary";
 import { draftEmailStep } from "./draft-email";
 import { sendEmailStep } from "./send-email";
 import { trackFollowupStep } from "./track-followup";
+import { protectionSweepStep } from "./protection-sweep";
 
-export const stepHandlers: Record<JobType, (job: Job) => Promise<void>> = {
+// Partial: src/worker/index.ts already null-checks the lookup and fails the
+// job with "no handler for job type" when one is missing, so a JobType with
+// no wired-up step is a safe, already-anticipated case.
+export const stepHandlers: Partial<Record<JobType, (job: Job) => Promise<void>>> = {
   discover_schools: discoverSchools,
   daily_discovery: dailyDiscoveryStep,
   crawl_site: crawlSiteStep,
@@ -22,4 +26,5 @@ export const stepHandlers: Record<JobType, (job: Job) => Promise<void>> = {
   draft_email: draftEmailStep,
   send_email: sendEmailStep,
   track_followup: trackFollowupStep,
+  protection_sweep: protectionSweepStep,
 };

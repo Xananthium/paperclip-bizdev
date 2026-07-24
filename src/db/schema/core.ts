@@ -46,6 +46,16 @@ export interface TenantSettings {
    * NOT currently enforced — nothing consumes the key yet. See
    * app/api/settings/ai/route.ts. */
   aiSpendCapUsd?: number;
+
+  /* --- deals / commissions (Wave 2) --- */
+
+  /** Basis points of collected revenue owed to the rep. Default 2000 = 20%.
+   * NOT currently enforced by a drizzle column default since this lives in
+   * jsonb — callers must fall back to 2000 when absent. */
+  commissionRateBps?: number;
+  /** US state codes (2-letter) a tenant is allowed to sell into.
+   * `undefined` means national — all 50 states + DC. */
+  territoryStates?: string[];
 }
 
 export const tenants = pgTable("tenants", {

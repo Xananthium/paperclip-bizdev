@@ -78,23 +78,28 @@ export function renderTemplate(input: RenderInput): RenderResult {
 }
 
 /** Build the evidence sentence slot from a lead's top score-breakdown rows —
- * the deterministic heart of "personalization". */
+ * the deterministic heart of "personalization". This is the Observation step
+ * of REACH (Research -> relevance Hypothesis -> open question -> autonomy-
+ * supportive invitation): a plain statement of a scraped signal, with no
+ * hypothesis, no flattery, and no unsupported claim folded in. The
+ * hypothesis, question, and invitation live in the template body around
+ * this sentence. */
 export function buildEvidenceSentence(
   schoolName: string,
-  breakdown: { signalKey: string; label: string; matchedText: string }[],
+  breakdown: { key: string; label: string; matchedText: string }[],
 ): string {
-  const esports = breakdown.find((b) => b.signalKey === "esports_program");
-  const racing = breakdown.find((b) => b.signalKey === "sim_racing");
-  const league = breakdown.find((b) => b.signalKey === "league_membership");
+  const esports = breakdown.find((b) => b.key === "esports_program");
+  const racing = breakdown.find((b) => b.key === "sim_racing");
+  const league = breakdown.find((b) => b.key === "league_membership");
 
   if (racing && esports) {
-    return `I saw that ${schoolName} already has an esports program and even mentions sim racing — you're ahead of most schools.`;
+    return `I saw that ${schoolName} already runs an esports program and even mentions sim racing.`;
   }
   if (esports && league) {
-    return `I noticed ${schoolName}'s esports program competes in a league, but I didn't see any mention of sim racing yet.`;
+    return `I noticed ${schoolName}'s esports program competes in a league, but I didn't see sim racing mentioned yet.`;
   }
   if (esports) {
     return `I noticed ${schoolName} has an esports program, but I didn't see any mention of sim racing yet.`;
   }
-  return `I was looking at ${schoolName}'s activities and didn't see an esports or sim racing program yet.`;
+  return `I was reading about ${schoolName} and didn't see an esports or sim racing program yet — though I may have missed it.`;
 }

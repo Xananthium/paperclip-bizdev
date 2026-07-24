@@ -6,6 +6,7 @@ import {
   tenants,
   industryPacks,
   signalDefs,
+  signals,
   contacts,
   type LeadStage,
 } from "@/db/schema";
@@ -34,6 +35,31 @@ export async function getPack() {
 
 export async function getPackSignalDefs(packId: string) {
   return db.select().from(signalDefs).where(eq(signalDefs.packId, packId));
+}
+
+export interface DetectedSignal {
+  key: string;
+  label: string;
+  matchedText: string;
+  sourceUrl: string;
+}
+
+/** Detected signals for a school, independent of `leads.scoreBreakdown`'s
+ * shape (which is now a union of the legacy flat array and the new
+ * Explanation object) — callers that need to know WHICH signals were
+ * detected (not the score itself) should use this instead of reading
+ * scoreBreakdown. */
+export async function getDetectedSignals(schoolId: string): Promise<DetectedSignal[]> {
+  return db
+    .select({
+      key: signalDefs.key,
+      label: signalDefs.label,
+      matchedText: signals.matchedText,
+      sourceUrl: signals.sourceUrl,
+    })
+    .from(signals)
+    .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
+    .where(eq(signals.schoolId, schoolId));
 }
 
 export async function ensureLead(tenantId: string, schoolId: string) {
@@ -82,6 +108,7 @@ const GREETING_NAME_DENYLIST = new Set([
   "students", "parent", "parents", "welcome", "hello", "hi", "school",
   "college", "university", "district", "campus", "esports", "athletics",
   "recruiting", "recruitment", "enrollment", "cte", "stem", "gaming",
+  "email",
 ]);
 
 /** Derive a first-name greeting from a scraped contact name, but only when
@@ -93,7 +120,12 @@ const GREETING_NAME_DENYLIST = new Set([
  * to positively identify real names. */
 export function resolveGreetingName(name: string | null | undefined): string | null {
   if (!name) return null;
-  const first = name.trim().split(/\s+/)[0];
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  // A scraped "name" field is sometimes literally an email address rather
+  // than a person's name — reject the whole string before token-splitting.
+  if (/^\S+@\S+\.\S+$/.test(trimmed)) return null;
+  const first = trimmed.split(/\s+/)[0];
   if (!first) return null;
   // Strip surrounding punctuation (commas, parens, etc.) a scrape might leave.
   const cleaned = first.replace(/[^A-Za-z'-]/g, "");
@@ -103,6 +135,9 @@ export function resolveGreetingName(name: string | null | undefined): string | n
   const titleCase = cleaned[0].toUpperCase() + cleaned.slice(1).toLowerCase();
   if (cleaned !== titleCase) return null;
   if (GREETING_NAME_DENYLIST.has(cleaned.toLowerCase())) return null;
+  // Belt-and-suspenders on top of the denylist entry above, in case denylist
+  // logic changes later — "Email" must never resolve as a greeting name.
+  if (cleaned.toLowerCase() === "email") return null;
   return cleaned;
 }
 

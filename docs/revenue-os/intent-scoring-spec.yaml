@@ -1,0 +1,162 @@
+score:
+  id: sim-racing-account-priority
+  version: "2026-07-23.v1"
+  range: [0, 100]
+  formula: "clamp(fit + demand + engagement + relationship - risk, 0, 100)"
+  tiers:
+    - {name: P1, min: 80, action: "human_review_today"}
+    - {name: P2, min: 60, action: "review_within_3_business_days"}
+    - {name: P3, min: 40, action: "research_or_nurture"}
+    - {name: monitor, min: 0, action: "no_automated_outbound"}
+
+eligibility_gates:
+  - code: SUPPRESSED
+    when: "contact_or_account_or_channel_is_suppressed"
+    result: ineligible
+  - code: MINOR_OR_STUDENT_RISK
+    when: "possible_minor_or_student_person_record"
+    result: quarantine
+  - code: CHANNEL_NOT_PERMITTED
+    when: "jurisdiction_source_purpose_channel_policy_fails"
+    result: ineligible
+  - code: INVALID_EMAIL
+    when: "channel=email and verification_status in [invalid, hard_bounce]"
+    result: ineligible_for_email
+  - code: DUPLICATE_ACTIVE_OPPORTUNITY
+    when: "conflicting_active_deal_exists"
+    result: route_to_existing_owner
+
+components:
+  fit:
+    max: 40
+    rules:
+      - {code: FIT_ACCOUNT_TYPE, max: 10, source: canonical_account}
+      - {code: FIT_SIZE_BUDGET_PROXY, max: 10, source: canonical_account}
+      - {code: FIT_READINESS, max: 10, source: evidence}
+      - {code: FIT_GEOGRAPHY, max: 5, source: canonical_account}
+      - {code: FIT_BUYING_ROLE_COVERAGE, max: 5, source: buying_group}
+  demand:
+    max: 35
+    buckets:
+      - {code: FIRST_PARTY_DEMAND, max: 15}
+      - {code: PUBLIC_TRIGGER, max: 12}
+      - {code: LICENSED_ACCOUNT_INTENT, max: 8}
+    rule:
+      decay: "base_weight * exp(-ln(2) * age_days / half_life_days)"
+      caps:
+        per_signal_type_per_day: 1
+        per_pseudonymous_visitor_page_category_per_day: 1
+      prohibitions:
+        - "Never convert anonymous account activity into a named-person assertion."
+        - "Never infer departments or headcount from repeated events without a provider metric."
+  engagement:
+    max: 15
+    events:
+      meeting_held: 15
+      meeting_booked: 12
+      explicit_positive_reply: 12
+      quote_or_configuration_submission: 12
+      requested_follow_up: 8
+      human_neutral_reply: 3
+      verified_human_click: 1
+      open: 0
+      suspected_machine_click: 0
+  relationship:
+    max: 10
+    events:
+      trusted_referral: 10
+      existing_customer_or_partner: 8
+      in_person_event_conversation: 6
+      known_champion: 6
+      prior_closed_lost_with_future_date: 3
+  risk:
+    max: 100
+    deductions:
+      stale_employment: 15
+      uncertain_entity_match: 20
+      low_evidence_confidence: 10
+      repeated_no_response_after_approved_cadence: 10
+      poor_fit_manual_feedback: 25
+
+signal_catalog:
+  education:
+    - code: EDU_QUOTE_OR_CONSULT
+      base_weight: 15
+      half_life_days: 30
+      source_types: [first_party]
+    - code: EDU_BOARD_BUDGET_PROCUREMENT
+      base_weight: 12
+      half_life_days: 45
+      source_types: [public]
+    - code: EDU_PROGRAM_LAUNCH_OR_JOB
+      base_weight: 8
+      half_life_days: 45
+      source_types: [public]
+    - code: EDU_HIGH_VALUE_SITE_ACTIVITY
+      base_weight: 6
+      half_life_days: 14
+      source_types: [first_party]
+  equipment:
+    - code: EQ_CONFIG_OR_QUOTE
+      base_weight: 15
+      half_life_days: 30
+      source_types: [first_party]
+    - code: EQ_SITE_SURVEY_OR_TARGET_DATE
+      base_weight: 12
+      half_life_days: 30
+      source_types: [first_party, manual]
+    - code: EQ_PRICING_INSTALL_ACTIVITY
+      base_weight: 6
+      half_life_days: 14
+      source_types: [first_party]
+  activation:
+    - code: ACT_BRIEF_OR_AVAILABILITY
+      base_weight: 15
+      half_life_days: 30
+      source_types: [first_party, manual]
+    - code: ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT
+      base_weight: 10
+      half_life_days: 45
+      source_types: [public]
+    - code: ACT_HIGH_VALUE_SITE_ACTIVITY
+      base_weight: 6
+      half_life_days: 14
+      source_types: [first_party]
+
+explanation_contract:
+  required_fields:
+    - score_version
+    - calculated_at
+    - eligible
+    - component_breakdown
+    - top_positive_reasons
+    - top_negative_reasons
+    - evidence_ids
+    - observed_at
+    - missing_data
+  seller_feedback:
+    - useful
+    - wrong_account
+    - wrong_timing
+    - bad_evidence
+    - duplicate
+
+evaluation:
+  minimum:
+    - "conversion by score decile"
+    - "top-decile lift versus eligible baseline"
+    - "calibration by motion"
+    - "false-positive review"
+    - "source and signal ablation"
+    - "subgroup and territory checks"
+    - "score drift and freshness"
+  ml_gate:
+    enabled: false
+    requirements:
+      - "stable stage and outcome definitions"
+      - "sufficient closed outcomes per motion"
+      - "time-based holdout"
+      - "explainable output"
+      - "privacy and bias review"
+      - "measured improvement over rules baseline"
+

@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, gte, isNotNull, sql as dsql } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, emails, jobs } from "@/db/schema";
+import { leads, schools, emails, jobs, deals, protectedAccounts } from "@/db/schema";
+import { buildCommissionStatement } from "@/deals/statements";
+import { currentPeriod } from "@/deals/period";
+import { formatCents } from "@/lib/format";
 import { RunPipelineButton } from "../_components/RunPipelineButton";
 import { ActivityFeed } from "../_components/ActivityFeed";
 
@@ -23,6 +26,9 @@ export default async function DashboardPage() {
     [pendingApproval],
     [pendingJobs],
     topProspects,
+    openDealValues,
+    { totals: commissionTotals },
+    [protectedAccountsCountRow],
   ] = await Promise.all([
     db.select({ c: dsql<number>`count(*)::int` }).from(schools).where(eq(schools.tenantId, tenantId)),
     db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, 30))),
@@ -44,7 +50,21 @@ export default async function DashboardPage() {
       .where(eq(leads.tenantId, tenantId))
       .orderBy(desc(leads.score))
       .limit(10),
+    // Open pipeline value: sum in JS over fetched rows, matching this
+    // codebase's preference for money math (avoids raw-SQL bigint-string
+    // surprises).
+    db
+      .select({ dealValueCents: deals.dealValueCents })
+      .from(deals)
+      .where(and(eq(deals.tenantId, tenantId), notInArray(deals.stage, ["closed_won", "closed_lost"]))),
+    buildCommissionStatement(tenantId, currentPeriod(), auth.tenant.settings.commissionRateBps ?? 2000),
+    db
+      .select({ c: dsql<number>`count(*)::int` })
+      .from(protectedAccounts)
+      .where(and(eq(protectedAccounts.tenantId, tenantId), eq(protectedAccounts.status, "accepted"))),
   ]);
+
+  const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
 
   const tiles = [
     { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
@@ -54,6 +74,13 @@ export default async function DashboardPage() {
     { label: "Replies", value: replied?.c ?? 0, href: "/leads?stage=replied" },
     { label: "Awaiting approval", value: pendingApproval?.c ?? 0, href: "/approvals" },
     { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
+    { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals" },
+    {
+      label: "Commission earned (this month)",
+      value: formatCents(commissionTotals.totalCommissionEarnedCents),
+      href: "/commission",
+    },
+    { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
   ];
 
   return (
@@ -88,41 +115,43 @@ export default async function DashboardPage() {
 
       <h2 className="mb-3 text-lg font-medium">Top prospects</h2>
       <div className="overflow-hidden rounded-xl border border-edge bg-surface">
-        <table className="w-full text-sm">
-          <thead className="bg-raised/40 text-left text-muted">
-            <tr>
-              <th className="px-4 py-2">School</th>
-              <th className="px-4 py-2">State</th>
-              <th className="px-4 py-2">Score</th>
-              <th className="px-4 py-2">Stage</th>
-            </tr>
-          </thead>
-          <tbody>
-            {topProspects.map((p) => (
-              <tr key={p.id} className="border-t border-edge/60">
-                <td className="px-4 py-2">
-                  <Link href={`/leads/${p.id}`} className="text-primary-hi hover:underline">
-                    {p.schoolName}
-                  </Link>
-                </td>
-                <td className="px-4 py-2">{p.state ?? "—"}</td>
-                <td className="px-4 py-2 font-medium">{p.score}</td>
-                <td className="px-4 py-2">{p.stage}</td>
-              </tr>
-            ))}
-            {topProspects.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[480px] text-sm">
+            <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-muted/70">
-                  No leads yet —{" "}
-                  <Link href="/activity" className="text-primary-hi hover:underline">
-                    open Activity and run Discover
-                  </Link>{" "}
-                  to find prospects, then run the pipeline.
-                </td>
+                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">State</th>
+                <th className="px-4 py-2">Score</th>
+                <th className="px-4 py-2">Stage</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {topProspects.map((p) => (
+                <tr key={p.id} className="border-t border-edge/60">
+                  <td className="px-4 py-2">
+                    <Link href={`/leads/${p.id}`} className="text-primary-hi hover:underline">
+                      {p.schoolName}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2">{p.state ?? "—"}</td>
+                  <td className="px-4 py-2 font-medium">{p.score}</td>
+                  <td className="px-4 py-2">{p.stage}</td>
+                </tr>
+              ))}
+              {topProspects.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-muted/70">
+                    No leads yet —{" "}
+                    <Link href="/activity" className="text-primary-hi hover:underline">
+                      open Activity and run Discover
+                    </Link>{" "}
+                    to find prospects, then run the pipeline.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

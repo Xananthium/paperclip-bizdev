@@ -28,40 +28,42 @@ export default async function EmailSettingsPage() {
       </p>
 
       <div className="mb-8 overflow-hidden rounded-xl border border-edge bg-surface">
-        <table className="w-full text-sm">
-          <thead className="bg-raised/40 text-left text-muted">
-            <tr>
-              <th className="px-4 py-2">From</th>
-              <th className="px-4 py-2">Provider</th>
-              <th className="px-4 py-2">Status</th>
-              <th className="px-4 py-2">Last poll</th>
-            </tr>
-          </thead>
-          <tbody>
-            {connections.map((c) => (
-              <tr key={c.id} className="border-t border-edge/60">
-                <td className="px-4 py-2">{c.fromName ? `${c.fromName} <${c.fromEmail}>` : c.fromEmail}</td>
-                <td className="px-4 py-2">{c.provider}</td>
-                <td className="px-4 py-2">
-                  <span className={c.status === "active" ? "text-teal" : "text-danger"}>
-                    {c.status}
-                  </span>
-                  {c.lastError && <span className="ml-2 text-xs text-muted/70">{c.lastError.slice(0, 60)}</span>}
-                </td>
-                <td className="px-4 py-2 text-muted">
-                  {c.lastPolledAt ? c.lastPolledAt.toLocaleString() : "—"}
-                </td>
-              </tr>
-            ))}
-            {connections.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-muted/70">
-                  No connections yet.
-                </td>
+                <th className="px-4 py-2">From</th>
+                <th className="px-4 py-2">Provider</th>
+                <th className="px-4 py-2">Status</th>
+                <th className="px-4 py-2">Last poll</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {connections.map((c) => (
+                <tr key={c.id} className="border-t border-edge/60">
+                  <td className="px-4 py-2">{c.fromName ? `${c.fromName} <${c.fromEmail}>` : c.fromEmail}</td>
+                  <td className="px-4 py-2">{c.provider}</td>
+                  <td className="px-4 py-2">
+                    <span className={c.status === "active" ? "text-teal" : "text-danger"}>
+                      {c.status}
+                    </span>
+                    {c.lastError && <span className="ml-2 text-xs text-muted/70">{c.lastError.slice(0, 60)}</span>}
+                  </td>
+                  <td className="px-4 py-2 text-muted">
+                    {c.lastPolledAt ? c.lastPolledAt.toLocaleString() : "—"}
+                  </td>
+                </tr>
+              ))}
+              {connections.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 py-6 text-center text-muted/70">
+                    No connections yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="mb-6">

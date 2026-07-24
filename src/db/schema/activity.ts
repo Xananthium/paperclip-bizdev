@@ -28,7 +28,13 @@ export type ActivityType =
   | "email_sent"
   | "email_opened"
   | "email_replied"
-  | "unsubscribed";
+  | "unsubscribed"
+  | "deal_stage_changed"
+  | "collection_recorded"
+  | "account_registered"
+  | "protection_accepted"
+  | "protection_rejected"
+  | "protection_expired";
 
 /** The customer-visible work log. Curated events, NOT raw worker stdout —
  * this is what makes the GUI feel alive. */

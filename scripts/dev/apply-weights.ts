@@ -1,8 +1,9 @@
 import "../../src/env";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, sql } from "../../src/db/client";
 import { tenants, signalDefs, tenantWeights, schools, leads } from "../../src/db/schema";
 import { scoreSchool } from "../../src/scoring/engine";
+import { persistScore } from "../../src/scoring/persist";
 
 const PROPOSED: Record<string, number> = {
   esports_program: 40,
@@ -41,12 +42,12 @@ async function main() {
     .innerJoin(schools, eq(leads.schoolId, schools.id))
     .where(eq(leads.tenantId, tenant.id));
   for (const row of rows) {
-    const { score, breakdown } = await scoreSchool(tenant.id, row.schoolId);
-    await db
-      .update(leads)
-      .set({ score, scoreBreakdown: breakdown, updatedAt: new Date() })
-      .where(eq(leads.id, row.leadId));
-    if (score !== row.old) console.log(`  rescored ${row.name}: ${row.old} → ${score}`);
+    const explanation = await scoreSchool(tenant.id, row.schoolId);
+    await persistScore(tenant.id, row.leadId, explanation);
+    const newScore = Math.round(explanation.score);
+    if (newScore !== row.old) {
+      console.log(`  rescored ${row.name}: ${row.old} → ${newScore} (${explanation.tier})`);
+    }
   }
   console.log(`[weights] ${rows.length} leads rescored`);
   await sql.end();

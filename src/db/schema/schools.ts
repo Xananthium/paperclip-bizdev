@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { tenants, users } from "./core";
 import { signalDefs } from "./packs";
+import type { Explanation } from "@/scoring/spec";
 
 export const schools = pgTable(
   "schools",
@@ -18,7 +19,7 @@ export const schools = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
     name: text("name").notNull(),
-    type: text("type", { enum: ["high_school", "college"] }).notNull(),
+    type: text("type", { enum: ["high_school", "college", "library"] }).notNull(),
     city: text("city"),
     state: text("state"),
     websiteUrl: text("website_url"),
@@ -148,8 +149,12 @@ export const leads = pgTable(
     tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
     schoolId: uuid("school_id").notNull().references(() => schools.id),
     score: integer("score").notNull().default(0),
+    /** Legacy rows (scored before the Wave 3 explainable engine) are still a
+     * flat ScoreBreakdownEntry[] array in the DB; rows scored under the new
+     * engine store the structured Explanation object. See
+     * @/scoring/breakdown-compat for shape-safe helpers. */
     scoreBreakdown: jsonb("score_breakdown")
-      .$type<ScoreBreakdownEntry[]>()
+      .$type<ScoreBreakdownEntry[] | Explanation>()
       .notNull()
       .default([]),
     stage: text("stage")
@@ -159,6 +164,16 @@ export const leads = pgTable(
     summary: text("summary"),
     nextActionAt: timestamp("next_action_at", { withTimezone: true }),
     ownerUserId: uuid("owner_user_id").references(() => users.id),
+    /** Which scoring model version produced the current score/breakdown.
+     * Nullable: rows scored before versioning existed have no tag. */
+    scoreVersion: text("score_version"),
+    /** Human-facing bucket derived from score (e.g. "hot", "warm", "cold").
+     * Nullable until the scoring engine assigns one. */
+    scoreTier: text("score_tier"),
+    /** Whether this lead currently qualifies for outreach under the active
+     * eligibility rules (e.g. territory, protection). Defaults true so
+     * existing rows keep flowing through the pipeline unchanged. */
+    eligible: boolean("eligible").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

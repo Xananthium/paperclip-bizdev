@@ -1,0 +1,142 @@
+{
+  "key": "needs-a-crm",
+  "name": "Needs a CRM (findThem)",
+  "version": 1,
+  "config": {
+    "discoveryHints": {
+      "searchTerms": [
+        "what CRM should I use",
+        "best CRM for small business",
+        "moving off HubSpot",
+        "tracking leads in a spreadsheet",
+        "hiring sales operations"
+      ],
+      "watchlist": {
+        "reddit": ["r/smallbusiness", "r/sales", "r/CRM", "r/Entrepreneur", "r/msp"],
+        "review_sites": ["g2.com", "capterra.com", "trustradius.com"],
+        "qa": ["quora.com"]
+      }
+    },
+    "crawlPriorityPatterns": [
+      "contact", "contact-us", "about", "team", "leadership", "careers",
+      "jobs", "hiring", "get-a-quote", "request", "support", "sales"
+    ]
+  },
+  "signals": [
+    {
+      "key": "crm_public_ask",
+      "label": "Publicly asking for a CRM recommendation",
+      "defaultWeight": 40,
+      "patterns": {
+        "keywords": [
+          "what crm should i use",
+          "which crm should i use",
+          "recommend a crm",
+          "crm recommendations",
+          "looking for a crm",
+          "best crm for",
+          "need a crm for",
+          "shopping for a crm"
+        ],
+        "regexes": ["\\b(what|which)\\s+crm\\b", "\\b(recommend|need|looking for)\\s+a\\s+crm\\b"]
+      }
+    },
+    {
+      "key": "crm_switching",
+      "label": "Switching away from an existing CRM",
+      "defaultWeight": 40,
+      "patterns": {
+        "keywords": [
+          "moving off hubspot",
+          "leaving salesforce",
+          "switching from",
+          "canceling hubspot",
+          "cancelling salesforce",
+          "migrate off",
+          "replace our crm",
+          "ditching salesforce",
+          "hubspot is too expensive",
+          "salesforce is overkill"
+        ],
+        "regexes": ["\\b(switch\\w*|mov\\w+|migrat\\w+|leav\\w+)\\b[^.]{0,30}\\b(hubspot|salesforce|pipedrive|zoho|crm)\\b"]
+      }
+    },
+    {
+      "key": "spreadsheet_pain",
+      "label": "Running the business on spreadsheets",
+      "defaultWeight": 30,
+      "patterns": {
+        "keywords": [
+          "spreadsheet is killing us",
+          "tracking leads in excel",
+          "leads in a spreadsheet",
+          "customers in a spreadsheet",
+          "google sheets to track",
+          "managing customers in excel",
+          "excel to track leads",
+          "we use spreadsheets"
+        ],
+        "regexes": ["\\b(spreadsheet|excel|google sheets?)\\b[^.]{0,40}\\b(lead|customer|contact|client|pipeline)s?\\b"]
+      }
+    },
+    {
+      "key": "revops_hiring",
+      "label": "Hiring a revenue/sales-operations function",
+      "defaultWeight": 25,
+      "patterns": {
+        "keywords": [
+          "revenue operations",
+          "sales operations",
+          "revops",
+          "first sales hire",
+          "first account executive",
+          "crm administrator",
+          "sales ops manager",
+          "hiring a sales development"
+        ],
+        "regexes": ["\\brev\\s?ops\\b", "\\bsales ops\\b", "\\bcrm admin\\w*\\b"]
+      }
+    },
+    {
+      "key": "crm_absence",
+      "label": "No CRM detected (email/form-only intake)",
+      "defaultWeight": 10,
+      "patterns": {
+        "keywords": [
+          "email us at",
+          "call us to book",
+          "download our order form",
+          "fax your order",
+          "fill out this form to get in touch"
+        ],
+        "regexes": ["mailto:", "docs\\.google\\.com/forms"]
+      }
+    }
+  ],
+  "templates": [
+    {
+      "key": "intro_crm_switch",
+      "requiredSlots": [
+        "contact_greeting",
+        "school_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
+      "subjectTemplate": "A quick question about the CRM at {{school_name}}",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}}\n\nI may be reading the tea leaves wrong, but it made me wonder whether the current setup is still fitting the way {{school_name}} works day to day — a lot of teams reach a point where the tool they started on becomes the thing they fight. How are you thinking about it right now?\n\nIf it's a live question, I can share a short, no-pitch look at how a few teams made the switch without losing a week to migration. If it isn't, I'm happy to be told I've got the wrong read.\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from me: {{unsubscribe_url}}\n{{sender_postal_address}}"
+    },
+    {
+      "key": "intro_crm_absence",
+      "requiredSlots": [
+        "contact_greeting",
+        "school_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
+      "subjectTemplate": "How does {{school_name}} keep track of new customers?",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}}\n\nI may have simply missed it — but if leads and customers are being tracked by hand right now, that's usually the moment a simple CRM starts paying for itself: nothing falls through, and follow-up stops depending on someone remembering. Is that something {{school_name}} has weighed, or have I got the wrong picture?\n\nIf it's worth a look, I can send a one-page overview of what getting started actually involves. If not, no need to reply.\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from me: {{unsubscribe_url}}\n{{sender_postal_address}}"
+    }
+  ]
+}

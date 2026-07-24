@@ -95,14 +95,14 @@
     {
       "key": "intro_sim_racing",
       "requiredSlots": ["contact_greeting", "school_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
-      "subjectTemplate": "Sim racing for {{school_name}}'s esports program",
-      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Many programs like yours are adding sim racing as their next title — it draws students who never joined a traditional esports roster, ties directly into STEM/CTE curriculum, and runs on hardware that doubles as a driver-education tool.\n\nWe help schools stand up a sim racing program end-to-end: rigs, league placement, curriculum hooks, and coach onboarding. If it's useful, I can send over a one-page overview tailored to {{school_name}}.\n\nWould a short call in the next couple of weeks make sense?\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+      "subjectTemplate": "A sim racing question for {{school_name}}",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}}\n\nI may be connecting the wrong dots, but it made me wonder whether sim racing is on your radar as the next title — a few programs have added it to reach students who never turned out for the traditional roster. How are you thinking about where the program grows from here?\n\nIf that's a live question, I can share a one-page look at how they approached it. If it isn't, I'm happy to be corrected.\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from me: {{unsubscribe_url}}\n{{sender_postal_address}}"
     },
     {
       "key": "intro_no_esports_yet",
-      "requiredSlots": ["contact_greeting", "school_name", "sender_signoff", "unsubscribe_url"],
-      "subjectTemplate": "Starting esports at {{school_name}} — the sim racing route",
-      "bodyTemplate": "{{contact_greeting}},\n\nSchools launching their first esports program are increasingly starting with sim racing: it's the one title parents and administrators immediately understand, it connects to STEM/CTE funding, and one rig serves a whole roster of students.\n\nWe help schools like {{school_name}} go from zero to a running program — equipment, league placement, and coach training included.\n\nOpen to a quick call?\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from us: {{unsubscribe_url}}\n{{sender_postal_address}}"
+      "requiredSlots": ["contact_greeting", "school_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "subjectTemplate": "A question about esports at {{school_name}}",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}}\n\nI may have simply missed it — but if starting a program has come up, sim racing is often where schools begin: it's the title administrators and parents recognize, and it runs on a single rig. Is that something {{school_name}} is weighing, or have I got the wrong read?\n\nIf it's worth a look, I can send a short overview of what getting started involves. If not, no need to reply.\n\n{{sender_signoff}}\n\n—\nIf you'd rather not hear from me: {{unsubscribe_url}}\n{{sender_postal_address}}"
     }
   ]
 }

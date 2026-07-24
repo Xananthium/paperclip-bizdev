@@ -9,18 +9,23 @@ const TABS = [
   // agent-system integration surface, which the demo tenant can't use).
   // Restore by re-adding: { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/ai", label: "AI" },
+  { href: "/settings/commission", label: "Commission" },
 ];
 
 export function SettingsNav({ active }: { active: string }) {
   return (
-    <div className="mb-6 flex gap-4 text-sm">
+    <div className="mb-6 flex gap-4 overflow-x-auto text-sm">
       {TABS.map((tab) =>
         tab.href === active ? (
-          <span key={tab.href} className="font-medium text-primary-hi">
+          <span key={tab.href} className="whitespace-nowrap font-medium text-primary-hi">
             {tab.label}
           </span>
         ) : (
-          <Link key={tab.href} href={tab.href} className="text-muted hover:underline">
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className="whitespace-nowrap text-muted hover:underline"
+          >
             {tab.label}
           </Link>
         ),

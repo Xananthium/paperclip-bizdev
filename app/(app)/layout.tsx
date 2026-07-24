@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
 import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import { CommandBar } from "./_components/CommandBar";
+import { SidebarDrawer } from "./_components/SidebarDrawer";
 
 export default async function AppLayout({
   children,
@@ -25,14 +26,23 @@ export default async function AppLayout({
     { href: "/dashboard", label: "Dashboard" },
     { href: "/activity", label: "Activity" },
     { href: "/leads", label: "Leads" },
+    { href: "/deals", label: "Deals" },
+    { href: "/commission", label: "Commission" },
     { href: "/approvals", label: "Approvals" },
+    { href: "/registrations", label: "Accounts" },
     { href: "/settings/branding", label: "Settings" },
   ];
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen flex-col md:flex-row">
       {themeCss && <style>{`:root { ${themeCss} }`}</style>}
-      <aside className="flex w-56 flex-col border-r border-edge bg-surface p-4">
+      <SidebarDrawer
+        nav={nav}
+        productName={productName}
+        tenantName={auth.tenant.name}
+        userEmail={auth.user.email}
+      />
+      <aside className="hidden w-56 flex-col border-r border-edge bg-surface p-4 md:flex">
         <div className="mb-8">
           <span className="flex items-center gap-2 text-lg font-bold text-primary-hi">
             <span
@@ -65,7 +75,7 @@ export default async function AppLayout({
           </form>
         </div>
       </aside>
-      <main className="flex-1 p-8">{children}</main>
+      <main className="flex-1 p-4 pb-20 md:p-8 md:pb-8">{children}</main>
       <CommandBar />
     </div>
   );

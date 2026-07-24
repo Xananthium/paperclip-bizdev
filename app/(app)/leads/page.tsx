@@ -4,6 +4,7 @@ import { and, desc, eq, gte, ilike } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { leads, schools } from "@/db/schema";
+import { isInTerritory } from "@/territory";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,13 @@ const STAGE_COLORS: Record<string, string> = {
 export default async function LeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; state?: string; stage?: string; min_score?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    state?: string;
+    stage?: string;
+    min_score?: string;
+    territory?: string;
+  }>;
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
@@ -36,9 +43,11 @@ export default async function LeadsPage({
   const minScore = Number(params.min_score);
   if (Number.isFinite(minScore) && params.min_score) conditions.push(gte(leads.score, minScore));
 
-  const filtered = Boolean(params.q || params.state || params.stage || params.min_score);
+  const filtered = Boolean(
+    params.q || params.state || params.stage || params.min_score || params.territory,
+  );
 
-  const rows = await db
+  const allRows = await db
     .select({
       id: leads.id,
       score: leads.score,
@@ -55,6 +64,15 @@ export default async function LeadsPage({
     .orderBy(desc(leads.score), desc(leads.updatedAt))
     .limit(500);
 
+  // Territory filtering happens in JS, post-fetch, against the same pure
+  // `isInTerritory` function used on /deals — never pushed into the SQL
+  // WHERE clause (avoids NOT IN null-handling foot-guns).
+  const rows = allRows.filter((row) => {
+    if (params.territory === "in") return isInTerritory(row.state, auth.tenant.settings.territoryStates);
+    if (params.territory === "out") return !isInTerritory(row.state, auth.tenant.settings.territoryStates);
+    return true;
+  });
+
   return (
     <div>
       <div className="mb-6 flex items-center gap-3">
@@ -65,46 +83,83 @@ export default async function LeadsPage({
           </Link>
         )}
       </div>
+
+      {/* This page's other filters (q/state/stage/min_score) are driven
+          entirely by query-string links elsewhere in the app rather than a
+          form on this page — there is no pre-existing filter form here to
+          extend. This form carries those params through as hidden fields so
+          picking a territory doesn't drop them. */}
+      <form method="GET" className="mb-4 flex flex-wrap items-center gap-2">
+        <input type="hidden" name="q" value={params.q ?? ""} />
+        <input type="hidden" name="state" value={params.state ?? ""} />
+        <input type="hidden" name="stage" value={params.stage ?? ""} />
+        <input type="hidden" name="min_score" value={params.min_score ?? ""} />
+        <select
+          name="territory"
+          defaultValue={params.territory ?? ""}
+          className="rounded-md border border-edge px-2 py-1.5 text-sm"
+        >
+          <option value="">All territory</option>
+          <option value="in">In territory</option>
+          <option value="out">Out of territory</option>
+        </select>
+        <button
+          type="submit"
+          className="rounded-md border border-edge px-3 py-1.5 text-sm text-ink/85 hover:bg-raised"
+        >
+          Filter
+        </button>
+      </form>
+
       <div className="overflow-hidden rounded-xl border border-edge bg-surface">
-        <table className="w-full text-sm">
-          <thead className="bg-raised/40 text-left text-muted">
-            <tr>
-              <th className="px-4 py-2">School</th>
-              <th className="px-4 py-2">Type</th>
-              <th className="px-4 py-2">State</th>
-              <th className="px-4 py-2">Score</th>
-              <th className="px-4 py-2">Stage</th>
-              <th className="px-4 py-2">Crawl</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-t border-edge/60 hover:bg-raised">
-                <td className="px-4 py-2">
-                  <Link href={`/leads/${row.id}`} className="font-medium text-primary-hi hover:underline">
-                    {row.schoolName}
-                  </Link>
-                </td>
-                <td className="px-4 py-2">{row.schoolType === "high_school" ? "HS" : "College"}</td>
-                <td className="px-4 py-2">{row.state ?? "—"}</td>
-                <td className="px-4 py-2 font-semibold">{row.score}</td>
-                <td className="px-4 py-2">
-                  <span className={`rounded-full px-2 py-0.5 text-xs ${STAGE_COLORS[row.stage] ?? ""}`}>
-                    {row.stage}
-                  </span>
-                </td>
-                <td className="px-4 py-2 text-muted">{row.crawlStatus}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-muted/70">
-                  No leads yet.
-                </td>
+                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">Type</th>
+                <th className="px-4 py-2">State</th>
+                <th className="px-4 py-2">Score</th>
+                <th className="px-4 py-2">Stage</th>
+                <th className="px-4 py-2">Crawl</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-t border-edge/60 hover:bg-raised">
+                  <td className="px-4 py-2">
+                    <Link href={`/leads/${row.id}`} className="font-medium text-primary-hi hover:underline">
+                      {row.schoolName}
+                    </Link>
+                    {!isInTerritory(row.state, auth.tenant.settings.territoryStates) && (
+                      <span className="ml-2 rounded-full bg-amber/15 px-2 py-0.5 text-xs text-amber">
+                        Out of territory
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2">
+                    {row.schoolType === "high_school" ? "HS" : row.schoolType === "college" ? "College" : "Library"}
+                  </td>
+                  <td className="px-4 py-2">{row.state ?? "—"}</td>
+                  <td className="px-4 py-2 font-semibold">{row.score}</td>
+                  <td className="px-4 py-2">
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${STAGE_COLORS[row.stage] ?? ""}`}>
+                      {row.stage}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2 text-muted">{row.crawlStatus}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted/70">
+                    No leads yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
