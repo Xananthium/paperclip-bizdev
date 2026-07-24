@@ -41,6 +41,12 @@ export default async function AiSettingsPage() {
           extra capability you can switch on if you want it — never a
           requirement, and never a degraded experience if you skip it.
         </p>
+        <p className="mt-2 text-xs text-muted">
+          Honest status: a key saved here is stored encrypted and validated,
+          but LLM-assisted drafting is still on the roadmap — today&apos;s
+          outreach drafts are deterministic (evidence + templates) whether or
+          not a key is present.
+        </p>
       </div>
 
       <AiKeyForm

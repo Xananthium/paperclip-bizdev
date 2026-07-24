@@ -61,6 +61,27 @@ export default async function ApprovalsPage() {
     .where(and(eq(emails.tenantId, auth.tenant.id), eq(emails.status, "pending_approval")))
     .orderBy(desc(leads.score));
 
+  // Approved sends that the worker failed closed (kill switch, no mailbox,
+  // suppression, cap). Without this list an approval that couldn't send just
+  // vanishes from the queue — the operator must SEE the outcome, especially
+  // while live-monitoring a beta test.
+  const failedRows = await db
+    .select({
+      id: emails.id,
+      subject: emails.subject,
+      lastError: emails.lastError,
+      schoolName: schools.name,
+      contactEmail: contacts.email,
+      createdAt: emails.createdAt,
+    })
+    .from(emails)
+    .innerJoin(leads, eq(emails.leadId, leads.id))
+    .innerJoin(schools, eq(leads.schoolId, schools.id))
+    .innerJoin(contacts, eq(emails.contactId, contacts.id))
+    .where(and(eq(emails.tenantId, auth.tenant.id), eq(emails.status, "failed")))
+    .orderBy(desc(emails.createdAt))
+    .limit(10);
+
   const sendingEnabled = isSendingEnabled();
 
   return (
@@ -81,6 +102,22 @@ export default async function ApprovalsPage() {
             drafts below — nothing will be delivered until sending is turned on for this
             deployment.
           </p>
+        </div>
+      )}
+
+      {failedRows.length > 0 && (
+        <div className="mb-6 rounded-xl border border-amber/60 bg-amber/10 p-4">
+          <p className="mb-2 text-sm font-semibold text-amber">
+            ▲ {failedRows.length} approved email{failedRows.length === 1 ? "" : "s"} could not send
+          </p>
+          <ul className="space-y-1 text-xs text-muted">
+            {failedRows.map((f) => (
+              <li key={f.id}>
+                <span className="text-ink/85">{f.schoolName}</span> → {f.contactEmail}
+                {f.lastError ? <> — <span className="text-amber">{f.lastError}</span></> : null}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
