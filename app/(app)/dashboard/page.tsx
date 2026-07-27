@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, gte, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, emails, jobs, deals, protectedAccounts } from "@/db/schema";
+import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents } from "@/db/schema";
 import { buildCommissionStatement } from "@/deals/statements";
 import { currentPeriod } from "@/deals/period";
 import { formatCents } from "@/lib/format";
@@ -29,6 +29,7 @@ export default async function DashboardPage() {
     openDealValues,
     { totals: commissionTotals },
     [protectedAccountsCountRow],
+    [upcomingRaceEvents],
   ] = await Promise.all([
     db.select({ c: dsql<number>`count(*)::int` }).from(schools).where(eq(schools.tenantId, tenantId)),
     db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, 30))),
@@ -62,13 +63,23 @@ export default async function DashboardPage() {
       .select({ c: dsql<number>`count(*)::int` })
       .from(protectedAccounts)
       .where(and(eq(protectedAccounts.tenantId, tenantId), eq(protectedAccounts.status, "accepted"))),
+    // Upcoming = through the event's last day (endDate for multi-day).
+    db
+      .select({ c: dsql<number>`count(*)::int` })
+      .from(raceEvents)
+      .where(
+        and(
+          eq(raceEvents.tenantId, tenantId),
+          dsql`coalesce(${raceEvents.endDate}, ${raceEvents.eventDate}) >= current_date`,
+        ),
+      ),
   ]);
 
   const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
 
-  // Count tiles fill two clean rows of four; the two money tiles close the
-  // grid as double-width heroes (see `wide` in the render) — balanced rows
-  // AND the numbers an investor cares about get the emphasis.
+  // Grid math (md = 4 cols): 9 count tiles + single-width Open pipeline +
+  // double-width Commission hero = 12 cells, three clean rows. Commission —
+  // the number JC actually works for — keeps the double-width emphasis.
   const tiles: { label: string; value: string | number; href: string; wide?: boolean }[] = [
     { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
     { label: "Qualified leads", value: qualified?.c ?? 0, href: "/leads?min_score=30" },
@@ -78,7 +89,8 @@ export default async function DashboardPage() {
     { label: "Awaiting approval", value: pendingApproval?.c ?? 0, href: "/approvals" },
     { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
     { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
-    { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals", wide: true },
+    { label: "Race events (upcoming)", value: upcomingRaceEvents?.c ?? 0, href: "/events" },
+    { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals" },
     {
       label: "Commission earned (this month)",
       value: formatCents(commissionTotals.totalCommissionEarnedCents),
@@ -94,8 +106,8 @@ export default async function DashboardPage() {
         <RunPipelineButton />
       </div>
 
-      {/* 8 count tiles = two clean rows of 4; the 2 money tiles close the
-          grid as double-width heroes — no lopsided 4/4/2 tail row. */}
+      {/* 9 count tiles + single Open pipeline + double-width Commission hero
+          = 12 cells, three clean rows of 4 — no lopsided tail row. */}
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {tiles.map((tile) => (
           <Link

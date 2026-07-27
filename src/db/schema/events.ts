@@ -1,0 +1,59 @@
+import {
+  pgTable,
+  uuid,
+  text,
+  timestamp,
+  date,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { tenants } from "./core";
+
+/** Where an event opportunity stands. Deliberately its own small pipeline —
+ * events are booked (a date is won), not "closed" like a school deal. */
+export type RaceEventStatus = "prospect" | "contacted" | "quoted" | "booked" | "passed";
+
+export const RACE_EVENT_STATUSES: RaceEventStatus[] = [
+  "prospect",
+  "contacted",
+  "quoted",
+  "booked",
+  "passed",
+];
+
+/** Real-world racing events (track days, races, car shows, league finals)
+ * that might want the simulator on-site — the "live activation" motion.
+ * Manually tracked: JC enters events he finds or hears about; no feed
+ * writes here. */
+export const raceEvents = pgTable(
+  "race_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    name: text("name").notNull(),
+    eventDate: date("event_date").notNull(),
+    /** Multi-day events; NULL = single-day. */
+    endDate: date("end_date"),
+    venue: text("venue"),
+    city: text("city"),
+    state: text("state"),
+    url: text("url"),
+    organizer: text("organizer"),
+    contactName: text("contact_name"),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
+    status: text("status", {
+      enum: ["prospect", "contacted", "quoted", "booked", "passed"],
+    })
+      .notNull()
+      .default("prospect"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("race_events_tenant_date_ix").on(t.tenantId, t.eventDate),
+    // The same event entered twice must not create a second row.
+    uniqueIndex("race_events_tenant_name_date_ux").on(t.tenantId, t.name, t.eventDate),
+  ],
+);

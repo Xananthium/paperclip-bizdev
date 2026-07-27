@@ -6,5 +6,6 @@ export * from "./jobs";
 export * from "./activity";
 export * from "./discovery";
 export * from "./deals";
+export * from "./events";
 export * from "./protection";
 export * from "./scoring";
