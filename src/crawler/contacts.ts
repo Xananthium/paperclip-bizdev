@@ -44,6 +44,47 @@ export const GENERIC_LOCALPARTS = new Set([
   "president", "provost",
 ]);
 
+/** Athletics platforms give every staff member their own URL with the name
+ * in the slug: `/staff-directory/nick-johnson/67`. When the surrounding
+ * text yields nothing — which is the norm on those pages, where the name is
+ * an image caption or a heading outside the mailto's block — the slug is
+ * the most reliable name on the page.
+ *
+ * Deliberately conservative: two or three plain alphabetic parts only, so
+ * `/staff-directory/coaching-staff` or `/sports/mens-basketball` cannot
+ * become a person's name. */
+function nameFromUrlSlug(sourceUrl: string): string | null {
+  let segments: string[];
+  try {
+    segments = new URL(sourceUrl).pathname.split("/").filter(Boolean);
+  } catch {
+    return null;
+  }
+  // Section and sport words. A slug is only a name if NO part is one of
+  // these — "mens-basketball" is two plausible-looking alphabetic parts and
+  // would otherwise become the contact "Mens Basketball".
+  const NON_NAME = new Set([
+    "staff", "directory", "coaches", "coaching", "sports", "sport",
+    "athletics", "athletic", "index", "profile", "roster", "team", "teams",
+    "bio", "news", "schedule", "stats", "camps", "tickets", "about",
+    "contact", "support", "information", "general",
+    "mens", "womens", "men", "women", "coed", "junior", "varsity",
+    "basketball", "football", "soccer", "baseball", "softball", "volleyball",
+    "tennis", "golf", "track", "field", "hockey", "lacrosse", "swimming",
+    "diving", "wrestling", "cross", "country", "rowing", "crew", "esports",
+    "bowling", "gymnastics", "rugby", "cheer", "dance", "training",
+  ]);
+  for (const segment of segments) {
+    if (NON_NAME.has(segment.toLowerCase())) continue;
+    const parts = segment.split("-").filter(Boolean);
+    if (parts.length < 2 || parts.length > 3) continue;
+    if (!parts.every((p) => /^[a-z]{2,}$/i.test(p))) continue;
+    if (parts.some((p) => NON_NAME.has(p.toLowerCase()))) continue;
+    return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()).join(" ");
+  }
+  return null;
+}
+
 function guessNameFromContext(context: string, email: string): string | null {
   // "Jane Smith – Athletic Director jsmith@..." → take capitalized pair(s)
   // appearing before the email/title.
@@ -81,7 +122,7 @@ export function discoverContacts(crawl: CrawlResult): DiscoveredContact[] {
     // Prefer entries where we matched an allowlisted title.
     if (existing && existing.title && !title) continue;
     byEmail.set(m.email, {
-      name: guessNameFromContext(m.context, m.email),
+      name: guessNameFromContext(m.context, m.email) ?? nameFromUrlSlug(m.sourceUrl),
       title,
       email: m.email,
       emailConfidence: "found",

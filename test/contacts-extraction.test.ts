@@ -48,6 +48,41 @@ describe("discoverContacts — mailto extraction", () => {
     expect(out[0].name).toBe("Jane Smith");
   });
 
+  it("takes the name from an athletics staff URL when context has none", () => {
+    // The real Earlham case: goearlham.com yielded johnsni@earlham.edu with
+    // no usable surrounding text, but the URL says who it is.
+    const out = discoverContacts(
+      crawl({
+        mailtos: [
+          mailto("johnsni@earlham.edu", "Email", "https://goearlham.com/staff-directory/nick-johnson/67"),
+        ],
+      }),
+    );
+    expect(out[0].name).toBe("Nick Johnson");
+  });
+
+  it("never turns a section slug into a person's name", () => {
+    for (const url of [
+      "https://goearlham.com/staff-directory",
+      "https://goearlham.com/sports/mens-basketball",
+      "https://goearlham.com/coaching-staff/index",
+    ]) {
+      const out = discoverContacts(crawl({ mailtos: [mailto("x@earlham.edu", "Email", url)] }));
+      expect(out[0].name).toBeNull();
+    }
+  });
+
+  it("prefers a name from context over the URL slug", () => {
+    const out = discoverContacts(
+      crawl({
+        mailtos: [
+          mailto("x@earlham.edu", "Jane Doe, Athletic Director", "https://goearlham.com/staff-directory/nick-johnson/67"),
+        ],
+      }),
+    );
+    expect(out[0].name).toBe("Jane Doe");
+  });
+
   it("drops every generic inbox", () => {
     const out = discoverContacts(
       crawl({
