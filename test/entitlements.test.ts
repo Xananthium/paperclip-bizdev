@@ -34,6 +34,30 @@ describe("hasFeature / buyerIntentEnabled", () => {
   });
 });
 
+describe("beta program — the reference customer is never paywalled", () => {
+  it("grants every feature to a beta tenant that has no feature flags at all", () => {
+    expect(buyerIntentEnabled({ betaProgram: true })).toBe(true);
+    expect(hasFeature({ betaProgram: true }, "buyerIntent")).toBe(true);
+  });
+
+  it("beats an explicit false — a stray flag cannot strip a beta tenant", () => {
+    expect(buyerIntentEnabled({ betaProgram: true, features: { buyerIntent: false } })).toBe(true);
+  });
+
+  it("still applies the normal rules to a non-beta tenant", () => {
+    expect(buyerIntentEnabled({ betaProgram: false })).toBe(false);
+    expect(buyerIntentEnabled({ betaProgram: false, features: { buyerIntent: true } })).toBe(true);
+  });
+
+  it("only an explicit true enrols — no truthy coercion into a free ride", () => {
+    expect(buyerIntentEnabled({ betaProgram: "yes" as never })).toBe(false);
+  });
+
+  it("keeps the intent filters working for a beta tenant", () => {
+    expect(effectiveIntentFilter("with", { betaProgram: true })).toBe("with");
+  });
+});
+
 describe("parseIntentFilter", () => {
   it("accepts the two real values and defaults everything else to all", () => {
     expect(parseIntentFilter("with")).toBe("with");

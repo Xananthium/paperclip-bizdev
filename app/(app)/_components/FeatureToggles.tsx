@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 export function FeatureToggles({
   buyerIntent,
   canEdit,
+  isBeta,
 }: {
   buyerIntent: boolean;
   canEdit: boolean;
+  isBeta: boolean;
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(buyerIntent);
@@ -50,24 +52,33 @@ export function FeatureToggles({
         </div>
         <button
           role="switch"
-          aria-checked={enabled}
+          aria-checked={isBeta ? true : enabled}
           aria-label="Buyer intent"
-          disabled={!canEdit || busy}
+          // A beta tenant can't switch this off — the entitlement layer would
+          // ignore it anyway, so the control must not pretend otherwise.
+          disabled={!canEdit || busy || isBeta}
           onClick={() => toggle(!enabled)}
           className={`mt-1 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-            enabled ? "bg-primary" : "bg-raised"
+            isBeta || enabled ? "bg-primary" : "bg-raised"
           }`}
         >
           <span
             className={`block h-5 w-5 rounded-full bg-white transition-transform ${
-              enabled ? "translate-x-[22px]" : "translate-x-0.5"
+              isBeta || enabled ? "translate-x-[22px]" : "translate-x-0.5"
             }`}
           />
         </button>
       </div>
 
+      {isBeta && (
+        <p className="mt-4 rounded-lg border border-teal/40 bg-teal/10 px-4 py-3 text-sm text-teal">
+          Beta program — every capability is included, permanently, and no paywall added later can
+          take one away. Metering applies to workspaces onboarded after the beta.
+        </p>
+      )}
+
       <p className="mt-4 rounded-lg border border-edge/60 bg-raised/40 px-4 py-3 text-sm text-muted">
-        {enabled ? (
+        {isBeta || enabled ? (
           <>
             <span className="text-teal">Enabled.</span> Leads rank on fit and demand evidence
             together, and you can filter for leads with or without intent.

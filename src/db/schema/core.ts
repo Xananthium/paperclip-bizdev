@@ -77,6 +77,13 @@ export interface TenantSettings {
      * product, not a crippled one. */
     buyerIntent?: boolean;
   };
+
+  /** Beta-program tenant: gets every capability, permanently, and is immune
+   * to every paywall including ones added later. Set for the reference
+   * customer (crm-demo / Init Esports). See `isBetaTenant` — this is checked
+   * BEFORE any per-feature flag, so a stray `false` can never take a
+   * capability away from the customer who is proving the product works. */
+  betaProgram?: boolean;
 }
 
 export const tenants = pgTable("tenants", {

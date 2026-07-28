@@ -29,17 +29,42 @@ export const FEATURE_DEFAULTS: Record<FeatureKey, boolean> = {
   buyerIntent: false,
 };
 
+/** Beta-program tenants get EVERYTHING, permanently, and can never be
+ * paywalled by anything added later.
+ *
+ * This is a product commitment, not a convenience: the reference customer
+ * proves the whole system works, and a reference customer who hits a
+ * paywall — or who loses a capability because a flag was flipped, a default
+ * changed, or a new gated feature shipped — is a broken demo of the thing
+ * we are selling. The gating exists for tenants who come after.
+ *
+ * Checked BEFORE the per-feature flag, so an accidental `false` on a
+ * specific feature cannot take a capability away from a beta tenant. The
+ * only way to remove one is to remove them from the beta program. */
+export function isBetaTenant(
+  settings: Pick<TenantSettings, "betaProgram"> | undefined | null,
+): boolean {
+  return settings?.betaProgram === true;
+}
+
 export function hasFeature(
-  settings: Pick<TenantSettings, "features"> | undefined | null,
+  settings:
+    | Pick<TenantSettings, "features" | "betaProgram">
+    | undefined
+    | null,
   key: FeatureKey,
 ): boolean {
+  if (isBetaTenant(settings)) return true;
   const value = settings?.features?.[key];
   return typeof value === "boolean" ? value : FEATURE_DEFAULTS[key];
 }
 
 /** Convenience for the most-checked gate. */
 export function buyerIntentEnabled(
-  settings: Pick<TenantSettings, "features"> | undefined | null,
+  settings:
+    | Pick<TenantSettings, "features" | "betaProgram">
+    | undefined
+    | null,
 ): boolean {
   return hasFeature(settings, "buyerIntent");
 }
@@ -59,7 +84,10 @@ export function parseIntentFilter(raw: string | undefined | null): IntentFilter 
  * Collapses to "all" when the feature is off. */
 export function effectiveIntentFilter(
   raw: string | undefined | null,
-  settings: Pick<TenantSettings, "features"> | undefined | null,
+  settings:
+    | Pick<TenantSettings, "features" | "betaProgram">
+    | undefined
+    | null,
 ): IntentFilter {
   const requested = parseIntentFilter(raw);
   return buyerIntentEnabled(settings) ? requested : "all";

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
 import { normalizeThreshold } from "@/scoring/threshold";
-import { buyerIntentEnabled } from "@/entitlements";
+import { buyerIntentEnabled, isBetaTenant } from "@/entitlements";
 import { SettingsNav } from "../_components/SettingsNav";
 import { MinLeadScoreForm } from "../../_components/MinLeadScoreForm";
 import { FeatureToggles } from "../../_components/FeatureToggles";
@@ -25,6 +25,7 @@ export default async function OutreachSettingsPage() {
       <FeatureToggles
         buyerIntent={buyerIntentEnabled(auth.tenant.settings)}
         canEdit={auth.role === "owner"}
+        isBeta={isBetaTenant(auth.tenant.settings)}
       />
 
       <MinLeadScoreForm

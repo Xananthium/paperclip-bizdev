@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema";
 import { withAuth } from "@/auth/api";
+import { isBetaTenant } from "@/entitlements";
 
 const saveSchema = z.object({
   buyerIntent: z.boolean(),
@@ -26,6 +27,17 @@ export const POST = withAuth(async (req, auth) => {
   }
 
   const [tenant] = await db.select().from(tenants).where(eq(tenants.id, auth.tenant.id));
+
+  // Defence in depth: the entitlement layer already ignores per-feature
+  // flags for a beta tenant, but refusing the write here means the stored
+  // state can never disagree with what the tenant actually gets.
+  if (isBetaTenant(tenant.settings) && parsed.data.buyerIntent === false) {
+    return NextResponse.json(
+      { error: "beta_tenant_cannot_be_downgraded" },
+      { status: 409 },
+    );
+  }
+
   const settingsUpdate = {
     ...tenant.settings,
     features: { ...tenant.settings.features, buyerIntent: parsed.data.buyerIntent },
