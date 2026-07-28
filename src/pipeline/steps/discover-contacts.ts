@@ -11,10 +11,13 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { schools, contacts, pages, enrichmentAttempts } from "@/db/schema";
 import { fetchPage, domainOf, type CrawlResult } from "@/crawler/fetch";
-import { discoverContacts as extractContacts } from "@/crawler/contacts";
+import {
+  discoverContacts as extractContacts,
+  type DiscoveredContact,
+} from "@/crawler/contacts";
 import {
   ATHLETICS_STAFF_PATHS,
-  emailBelongsToSchool,
+  filterAthleticsContacts,
   isVendorRoot,
   rankAthleticsHosts,
   type StoredLink,
@@ -119,20 +122,20 @@ async function athleticsHostsFor(school: School, hint?: string): Promise<string[
   return out.slice(0, 2);
 }
 
-/** Crawl the athletics site and keep only addresses that belong to THIS
- * school (guardrail 3 — see @/crawler/athletics). */
-async function athleticsFetch(school: School, hint?: string): Promise<{ crawl: CrawlResult; host: string | null }> {
+/** Crawl the athletics site. Guardrail 3 is applied AFTER extraction (see
+ * filterAthleticsContacts) because extraction has a second source — page
+ * text — that filtering mailtos alone does not cover. */
+async function athleticsFetch(
+  school: School,
+  hint?: string,
+): Promise<{ crawl: CrawlResult; host: string | null }> {
   const hosts = await athleticsHostsFor(school, hint);
-  const schoolDomain = school.websiteUrl ? domainOf(school.websiteUrl) : "";
 
   for (const host of hosts) {
     const crawl = await targetedFetch(`https://${host}/`, ATHLETICS_STAFF_PATHS);
-    crawl.mailtos = crawl.mailtos.filter((m) =>
-      emailBelongsToSchool(m.email, schoolDomain, host),
-    );
-    if (crawl.mailtos.length > 0) return { crawl, host };
+    if (crawl.pagesVisited.length > 0) return { crawl, host };
   }
-  return { crawl: { pagesVisited: [], mailtos: [], failures: 0 }, host: hosts[0] ?? null };
+  return { crawl: emptyCrawl(), host: hosts[0] ?? null };
 }
 
 /** Read the site's own sitemap(s) and fetch the directory pages they list. */
@@ -169,6 +172,9 @@ interface TacticResult {
   crawl: CrawlResult;
   /** Which host/path the tactic actually used, for the attempt log. */
   detail?: string | null;
+  /** Applied to the extracted contacts before anything is written. Off-domain
+   * tactics use this to enforce that a contact really belongs to this school. */
+  filter?: (discovered: DiscoveredContact[]) => DiscoveredContact[];
 }
 
 /** Every tactic, keyed by tool name. `satisfies` makes a missing entry a
@@ -178,7 +184,13 @@ const TACTICS = {
   crawl_athletics_domain: async ({ school, args }: TacticContext): Promise<TacticResult> => {
     const hint = typeof args.host === "string" ? args.host : undefined;
     const { crawl, host } = await athleticsFetch(school, hint);
-    return { crawl, detail: host };
+    const schoolDomain = school.websiteUrl ? domainOf(school.websiteUrl) : "";
+    return {
+      crawl,
+      detail: host,
+      filter: (discovered) =>
+        host ? filterAthleticsContacts(discovered, schoolDomain, host) : [],
+    };
   },
   crawl_staff_directory: async ({ school, args }: TacticContext): Promise<TacticResult> => {
     if (!school.websiteUrl) return { crawl: emptyCrawl() };
@@ -299,10 +311,13 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     return;
   }
 
-  const { crawl, detail } = await TACTICS[decision.tool]({ school, args: decision.args });
+  const { crawl, detail, filter } = await TACTICS[decision.tool]({ school, args: decision.args });
+
+  const discovered = extractContacts(crawl);
+  const keep = filter ? filter(discovered) : discovered;
 
   let inserted = 0;
-  for (const c of extractContacts(crawl)) {
+  for (const c of keep) {
     await db
       .insert(contacts)
       .values({

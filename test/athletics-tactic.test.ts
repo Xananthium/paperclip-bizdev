@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   emailBelongsToSchool,
+  filterAthleticsContacts,
   isVendorRoot,
   rankAthleticsHosts,
   registrableDomain,
@@ -125,6 +126,56 @@ describe("guardrail 1 — provenance: hosts come from the school's own links", (
       link(`https://goteam${i}.com/x`, "Athletics"),
     );
     expect(rankAthleticsHosts(links, "x.edu", 2)).toHaveLength(2);
+  });
+});
+
+describe("guardrail 3 applied to extracted contacts — the Hillsdale regression", () => {
+  /** What actually happened on the live board: Hillsdale College was
+   * credited with 13 contacts scraped from greatmidwestsports.com, the
+   * CONFERENCE site. Filtering mailto links was not enough, because contact
+   * extraction also reads addresses out of page text. */
+  const HILLSDALE = [
+    { email: "ekbballref@yahoo.com" }, // a referee's personal address
+    { email: "gmac.commissioner@gmail.com" }, // conference commissioner
+    { email: "jamie.halloran@greatmidwestsports.com" }, // conference staff
+  ];
+
+  it("rejects every contact from a conference site — none are the school's", () => {
+    expect(filterAthleticsContacts(HILLSDALE, "hillsdale.edu", "greatmidwestsports.com")).toEqual(
+      [],
+    );
+  });
+
+  it("rejects free-mail addresses outright", () => {
+    const out = filterAthleticsContacts(
+      [{ email: "coach@gmail.com" }, { email: "real@emich.edu" }],
+      "emich.edu",
+      "emueagles.com",
+    );
+    expect(out).toEqual([{ email: "real@emich.edu" }]);
+  });
+
+  it("keeps a genuine athletics host, which proves itself with school addresses", () => {
+    const out = filterAthleticsContacts(
+      [{ email: "alex.ryan@emich.edu" }, { email: "coach@emueagles.com" }],
+      "emich.edu",
+      "emueagles.com",
+    );
+    expect(out).toHaveLength(2);
+  });
+
+  it("rejects host-domain contacts when NOT ONE school address is present", () => {
+    // A host that lists only its own staff is somebody else's organisation.
+    const out = filterAthleticsContacts(
+      [{ email: "a@emueagles.com" }, { email: "b@emueagles.com" }],
+      "emich.edu",
+      "emueagles.com",
+    );
+    expect(out).toEqual([]);
+  });
+
+  it("returns nothing for an empty crawl rather than throwing", () => {
+    expect(filterAthleticsContacts([], "emich.edu", "emueagles.com")).toEqual([]);
   });
 });
 

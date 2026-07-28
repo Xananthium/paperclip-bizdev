@@ -161,6 +161,37 @@ export function emailBelongsToSchool(
   );
 }
 
+/** Apply guardrail 3 to a set of DISCOVERED CONTACTS rather than to raw
+ * mailto links.
+ *
+ * Filtering mailtos was not enough and the live run proved it: contact
+ * extraction ALSO reads obfuscated addresses out of page text, and that
+ * path bypassed the filter entirely. Hillsdale College was credited with a
+ * referee's yahoo.com address, the conference commissioner's gmail.com, and
+ * two conference employees — all sendable, all wrong.
+ *
+ * The second rule is the one that catches a CONFERENCE site posing as an
+ * athletics site: a genuine athletics host publishes addresses on the
+ * school's own domain (emueagles.com lists @emich.edu). If a host yields
+ * NOT ONE address on the school's domain, it is not that school's athletics
+ * site and every contact from it is rejected — including addresses on the
+ * host's own domain, which is exactly how the conference staff got in. */
+export function filterAthleticsContacts<T extends { email: string }>(
+  discovered: T[],
+  schoolDomain: string,
+  athleticsHost: string,
+): T[] {
+  const belongs = discovered.filter((c) =>
+    emailBelongsToSchool(c.email, schoolDomain, athleticsHost),
+  );
+  const schoolReg = registrableDomain(schoolDomain);
+  const hasSchoolDomainProof = belongs.some((c) => {
+    const at = c.email.lastIndexOf("@");
+    return at >= 0 && registrableDomain(c.email.slice(at + 1)) === schoolReg;
+  });
+  return hasSchoolDomainProof ? belongs : [];
+}
+
 /** Paths where athletics platforms put their staff directory. */
 export const ATHLETICS_STAFF_PATHS = [
   "/staff-directory",
