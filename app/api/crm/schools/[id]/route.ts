@@ -9,18 +9,75 @@ import { emitActivity } from "@/activity/emit";
 import { isVendorRoot } from "@/crawler/athletics";
 import { isSafeOutboundUrl } from "@/lib/outbound-url";
 
-const patchSchoolSchema = z.object({
-  /** The athletics department's site. Setting it immediately re-runs
-   * enrichment, because for a school whose own domain refuses us this is
-   * usually the only route to a contact. */
-  athleticsUrl: z.string().url().max(500).nullable(),
-});
+const DISQUALIFY_VALUES = [
+  "closed",
+  "no_program",
+  "not_a_fit",
+  "out_of_territory",
+  "do_not_contact",
+  "duplicate",
+  "other",
+] as const;
+
+const patchSchoolSchema = z.union([
+  z.object({
+    /** The athletics department's site. Setting it immediately re-runs
+     * enrichment, because for a school whose own domain refuses us this is
+     * usually the only route to a contact. */
+    athleticsUrl: z.string().url().max(500).nullable(),
+  }),
+  z.object({
+    /** `null` un-disqualifies — a mistake must be reversible, and reasons
+     * like "not a fit" can genuinely change. */
+    disqualifiedReason: z.enum(DISQUALIFY_VALUES).nullable(),
+    disqualifiedNote: z.string().max(500).optional(),
+  }),
+]);
 
 export const PATCH = withAuth(async (req, auth, params) => {
   const parsed = patchSchoolSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
+  // --- disqualify / re-qualify ---
+  if ("disqualifiedReason" in parsed.data) {
+    const { disqualifiedReason, disqualifiedNote } = parsed.data;
+    const [school] = await db
+      .update(schools)
+      .set(
+        disqualifiedReason
+          ? {
+              disqualifiedAt: new Date(),
+              disqualifiedReason,
+              disqualifiedNote: disqualifiedNote?.trim() || null,
+              disqualifiedByUserId: auth.user.id,
+            }
+          : {
+              disqualifiedAt: null,
+              disqualifiedReason: null,
+              disqualifiedNote: null,
+              disqualifiedByUserId: null,
+            },
+      )
+      .where(and(eq(schools.id, params.id), eq(schools.tenantId, auth.tenant.id)))
+      .returning();
+
+    if (!school) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+    // Disqualifying is a decision about a real organisation, so it is
+    // recorded with who made it — the activity feed is the audit trail.
+    await emitActivity(
+      auth.tenant.id,
+      "school_disqualified",
+      disqualifiedReason
+        ? `${auth.user.email} disqualified ${school.name} — ${disqualifiedReason.replace(/_/g, " ")}${disqualifiedNote ? `: ${disqualifiedNote}` : ""}`
+        : `${auth.user.email} put ${school.name} back in play`,
+      { schoolId: school.id, meta: { reason: disqualifiedReason, note: disqualifiedNote } },
+    );
+
+    return NextResponse.json({ school });
+  }
+
   const { athleticsUrl } = parsed.data;
 
   if (athleticsUrl) {

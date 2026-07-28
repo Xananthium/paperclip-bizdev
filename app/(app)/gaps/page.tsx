@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, exists, inArray, not, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNotNull, isNull, not, sql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { schools, leads, contacts, enrichmentAttempts } from "@/db/schema";
@@ -36,9 +36,18 @@ const STATUS_COPY: Record<string, { label: string; hint: string; className: stri
   },
 };
 
-export default async function GapsPage() {
+export default async function GapsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string; why?: string }>;
+}) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const params = await searchParams;
+  // Ruled-out accounts are hidden by default. The whole point of the action
+  // is that the list stops showing you work you have already decided about.
+  const showRuledOut = params.show === "ruled_out";
+  const whyFilter = params.why;
 
   // "No sendable contact" is the honest definition of the gap: a school can
   // hold hundreds of contact rows and still be uncontactable if every one
@@ -70,6 +79,9 @@ export default async function GapsPage() {
       websiteUrl: schools.websiteUrl,
       athleticsUrl: schools.athleticsUrl,
       crawlStatus: schools.crawlStatus,
+      disqualifiedAt: schools.disqualifiedAt,
+      disqualifiedReason: schools.disqualifiedReason,
+      disqualifiedNote: schools.disqualifiedNote,
       score: leads.score,
       contactCount: sql<number>`(
         SELECT count(*)::int FROM ${contacts} WHERE ${contacts.schoolId} = ${schools.id}
@@ -81,11 +93,35 @@ export default async function GapsPage() {
     })
     .from(schools)
     .leftJoin(leads, eq(leads.schoolId, schools.id))
-    .where(and(eq(schools.tenantId, auth.tenant.id), not(hasSendableContact)))
+    .where(
+      and(
+        eq(schools.tenantId, auth.tenant.id),
+        not(hasSendableContact),
+        showRuledOut ? isNotNull(schools.disqualifiedAt) : isNull(schools.disqualifiedAt),
+        ...(whyFilter && whyFilter !== "all"
+          ? [eq(schools.crawlStatus, whyFilter as "blocked")]
+          : []),
+      ),
+    )
     .orderBy(desc(leads.score), schools.name)
     .limit(500);
 
-  const blocked = rows.filter((r) => r.crawlStatus === "blocked" || r.crawlStatus === "unreachable");
+  // Counts come from the same predicate as the list, so the tabs can never
+  // disagree with what clicking them shows.
+  const [counts] = await db
+    .select({
+      open: sql<number>`count(*) FILTER (WHERE ${schools.disqualifiedAt} IS NULL)::int`,
+      ruledOut: sql<number>`count(*) FILTER (WHERE ${schools.disqualifiedAt} IS NOT NULL)::int`,
+      blocked: sql<number>`count(*) FILTER (WHERE ${schools.disqualifiedAt} IS NULL AND ${schools.crawlStatus} IN ('blocked','unreachable'))::int`,
+      exhausted: sql<number>`count(*) FILTER (WHERE ${schools.disqualifiedAt} IS NULL AND ${schools.crawlStatus} = 'exhausted')::int`,
+    })
+    .from(schools)
+    .where(and(eq(schools.tenantId, auth.tenant.id), not(hasSendableContact)));
+
+  const blocked = rows.filter(
+    (r) =>
+      !r.disqualifiedAt && (r.crawlStatus === "blocked" || r.crawlStatus === "unreachable"),
+  );
 
   return (
     <div>
@@ -100,7 +136,40 @@ export default async function GapsPage() {
         told about.
       </p>
 
-      {blocked.length > 0 && (
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+        {[
+          { href: "/gaps", label: `All open (${counts.open})`, on: !showRuledOut && !whyFilter },
+          {
+            href: "/gaps?why=blocked",
+            label: `Blocked (${counts.blocked})`,
+            on: whyFilter === "blocked",
+          },
+          {
+            href: "/gaps?why=exhausted",
+            label: `Nothing found (${counts.exhausted})`,
+            on: whyFilter === "exhausted",
+          },
+          {
+            href: "/gaps?show=ruled_out",
+            label: `Ruled out (${counts.ruledOut})`,
+            on: showRuledOut,
+          },
+        ].map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={`rounded-md border px-3 py-1.5 ${
+              tab.on
+                ? "border-primary/60 bg-primary/15 text-primary-hi"
+                : "border-edge text-muted hover:bg-raised"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </div>
+
+      {!showRuledOut && blocked.length > 0 && (
         <div className="mb-6 rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-sm">
           <span className="font-medium text-amber">{blocked.length} of these block our crawler.</span>{" "}
           <span className="text-ink/85">
@@ -160,10 +229,24 @@ export default async function GapsPage() {
                     <td className="px-4 py-3 text-muted">{row.state ?? "—"}</td>
                     <td className="px-4 py-3 text-right font-medium">{row.score ?? 0}</td>
                     <td className="px-4 py-3">
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${status.className}`}>
-                        {status.label}
-                      </span>
-                      <div className="mt-1 max-w-xs text-xs text-muted/80">{status.hint}</div>
+                      {row.disqualifiedAt ? (
+                        <>
+                          <span className="rounded-full bg-raised px-2 py-0.5 text-xs text-muted">
+                            Ruled out
+                          </span>
+                          <div className="mt-1 max-w-xs text-xs text-muted/80">
+                            {(row.disqualifiedReason ?? "").replace(/_/g, " ")}
+                            {row.disqualifiedNote ? ` — ${row.disqualifiedNote}` : ""}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <span className={`rounded-full px-2 py-0.5 text-xs ${status.className}`}>
+                            {status.label}
+                          </span>
+                          <div className="mt-1 max-w-xs text-xs text-muted/80">{status.hint}</div>
+                        </>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted">
                       {row.tactics.length > 0
@@ -175,6 +258,7 @@ export default async function GapsPage() {
                         schoolId={row.schoolId}
                         schoolName={row.name}
                         athleticsUrl={row.athleticsUrl}
+                        disqualifiedReason={row.disqualifiedAt ? row.disqualifiedReason : null}
                       />
                     </td>
                   </tr>
@@ -183,7 +267,9 @@ export default async function GapsPage() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-muted/70">
-                    Nothing needs research — every account has someone to send to.
+                    {showRuledOut
+                      ? "Nothing has been ruled out yet."
+                      : "Nothing needs research — every account has someone to send to."}
                   </td>
                 </tr>
               )}

@@ -87,6 +87,7 @@ export default async function DashboardPage() {
     .where(
       and(
         eq(schools.tenantId, tenantId),
+        dsql`${schools.disqualifiedAt} IS NULL`,
         dsql`NOT EXISTS (
           SELECT 1 FROM contacts c
           WHERE c.school_id = ${schools.id}

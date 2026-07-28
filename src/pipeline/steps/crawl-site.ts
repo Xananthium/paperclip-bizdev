@@ -20,6 +20,15 @@ export async function crawlSiteStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
   const school = await getSchool(schoolId);
 
+  // A disqualified account is not a prospect. Stopping here rather than at
+  // the draft gate means we also stop spending crawl budget and hitting
+  // their servers — the polite reading of "do not contact" is to stop
+  // touching them at all, not to keep researching quietly.
+  if (school.disqualifiedAt) {
+    console.log(`[crawl_site] ${school.name}: disqualified (${school.disqualifiedReason}), skipping`);
+    return;
+  }
+
   if (!school.websiteUrl) {
     await db
       .update(schools)

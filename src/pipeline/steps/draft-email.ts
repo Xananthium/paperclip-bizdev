@@ -40,6 +40,15 @@ export async function draftEmailStep(job: Job): Promise<void> {
   const pack = await getPack();
   const lead = await ensureLead(job.tenantId, school.id);
 
+  // Belt and braces: crawl and enrichment already skip disqualified
+  // schools, but this is the gate immediately before an email exists, and
+  // a stale queued job must not slip a draft through after someone ruled
+  // the account out.
+  if (school.disqualifiedAt) {
+    console.log(`[draft_email] ${school.name}: disqualified, not drafting`);
+    return;
+  }
+
   const contact = await sendableContact(job.tenantId, school.id);
   if (!contact || !contact.email) {
     console.log(`[draft_email] ${school.name}: no sendable contact, skipping`);

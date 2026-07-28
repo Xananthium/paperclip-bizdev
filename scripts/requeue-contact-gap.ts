@@ -45,6 +45,7 @@ async function main() {
     SELECT s.id, s.name, s.crawl_status, s.website_url, s.athletics_url
     FROM schools s
     WHERE s.tenant_id = ${tenant.id}
+      AND s.disqualified_at IS NULL
       AND (s.website_url IS NOT NULL OR s.athletics_url IS NOT NULL)
       AND NOT EXISTS (
         SELECT 1 FROM contacts c

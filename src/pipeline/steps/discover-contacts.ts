@@ -259,6 +259,11 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     });
   };
 
+  if (school.disqualifiedAt) {
+    console.log(`[discover_contacts] ${school.name}: disqualified, skipping`);
+    return;
+  }
+
   if (await sendableContact(job.tenantId, school.id)) {
     await proceed();
     return;

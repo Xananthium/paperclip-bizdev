@@ -42,10 +42,53 @@ export const schools = pgTable(
     })
       .notNull()
       .default("pending"),
+    /* --- disqualification ---
+     *
+     * Deliberately SEPARATE from crawlStatus, which answers "could we read
+     * their site?". Disqualification answers "should we ever sell to them?"
+     * — a different question with a different lifetime. Lincoln Christian
+     * ceased operations in 2024: no crawl outcome expresses that, and
+     * without somewhere to record it the account sits on the research
+     * worklist forever looking like unfinished work.
+     *
+     * Nullable rather than a boolean so the row carries WHEN and WHY, and
+     * clearing it is a real un-disqualify rather than a lost fact. */
+    disqualifiedAt: timestamp("disqualified_at", { withTimezone: true }),
+    disqualifiedReason: text("disqualified_reason", {
+      enum: [
+        "closed",
+        "no_program",
+        "not_a_fit",
+        "out_of_territory",
+        "do_not_contact",
+        "duplicate",
+        "other",
+      ],
+    }),
+    disqualifiedNote: text("disqualified_note"),
+    disqualifiedByUserId: uuid("disqualified_by_user_id").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("schools_tenant_ix").on(t.tenantId)],
+  (t) => [
+    index("schools_tenant_ix").on(t.tenantId),
+    index("schools_tenant_disqualified_ix").on(t.tenantId, t.disqualifiedAt),
+  ],
 );
+
+/** Reasons a school is not a prospect, with the copy the UI shows. Ordered
+ * most-final first: a closed institution can never come back, "not a fit"
+ * might. */
+export const DISQUALIFY_REASONS = [
+  { value: "closed", label: "Closed / no longer operating" },
+  { value: "no_program", label: "No athletics or esports program" },
+  { value: "not_a_fit", label: "Not a fit for the offer" },
+  { value: "out_of_territory", label: "Outside our territory" },
+  { value: "do_not_contact", label: "Asked not to be contacted" },
+  { value: "duplicate", label: "Duplicate of another account" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type DisqualifyReason = (typeof DISQUALIFY_REASONS)[number]["value"];
 
 /** One row per enrichment tactic tried against a school.
  *

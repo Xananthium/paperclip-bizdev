@@ -7,17 +7,31 @@ import { useRouter } from "next/navigation";
  * point us at the athletics site, or type in a contact they found
  * themselves. Both are deliberately small — this is a worklist, not a
  * data-entry system. */
+const DISQUALIFY_REASONS = [
+  { value: "closed", label: "Closed / no longer operating" },
+  { value: "no_program", label: "No athletics or esports program" },
+  { value: "not_a_fit", label: "Not a fit for the offer" },
+  { value: "out_of_territory", label: "Outside our territory" },
+  { value: "do_not_contact", label: "Asked not to be contacted" },
+  { value: "duplicate", label: "Duplicate of another account" },
+  { value: "other", label: "Other" },
+];
+
 export function GapActions({
   schoolId,
   schoolName,
   athleticsUrl,
+  disqualifiedReason,
 }: {
   schoolId: string;
   schoolName: string;
   athleticsUrl: string | null;
+  disqualifiedReason?: string | null;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState<"none" | "athletics" | "contact">("none");
+  const [open, setOpen] = useState<"none" | "athletics" | "contact" | "disqualify">("none");
+  const [reason, setReason] = useState(DISQUALIFY_REASONS[0].value);
+  const [reasonNote, setReasonNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -72,6 +86,27 @@ export function GapActions({
     }
   }
 
+  async function setDisqualified(next: string | null) {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/crm/schools/${schoolId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        disqualifiedReason: next,
+        disqualifiedNote: next ? reasonNote.trim() || undefined : undefined,
+      }),
+    });
+    setBusy(false);
+    if (res.ok) {
+      setOpen("none");
+      setReasonNote("");
+      router.refresh();
+    } else {
+      setError("Couldn't save that.");
+    }
+  }
+
   async function retry() {
     setBusy(true);
     setError(null);
@@ -87,6 +122,21 @@ export function GapActions({
 
   const input = "rounded-md border border-edge px-2 py-1 text-sm";
   const link = "text-xs text-primary-hi hover:underline disabled:opacity-50";
+
+  if (disqualifiedReason) {
+    return (
+      <div className="space-y-1">
+        <div className="text-xs text-muted">
+          Ruled out — {DISQUALIFY_REASONS.find((r) => r.value === disqualifiedReason)?.label ??
+            disqualifiedReason}
+        </div>
+        <button className={link} disabled={busy} onClick={() => setDisqualified(null)}>
+          Put back in play
+        </button>
+        {error && <p className="text-xs text-danger">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -108,7 +158,47 @@ export function GapActions({
         <button className={link} disabled={busy} onClick={retry}>
           Try again
         </button>
+        <button
+          className="text-xs text-muted hover:text-danger disabled:opacity-50"
+          disabled={busy}
+          onClick={() => setOpen(open === "disqualify" ? "none" : "disqualify")}
+        >
+          Not a prospect
+        </button>
       </div>
+
+      {open === "disqualify" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            className={`${input} w-56`}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            aria-label={`Reason for ruling out ${schoolName}`}
+          >
+            {DISQUALIFY_REASONS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <input
+            className={`${input} w-56`}
+            placeholder="Note (optional)"
+            value={reasonNote}
+            onChange={(e) => setReasonNote(e.target.value)}
+          />
+          <button
+            onClick={() => setDisqualified(reason)}
+            disabled={busy}
+            className="rounded-md border border-danger/50 px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
+          >
+            Rule out
+          </button>
+          <span className="w-full text-xs text-muted">
+            Stops all research and outreach for this account. Reversible.
+          </span>
+        </div>
+      )}
 
       {open === "athletics" && (
         <form onSubmit={saveAthletics} className="flex flex-wrap items-center gap-2">

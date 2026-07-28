@@ -29,6 +29,8 @@ export type ActivityType =
   | "enrichment_attempted"
   /** A human added or confirmed a contact by hand off the real site. */
   | "contact_verified"
+  /** A human ruled an account out (or put it back in play). */
+  | "school_disqualified"
   | "draft_created"
   | "email_sent"
   | "email_opened"
