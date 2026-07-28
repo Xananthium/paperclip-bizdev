@@ -1,12 +1,15 @@
 import { redirect, notFound } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { deals, dealStageHistory, dealCollections, schools } from "@/db/schema";
+import { deals, dealStageHistory, dealCollections, products, schools } from "@/db/schema";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
+import { comboDiscountEarned, quoteTotals, type LineItemForQuote } from "@/deals/line-items";
+import { loadLineItems } from "@/deals/quote";
 import { formatCents } from "@/lib/format";
 import { DealStageSelect } from "../../_components/DealStageSelect";
 import { CollectionForm } from "../../_components/CollectionForm";
+import { DealLineItems } from "../../_components/DealLineItems";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +41,7 @@ export default async function DealDetailPage({
     .where(and(eq(deals.id, id), eq(deals.tenantId, auth.tenant.id)));
   if (!deal) notFound();
 
-  const [school, stageHistory, collections] = await Promise.all([
+  const [school, stageHistory, collections, lineItems, catalog] = await Promise.all([
     db
       .select()
       .from(schools)
@@ -54,7 +57,16 @@ export default async function DealDetailPage({
       .from(dealCollections)
       .where(and(eq(dealCollections.dealId, deal.id), eq(dealCollections.tenantId, auth.tenant.id)))
       .orderBy(desc(dealCollections.collectedAt)),
+    loadLineItems(auth.tenant.id, id),
+    db
+      .select()
+      .from(products)
+      .where(and(eq(products.tenantId, auth.tenant.id), eq(products.active, true)))
+      .orderBy(asc(products.sortOrder), asc(products.name)),
   ]);
+
+  const quote = quoteTotals(lineItems as LineItemForQuote[]);
+  const comboEarned = comboDiscountEarned(lineItems as LineItemForQuote[]);
 
   const collectionsForCommission: CollectionForCommission[] = collections.map((collection) => ({
     amountCents: collection.amountCents,
@@ -115,6 +127,27 @@ export default async function DealDetailPage({
           <div className="text-xs text-muted">Balance</div>
         </div>
       </div>
+
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-medium">Quote</h2>
+        {quote.lineCount > 0 && (
+          <div className="text-sm text-muted">
+            Subtotal {formatCents(quote.subtotalCents)}
+            {quote.discountCents !== 0 && (
+              <span className="text-teal"> · Discount {formatCents(quote.discountCents)}</span>
+            )}
+            <span className="ml-2 font-semibold text-ink">
+              Total {formatCents(quote.totalCents)}
+            </span>
+          </div>
+        )}
+      </div>
+      <DealLineItems
+        dealId={deal.id}
+        items={lineItems}
+        products={catalog}
+        comboEarned={comboEarned}
+      />
 
       <h2 className="mb-2 text-lg font-medium">Stage history</h2>
       <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">

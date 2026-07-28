@@ -27,6 +27,7 @@ export default async function AppLayout({
     { href: "/activity", label: "Activity" },
     { href: "/leads", label: "Leads" },
     { href: "/deals", label: "Deals" },
+    { href: "/catalog", label: "Catalog" },
     { href: "/events", label: "Race events" },
     { href: "/commission", label: "Commission" },
     { href: "/approvals", label: "Approvals" },
