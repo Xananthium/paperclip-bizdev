@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { contacts, schools } from "@/db/schema";
+import { contacts, schools, leads } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { enqueueJob } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
@@ -22,6 +22,49 @@ const createContactSchema = z.object({
   name: z.string().max(200).optional(),
   title: z.string().max(200).optional(),
   sourceUrl: z.string().url().max(1000),
+});
+
+/** Contact search for the composer. Returns only addresses that could
+ * actually be emailed — verbatim-found, not a shared inbox, and not at a
+ * disqualified account — because offering a recipient the send path would
+ * refuse is a worse experience than not offering it. */
+export const GET = withAuth(async (req, auth) => {
+  const url = new URL(req.url);
+  const q = (url.searchParams.get("q") ?? "").trim();
+  if (q.length < 2) return NextResponse.json({ contacts: [] });
+  const like = `%${q}%`;
+
+  const rows = await db
+    .select({
+      id: contacts.id,
+      name: contacts.name,
+      title: contacts.title,
+      email: contacts.email,
+      schoolId: schools.id,
+      schoolName: schools.name,
+      state: schools.state,
+    })
+    .from(contacts)
+    .innerJoin(schools, eq(contacts.schoolId, schools.id))
+    .where(
+      and(
+        eq(contacts.tenantId, auth.tenant.id),
+        eq(contacts.emailConfidence, "found"),
+        isNull(schools.disqualifiedAt),
+        sql`${contacts.email} IS NOT NULL`,
+        or(
+          ilike(schools.name, like),
+          ilike(contacts.name, like),
+          ilike(contacts.email, like),
+        ),
+      ),
+    )
+    .orderBy(schools.name)
+    .limit(25);
+
+  return NextResponse.json({
+    contacts: rows.filter((r) => r.email && !isGenericLocalpart(r.email.split("@")[0])),
+  });
 });
 
 export const POST = withAuth(async (req, auth) => {

@@ -104,7 +104,15 @@ export default async function OutreachPage({
   return (
     <div>
       <OutreachNav active="/outreach" />
-      <h1 className="mb-1 text-2xl font-semibold">Messages</h1>
+      <div className="mb-1 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Messages</h1>
+        <Link
+          href="/outreach/compose"
+          className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hi"
+        >
+          New email
+        </Link>
+      </div>
       <p className="mb-6 max-w-3xl text-sm text-muted">
         Everything written, sent and received. Drafts wait in Approvals until you sign them off;
         replies land here automatically once a mailbox with IMAP is connected.

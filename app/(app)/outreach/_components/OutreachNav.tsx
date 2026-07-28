@@ -8,6 +8,7 @@ import Link from "next/link";
  * produced it without going hunting in Settings. */
 const TABS = [
   { href: "/outreach", label: "Messages" },
+  { href: "/outreach/compose", label: "New email" },
   { href: "/approvals", label: "Approvals" },
   { href: "/outreach/templates", label: "Templates" },
   { href: "/outreach/settings", label: "Settings" },
