@@ -54,6 +54,40 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
   return { title, text, links, mailtos };
 }
 
+/** Recover the real local part when the match ran backwards into adjacent
+ * text.
+ *
+ * Page text is whitespace-collapsed before matching, so on a staff card that
+ * renders as "Phone 734-487-8172  ekido@emich.edu" the greedy local-part
+ * pattern swallows the phone number and yields
+ * `phone734.487.8172ekido@emich.edu` — an address that does not exist and
+ * would hard-bounce. Eastern Michigan produced 238 contacts this way and a
+ * third of them were malformed.
+ *
+ * A run of 3+ digits never appears mid-local-part in practice, but trailing
+ * digits are ordinary (`mmccar33`, `adamsw1`). So: split on the LAST run of
+ * 3+ digits and keep the tail, but only when the tail is itself a plausible
+ * local part. If nothing usable follows the digits, the match is junk and is
+ * dropped rather than guessed at. */
+export function recoverLocalpart(raw: string): string | null {
+  const lp = raw.toLowerCase();
+  if (!lp) return null;
+  if (!/\d{3,}/.test(lp)) return lp;
+
+  // TRAILING digits are an ordinary institutional ID — Wayne State issues
+  // `bb4184`, Henry Ford `raali20196`. Only a digit run with text AFTER it
+  // indicates the match ran backwards through a phone number into the real
+  // address. Getting this wrong in the other direction deletes real people,
+  // which the first version of this function did.
+  const tail = lp.split(/\d{3,}/).pop() ?? "";
+  const cleaned = tail.replace(/^[._%+-]+/, "");
+  if (!cleaned) return /^[a-z]/.test(lp) ? lp : null;
+
+  // A real local part starts with a letter and is more than one character.
+  if (!/^[a-z][a-z0-9._%+-]*$/.test(cleaned) || cleaned.length < 2) return null;
+  return cleaned;
+}
+
 /** De-obfuscate common "name [at] domain [dot] tld" patterns in page text. */
 export function findObfuscatedEmails(text: string): string[] {
   const out = new Set<string>();
@@ -61,7 +95,9 @@ export function findObfuscatedEmails(text: string): string[] {
     /([a-z0-9._%+-]+)\s*(?:\[at\]|\(at\)|\bat\b|@)\s*([a-z0-9.-]+)\s*(?:\[dot\]|\(dot\)|\bdot\b|\.)\s*(edu|org|com|net|us|k12[.\w]*)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
-    const email = `${m[1]}@${m[2].replace(/\s+/g, "")}.${m[3]}`.toLowerCase();
+    const local = recoverLocalpart(m[1]);
+    if (!local || local.length > 40) continue;
+    const email = `${local}@${m[2].replace(/\s+/g, "")}.${m[3]}`.toLowerCase();
     if (/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)) out.add(email);
   }
   return Array.from(out);
