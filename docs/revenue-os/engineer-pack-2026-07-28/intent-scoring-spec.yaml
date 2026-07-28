@@ -1,0 +1,421 @@
+spec:
+  id: sim-racing-buyer-intent
+  version: "2026-07-28.v2"
+  schema_version: "2026-07-28.v2"
+  score_range: [0, 100]
+  unit_of_scoring: "account_motion"
+  display_precision: 0
+  immutable_snapshots: true
+  claims:
+    allowed:
+      - "Account-level evidence is consistent with a buying window."
+      - "The account match and evidence have a stated confidence."
+    prohibited:
+      - "A named person searched for a topic based on account-level evidence."
+      - "Anonymous activity proves a number of people or departments."
+      - "A score is a purchase probability unless separately calibrated."
+
+outcomes:
+  qualified_interest_30d:
+    horizon_days: 30
+    positive_events:
+      - qualified_meeting_held
+      - qualified_consultation_accepted
+      - qualified_quote_or_configuration_request
+      - opportunity_created_after_human_qualification
+    exclusions:
+      - test
+      - spam
+      - student_or_minor
+      - vendor
+      - employee
+      - duplicate
+      - support_only
+      - unserviceable
+  purchase_or_contract_180d:
+    horizon_days: 180
+    positive_events:
+      - linked_opportunity_closed_won
+  leakage_policy:
+    - "feature_observed_at must be <= score_at"
+    - "outcome window begins strictly after score_at"
+    - "an event used as the label cannot also predict the same snapshot"
+    - "split chronologically and group by account"
+
+outputs:
+  fit_score:
+    range: [0, 100]
+    definition: "Suitability for the motion; excludes recent demand and engagement."
+  intent_strength:
+    range: [0, 100]
+    definition: "Strength, specificity, and recency of observed demand evidence."
+  engagement_score:
+    range: [0, 100]
+    definition: "Direct first-party or seller interaction."
+  intent_confidence:
+    range: [0, 100]
+    definition: "Trust in identity, source, freshness, and evidence completeness."
+  priority_score:
+    range: [0, 100]
+    definition: "Seller routing rank; never grants outreach permission."
+  eligibility:
+    values: [eligible, review, quarantine, ineligible]
+  buying_stage:
+    values: [unaware, exploring, defining, evaluating, procuring, engaged]
+  activity_level:
+    values: [none, low, medium, high, surging]
+
+fit:
+  category_weights:
+    account_type_and_use_case: 25
+    size_or_budget_proxy: 20
+    program_facility_or_event_readiness: 25
+    geography_and_serviceability: 15
+    known_buying_role_coverage: 15
+  invariant: "No intent, research, web behavior, reply, meeting, or opportunity feature."
+
+intent:
+  contribution_formula: >-
+    base_weight * normalized_value * decay * source_reliability *
+    identity_confidence * topic_specificity * novelty
+  decay_formula: "exp(-ln(2) * age_days / half_life_days)"
+  category_saturation_formula: "cap * (1 - exp(-sum(raw_contributions) / cap))"
+  total_formula: "round(clamp(sum(category_points), 0, 100))"
+  categories:
+    explicit_hand_raise:
+      cap: 45
+      source_families: [first_party_form, mailbox, calendar, seller_confirmed, crm]
+    first_party_high_intent:
+      cap: 25
+      source_families: [first_party_web, first_party_form]
+    public_buying_trigger:
+      cap: 20
+      source_families: [official_public, permitted_public, partner_referral]
+    licensed_account_intent:
+      cap: 10
+      source_families: [licensed_intent, company_identification]
+      policy: "Do not raise until a prospective holdout proves incremental lift."
+  default_half_life_days:
+    explicit_hand_raise: 30
+    first_party_high_intent: 14
+    official_procurement_until_deadline: null
+    official_procurement_after_deadline: 14
+    program_launch_or_job: 45
+    event_until_event_date: null
+    event_after_date: 14
+    licensed_account_intent: 14
+  source_reliability:
+    authenticated_or_work_email_form: 1.00
+    seller_confirmed_meeting_or_reply: 1.00
+    official_account_or_procurement_page: 0.90
+    permitted_reputable_public_source: 0.80
+    licensed_company_intent_initial: 0.65
+    company_identification_high_confidence_initial: 0.60
+    reverse_ip_weak: 0.40
+    unverified_or_prohibited: 0.00
+  identity_confidence:
+    authenticated_account: 1.00
+    human_confirmed: 1.00
+    verified_work_email_domain: 1.00
+    submitted_official_domain: 0.95
+    licensed_provider_high_tier: 0.75
+    reverse_ip_medium: 0.55
+    shared_mobile_vpn_residential_unknown: 0.00
+  topic_specificity:
+    exact_offer_or_action: 1.00
+    strong_adjacent: 0.80
+    adjacent_category: 0.60
+    broad_category: 0.35
+    unrelated: 0.00
+  novelty:
+    new_independent_evidence: 1.00
+    same_family_correlated: 0.50
+    repeated_same_actor_session_type_object_day: 0.00
+    suspected_bot_link_scanner_internal_or_machine: 0.00
+  dedupe_key_fields:
+    - workspace_id
+    - actor_key_hash
+    - session_key_hash
+    - signal_type
+    - object_id
+    - utc_date
+  rules:
+    - "Unresolved, conflicted, or rejected account identity contributes zero."
+    - "Vendor visitor breadth remains vendor-estimated and never becomes named people."
+    - "Source-family caps apply before category summation."
+    - "Static firmographics never contribute to intent."
+
+engagement:
+  range: [0, 100]
+  saturation_formula: "100 * (1 - exp(-sum(raw_points) / 100))"
+  events:
+    qualified_meeting_held: 100
+    qualified_positive_reply: 80
+    qualified_meeting_booked: 70
+    requested_follow_up: 55
+    human_neutral_reply: 20
+    verified_human_click: 3
+    email_open: 0
+    suspected_machine_click: 0
+  exclusions:
+    - support_only
+    - unsubscribe
+    - bounce
+    - complaint
+    - test
+
+relationship:
+  range: [0, 100]
+  values:
+    trusted_referral: 100
+    current_partner: 90
+    prior_customer: 80
+    known_champion: 75
+    in_person_event_conversation: 65
+    prior_closed_lost_with_future_date: 35
+    none: 0
+
+confidence:
+  formula: >-
+    round(0.40 * identity_quality + 0.25 * source_quality +
+    0.20 * freshness_quality + 0.15 * completeness_quality)
+  component_range: [0, 100]
+  caps:
+    - when: "identity_quality < 40"
+      maximum: 49
+    - when: "only_one_broad_licensed_signal"
+      maximum: 45
+    - when: "no_evidence_link_or_source_record"
+      maximum: 25
+    - when: "conflicting_account_resolution"
+      maximum: 0
+      eligibility: review
+  floors:
+    - when: "authenticated_explicit_hand_raise and not conflict_or_bot_or_policy_risk"
+      minimum: 80
+  invariant: "Confidence is not purchase probability."
+
+priority:
+  formula: >-
+    round(clamp(0.35 * fit_score + 0.45 * intent_strength +
+    0.15 * engagement_score + 0.05 * relationship_score -
+    operational_penalties, 0, 100))
+  queues:
+    - name: P1
+      when: >-
+        (priority_score >= 75 and intent_confidence >= 60)
+        or qualified_explicit_hand_raise
+      action: human_review_today
+    - name: P2
+      when: "priority_score >= 50 and intent_confidence >= 50"
+      action: review_within_3_business_days
+    - name: P3
+      when: "priority_score >= 35"
+      action: research_or_nurture
+    - name: monitor
+      when: "priority_score < 35"
+      action: no_automated_outbound
+    - name: steward_review
+      when: "confidence_below_queue_threshold or account_conflict"
+      action: resolve_evidence
+  operational_penalties:
+    stale_employment: 10
+    uncertain_but_resolved_entity_match: 15
+    repeated_no_response_after_approved_cadence: 10
+    manually_confirmed_poor_fit: 25
+  invariant: "Do not multiply the entire priority score by confidence."
+
+eligibility_gates:
+  - code: SUPPRESSED
+    when: "person_or_locator_or_domain_or_account_or_channel_is_suppressed"
+    result: ineligible
+  - code: MINOR_OR_STUDENT_RISK
+    when: "possible_minor_or_student_person_record"
+    result: quarantine
+  - code: SOURCE_PURPOSE_CHANNEL_JURISDICTION_FAIL
+    when: "policy_evaluation_fails"
+    result: ineligible
+  - code: INVALID_EMAIL
+    when: "channel=email and verification_status in [invalid, hard_bounce]"
+    result: ineligible_for_email
+  - code: UNRESOLVED_OR_CONFLICTED_IDENTITY
+    when: "resolution_state in [unresolved, candidate, conflicted]"
+    result: review
+  - code: DUPLICATE_ACTIVE_OPPORTUNITY
+    when: "conflicting_active_deal_exists"
+    result: route_to_existing_owner
+  - code: ACTIVE_CUSTOMER_SUPPORT
+    when: "event_is_support_or_service"
+    result: route_to_customer_workflow
+
+signal_catalog:
+  education:
+    - code: EDU_PROGRAM_PLANNING_REQUEST
+      category: explicit_hand_raise
+      base_weight: 90
+      half_life_days: 30
+      default_specificity: 1.00
+    - code: EDU_QUOTE_OR_CONSULT
+      category: explicit_hand_raise
+      base_weight: 90
+      half_life_days: 30
+      default_specificity: 1.00
+    - code: EDU_BUNDLE_OR_CURRICULUM_ACTIVITY
+      category: first_party_high_intent
+      base_weight: 30
+      half_life_days: 14
+      default_specificity: 0.90
+    - code: EDU_OFFICIAL_RFP_BUDGET_BOARD
+      category: public_buying_trigger
+      base_weight: 100
+      half_life_days: 45
+      default_specificity: 1.00
+    - code: EDU_PROGRAM_LAUNCH_OR_JOB
+      category: public_buying_trigger
+      base_weight: 35
+      half_life_days: 45
+      default_specificity: 0.80
+    - code: EDU_LICENSED_EXACT_ADJACENT
+      category: licensed_account_intent
+      base_weight: 8
+      half_life_days: 14
+      default_specificity: 0.60
+    - code: EDU_LICENSED_BROAD_K12_HIGHER_ED
+      category: licensed_account_intent
+      base_weight: 4
+      half_life_days: 14
+      default_specificity: 0.35
+  equipment:
+    - code: EQ_CONFIGURATION_OR_QUOTE
+      category: explicit_hand_raise
+      base_weight: 90
+      half_life_days: 30
+      default_specificity: 1.00
+    - code: EQ_SITE_SURVEY_OR_TARGET_DATE
+      category: explicit_hand_raise
+      base_weight: 80
+      half_life_days: 30
+      default_specificity: 1.00
+    - code: EQ_PRICING_INSTALL_SUPPORT_ACTIVITY
+      category: first_party_high_intent
+      base_weight: 30
+      half_life_days: 14
+      default_specificity: 0.85
+    - code: EQ_LICENSED_GAMING_ADJACENT
+      category: licensed_account_intent
+      base_weight: 5
+      half_life_days: 14
+      default_specificity: 0.35
+  activation:
+    - code: ACT_BRIEF_AVAILABILITY_OR_QUOTE
+      category: explicit_hand_raise
+      base_weight: 90
+      half_life_days: 30
+      default_specificity: 1.00
+    - code: ACT_CASE_STUDY_LOGISTICS_ACTIVITY
+      category: first_party_high_intent
+      base_weight: 30
+      half_life_days: 14
+      default_specificity: 0.90
+    - code: ACT_OFFICIAL_EVENT_OR_SPONSOR_ANNOUNCEMENT
+      category: public_buying_trigger
+      base_weight: 60
+      half_life_days: 45
+      default_specificity: 0.80
+    - code: ACT_LICENSED_EVENT_MARKETING_BROAD
+      category: licensed_account_intent
+      base_weight: 5
+      half_life_days: 14
+      default_specificity: 0.35
+
+buying_group_breadth:
+  scoreable:
+    - "known adult role from form, reply, meeting, or CRM"
+    - "verified account participant"
+  display_only:
+    - "vendor-estimated visitor band"
+    - "anonymous session count"
+  prohibited:
+    - "turning pageviews into people"
+    - "inferring departments from anonymous activity"
+
+model_gate:
+  production_ml_enabled: false
+  minimums:
+    stable_definition_weeks: 8
+    eligible_point_in_time_snapshots: 2000
+    positive_qualified_interest_outcomes: 200
+    history_months: 6
+    positive_outcomes_per_standalone_motion_model: 100
+  candidate:
+    model: regularized_logistic_regression
+    split: "chronological and grouped_by_account"
+    calibration:
+      preferred_with_limited_data: sigmoid
+      isotonic_minimum_calibration_examples_guideline: 1000
+      fit_on_disjoint_period: true
+  promotion:
+    - "beats fit-only and v2 rules at actual seller queue capacity"
+    - "acceptable motion, territory, source, and confidence subgroup performance"
+    - "account match precision is within approved limit"
+    - "explanations, eligibility, rollback, and audit pass"
+
+evaluation:
+  offline:
+    - prevalence
+    - precision_at_k
+    - recall_at_k
+    - lift_at_k
+    - average_precision
+    - opportunity_rate_by_decile
+    - win_rate_by_decile
+    - brier_score
+    - log_loss
+    - calibration_curve
+    - calibration_intercept_and_slope
+    - account_match_precision
+    - source_family_ablation
+    - motion_and_confidence_subgroups
+  online:
+    - qualified_opportunities_per_100_reviewed_accounts
+    - incremental_qualified_opportunities_vs_holdout
+    - cost_per_incremental_qualified_opportunity
+    - wrong_account_rate
+    - wrong_timing_rate
+    - bad_evidence_rate
+    - queue_age
+    - score_and_feature_drift
+
+explanation_contract:
+  required:
+    - account_id
+    - motion
+    - score_version
+    - score_at
+    - fit_score
+    - intent_strength
+    - engagement_score
+    - intent_confidence
+    - priority_score
+    - eligibility
+    - eligibility_reasons
+    - buying_stage
+    - activity_level
+    - top_positive_reasons
+    - top_negative_reasons
+    - evidence_ids
+    - source_record_ids
+    - observed_at
+    - decay
+    - identity_method
+    - caveats
+    - missing_data
+    - next_action
+  seller_feedback:
+    - useful
+    - wrong_account
+    - wrong_timing
+    - bad_evidence
+    - duplicate
+    - already_customer
+    - other

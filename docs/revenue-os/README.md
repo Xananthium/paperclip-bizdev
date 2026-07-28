@@ -1,5 +1,13 @@
 # Sim-Racing Revenue OS — Reference Spec
 
+> **SUPERSEDED IN PART (2026-07-28).** A v2 engineer pack landed at
+> `engineer-pack-2026-07-28/` — spec version `2026-07-28.v2`, which replaces the
+> `2026-07-23.v1` scoring model described below with a per-motion, five-output
+> model (fit / intent / engagement / confidence / priority), queue routing, and
+> an intent-event ingest layer. **Read `SCORING-V2-GAP.md` first** — it
+> reconciles what is running against what v2 requires. The v1 material below is
+> still accurate for the code as it exists today.
+
 This directory holds the reference spec for the sim-racing revenue-os layer:
 deals, 20% commission, lead registration → protected accounts, statements,
 and explainable priority scoring. It's landed here for durable in-repo
