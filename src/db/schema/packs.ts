@@ -65,6 +65,12 @@ export const emailTemplates = pgTable("email_templates", {
   packId: uuid("pack_id").references(() => industryPacks.id),
   tenantId: uuid("tenant_id").references(() => tenants.id),
   key: text("key").notNull(),
+  /** Interchangeable wordings of the same email, so a hundred sends are not
+   * a hundred copies of one string. Chosen per lead and stable — see
+   * src/templates/variants.ts. Variant 0 is the original; a tenant that
+   * writes its own overrides supplies its own variants and only those are
+   * used, so customising one wording never silently mixes in ours. */
+  variant: integer("variant").notNull().default(0),
   subjectTemplate: text("subject_template").notNull(),
   bodyTemplate: text("body_template").notNull(),
   requiredSlots: jsonb("required_slots").$type<string[]>().notNull().default([]),

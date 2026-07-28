@@ -1,0 +1,1 @@
+ALTER TABLE "email_templates" ADD COLUMN "variant" integer DEFAULT 0 NOT NULL;

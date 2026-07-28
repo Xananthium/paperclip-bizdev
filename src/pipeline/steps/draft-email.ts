@@ -6,6 +6,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
 import { renderTemplate, buildEvidenceSentence } from "@/templates/render";
+import { pickFor } from "@/templates/variants";
 import { emitActivity } from "@/activity/emit";
 import { meetsDraftThreshold, normalizeThreshold } from "@/scoring/threshold";
 import type { Job } from "@/worker/queue";
@@ -97,8 +98,14 @@ export async function draftEmailStep(job: Job): Promise<void> {
         or(eq(emailTemplates.tenantId, job.tenantId), isNull(emailTemplates.tenantId)),
       ),
     );
-  const template =
-    templates.find((t) => t.tenantId === job.tenantId) ?? templates[0];
+  // A tenant that has written ANY template for this key gets only its own.
+  // Mixing a customised wording with our pack defaults would put words the
+  // tenant never approved into their outreach.
+  const tenantOwn = templates.filter((t) => t.tenantId === job.tenantId);
+  const pool = tenantOwn.length > 0 ? tenantOwn : templates;
+  // Stable per lead: a draft regenerated tomorrow reads the same as the one
+  // someone approved today.
+  const template = pickFor(lead.id, pool, "template") ?? pool[0];
   if (!template) throw new Error(`template ${templateKey} not found`);
 
   const [connection] = await db
@@ -121,7 +128,7 @@ export async function draftEmailStep(job: Job): Promise<void> {
     contact_greeting: `Hi ${greetingName}`,
     contact_title: contact.title ?? "",
     school_name: school.name,
-    signal_evidence_sentence: buildEvidenceSentence(school.name, detectedSignals),
+    signal_evidence_sentence: buildEvidenceSentence(school.name, detectedSignals, lead.id),
     sender_signoff: buildSenderSignoff(senderName, senderCompany),
     sender_postal_address:
       (tenant.branding as { postalAddress?: string }).postalAddress ??
@@ -156,7 +163,10 @@ export async function draftEmailStep(job: Job): Promise<void> {
 
   await setLeadStage(lead.id, "drafted");
   await db.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, lead.id));
-  console.log(`[draft_email] ${school.name}: draft ready for approval (${contact.email})`);
+  console.log(
+    `[draft_email] ${school.name}: draft ready for approval (${contact.email}) ` +
+      `[${templateKey} v${template.variant}]`,
+  );
   await emitActivity(
     job.tenantId,
     "draft_created",
