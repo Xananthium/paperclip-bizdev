@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
 import { renderTemplate, buildEvidenceSentence } from "@/templates/render";
 import { emitActivity } from "@/activity/emit";
+import { meetsDraftThreshold, normalizeThreshold } from "@/scoring/threshold";
 import type { Job } from "@/worker/queue";
 import {
   ensureLead,
@@ -42,6 +43,24 @@ export async function draftEmailStep(job: Job): Promise<void> {
   const contact = await sendableContact(job.tenantId, school.id);
   if (!contact || !contact.email) {
     console.log(`[draft_email] ${school.name}: no sendable contact, skipping`);
+    return;
+  }
+
+  // Outreach quality gate. Below the tenant's bar the lead stops here: no
+  // draft, nothing in the approvals queue. Logged to the activity feed so a
+  // silent board is explainable ("why did nothing draft?") rather than
+  // looking like a broken pipeline.
+  const threshold = normalizeThreshold(tenant.settings.minLeadScoreToDraft);
+  if (!meetsDraftThreshold(lead.score, threshold)) {
+    console.log(
+      `[draft_email] ${school.name}: score ${lead.score} below threshold ${threshold}, skipping`,
+    );
+    await emitActivity(
+      job.tenantId,
+      "lead_scored",
+      `${school.name} scored ${lead.score} — below the ${threshold} outreach threshold, not drafted`,
+      { schoolId: school.id, leadId: lead.id, meta: { score: lead.score, threshold } },
+    );
     return;
   }
 

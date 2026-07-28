@@ -3,6 +3,7 @@ import Link from "next/link";
 const TABS = [
   { href: "/settings/branding", label: "Branding" },
   { href: "/settings/discovery", label: "Discovery" },
+  { href: "/settings/outreach", label: "Outreach" },
   { href: "/settings/email", label: "Email connections" },
   { href: "/settings/templates", label: "Templates" },
   // "Integrations" tab hidden for the customer demo (links to the internal

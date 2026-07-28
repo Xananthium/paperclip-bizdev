@@ -56,6 +56,14 @@ export interface TenantSettings {
   /** US state codes (2-letter) a tenant is allowed to sell into.
    * `undefined` means national — all 50 states + DC. */
   territoryStates?: string[];
+
+  /* --- outreach quality gate --- */
+
+  /** Minimum lead score (0-100) that earns a draft. Leads below it stop at
+   * `scored` and never reach the approvals queue. Absent or 0 = gate off.
+   * See src/scoring/threshold.ts for why a number in the 70s is an outreach
+   * freeze rather than high standards. */
+  minLeadScoreToDraft?: number;
 }
 
 export const tenants = pgTable("tenants", {
