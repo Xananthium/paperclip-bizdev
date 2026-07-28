@@ -7,7 +7,7 @@
  * of who gets emailed).
  */
 import { describe, expect, it } from "vitest";
-import { discoverContacts, GENERIC_LOCALPARTS } from "@/crawler/contacts";
+import { discoverContacts, GENERIC_LOCALPARTS, isGenericLocalpart } from "@/crawler/contacts";
 import type { CrawlResult } from "@/crawler/fetch";
 
 function crawl(over: Partial<CrawlResult> = {}): CrawlResult {
@@ -137,5 +137,28 @@ describe("discoverContacts — ordering is the send-path choice", () => {
       }),
     );
     expect(out[0].email).toBe("coach@example.edu");
+  });
+});
+
+describe("isGenericLocalpart — shared inboxes never reach the send path", () => {
+  it.each([
+    "admissions", "info", "athletics", "licensing", "mtickets",
+    "ath-humanresources", "kidsclub", "footballtickets", "hockeycamp",
+    "mgoblue.mail", "info.athletics",
+  ])("treats %s@ as a shared inbox", (lp) => {
+    expect(isGenericLocalpart(lp)).toBe(true);
+  });
+
+  it.each([
+    // Real U-M staff local parts recovered from mgoblue.com, plus names the
+    // patterns must not swallow.
+    "adamdunn", "eheinric", "vanmetre", "twywrot", "sancho",
+    "tickett", "campos", "camposj", "kidwell",
+  ])("keeps %s@ — that is a person", (lp) => {
+    expect(isGenericLocalpart(lp)).toBe(false);
+  });
+
+  it("is case-insensitive", () => {
+    expect(isGenericLocalpart("Athletics")).toBe(true);
   });
 });

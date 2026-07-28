@@ -78,9 +78,38 @@ export default async function DashboardPage() {
 
   const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
 
-  // Grid math (md = 4 cols): 9 count tiles + single-width Open pipeline +
-  // double-width Commission hero = 12 cells, three clean rows. Commission —
-  // the number JC actually works for — keeps the double-width emphasis.
+  // Accounts with no address we can send to. Counted here so 32 invisible
+  // prospects become a number on the first screen JC sees rather than
+  // something you only find by going looking.
+  const [gapCount] = await db
+    .select({ c: dsql<number>`count(*)::int` })
+    .from(schools)
+    .where(
+      and(
+        eq(schools.tenantId, tenantId),
+        dsql`NOT EXISTS (
+          SELECT 1 FROM contacts c
+          WHERE c.school_id = ${schools.id}
+            AND c.email IS NOT NULL
+            AND c.email_confidence = 'found'
+            AND lower(split_part(c.email, '@', 1)) NOT IN (
+              'info','office','admin','webmaster','contact','support','noreply','no-reply',
+              'help','frontdesk','attendance','registrar','admissions','admission',
+              'financialaid','finaid','hr','humanresources','library','bookstore','alumni',
+              'development','advancement','marketing','communications','media','news','events',
+              'tickets','security','helpdesk','it','itsupport','techsupport','careers','jobs',
+              'president','provost'
+            )
+        )`,
+      ),
+    );
+
+
+  // Grid math (md = 4 cols): 12 single-width tiles = three clean rows, no
+  // lopsided tail. Adding "Needs research" made 13 cells with the previous
+  // double-width Commission hero, which put Commission alone on a fourth
+  // row — so the hero now earns its emphasis from colour and placement
+  // (last, where the eye lands) rather than from width.
   const tiles: { label: string; value: string | number; href: string; wide?: boolean }[] = [
     { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
     { label: "Qualified leads", value: qualified?.c ?? 0, href: "/leads?min_score=30" },
@@ -90,13 +119,13 @@ export default async function DashboardPage() {
     { label: "Awaiting approval", value: pendingApproval?.c ?? 0, href: "/approvals" },
     { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
     { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
+    { label: "Needs research", value: gapCount?.c ?? 0, href: "/gaps" },
     { label: "Race events (upcoming)", value: upcomingRaceEvents?.c ?? 0, href: "/events" },
     { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals" },
     {
       label: "Commission earned (this month)",
       value: formatCents(commissionTotals.totalCommissionEarnedCents),
       href: "/commission",
-      wide: true,
     },
   ];
 
@@ -129,8 +158,7 @@ export default async function DashboardPage() {
         <RunPipelineButton />
       </div>
 
-      {/* 9 count tiles + single Open pipeline + double-width Commission hero
-          = 12 cells, three clean rows of 4 — no lopsided tail row. */}
+      {/* 12 tiles, three clean rows of 4 — no lopsided tail row. */}
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {tiles.map((tile) => (
           <Link

@@ -222,6 +222,19 @@ const SAME_DOMAIN_TACTICS: EnrichmentToolName[] = [
   "recrawl_with_sitemap",
 ];
 
+/** Mark a school as "we looked everywhere and found nobody".
+ *
+ * Deliberately does NOT overwrite `blocked` or `unreachable`. Those record
+ * why the site could not be READ, and that is the more useful fact for a
+ * human picking up the account — "their site refuses us, paste the
+ * athletics URL" is actionable, "exhausted" is not. The attempts log
+ * already records that every tactic was tried, so nothing is lost by
+ * leaving the fetch status alone. */
+async function markExhausted(school: School): Promise<void> {
+  if (school.crawlStatus === "blocked" || school.crawlStatus === "unreachable") return;
+  await db.update(schools).set({ crawlStatus: "exhausted" }).where(eq(schools.id, school.id));
+}
+
 export async function discoverContactsStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
   const round = typeof job.payload.round === "number" ? job.payload.round : 0;
@@ -276,7 +289,7 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   });
 
   if (allowed.length === 0 || (allowed.length === 1 && allowed[0] === "mark_exhausted")) {
-    await db.update(schools).set({ crawlStatus: "exhausted" }).where(eq(schools.id, school.id));
+    await markExhausted(school);
     await proceed();
     return;
   }
@@ -305,7 +318,7 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   );
 
   if (decision.tool === "mark_exhausted") {
-    await db.update(schools).set({ crawlStatus: "exhausted" }).where(eq(schools.id, school.id));
+    await markExhausted(school);
     await recordAttempt(job.tenantId, school.id, decision.tool, runId, "skipped", 0, null);
     await proceed();
     return;

@@ -22,7 +22,13 @@ export const GET = withAuth(async (_req, auth) => {
   return NextResponse.json({ counts, recentFailures });
 });
 
-const postSchema = z.object({ action: z.literal("run_pipeline") });
+const postSchema = z.union([
+  z.object({ action: z.literal("run_pipeline") }),
+  /** Re-run contact discovery for one school from the Needs-research
+   * worklist. Mints a fresh runId so previously-tried tactics get another
+   * turn — otherwise the attempts log would make this a no-op. */
+  z.object({ action: z.literal("retry_enrichment"), schoolId: z.string().uuid() }),
+]);
 
 /** Kick the pipeline: fan out crawls for all pending schools. */
 export const POST = withAuth(async (req, auth) => {
@@ -30,6 +36,17 @@ export const POST = withAuth(async (req, auth) => {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
+  if (parsed.data.action === "retry_enrichment") {
+    const runId = `retry-${Date.now()}`;
+    await enqueueJob(
+      auth.tenant.id,
+      "discover_contacts",
+      { schoolId: parsed.data.schoolId, runId, round: 0 },
+      { dedupeKey: `discover_contacts:${parsed.data.schoolId}:${runId}:0` },
+    );
+    return NextResponse.json({ ok: true, runId });
+  }
+
   await enqueueJob(auth.tenant.id, "discover_schools", {}, {
     dedupeKey: `discover_schools:${auth.tenant.id}:${Date.now()}`,
   });

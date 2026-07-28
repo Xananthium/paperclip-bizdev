@@ -24,6 +24,11 @@ export type ActivityType =
    * health snapshot in `meta`, which is what Settings → Discovery renders
    * instead of re-fetching every third-party feed on page load. */
   | "feed_swept"
+  /** One per enrichment tactic tried, so the Needs-research worklist can
+   * show what was already attempted instead of just "nothing found". */
+  | "enrichment_attempted"
+  /** A human added or confirmed a contact by hand off the real site. */
+  | "contact_verified"
   | "draft_created"
   | "email_sent"
   | "email_opened"

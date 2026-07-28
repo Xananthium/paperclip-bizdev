@@ -142,7 +142,7 @@ export function resolveGreetingName(name: string | null | undefined): string | n
 }
 
 export async function sendableContact(tenantId: string, schoolId: string) {
-  const { GENERIC_LOCALPARTS } = await import("@/crawler/contacts");
+  const { isGenericLocalpart } = await import("@/crawler/contacts");
   const rows = await db
     .select()
     .from(contacts)
@@ -153,7 +153,7 @@ export async function sendableContact(tenantId: string, schoolId: string) {
     (c) =>
       c.email &&
       c.emailConfidence === "found" &&
-      !GENERIC_LOCALPARTS.has(c.email.split("@")[0].toLowerCase()),
+      !isGenericLocalpart(c.email.split("@")[0]),
   );
   return sendable.sort((a, b) => (a.title && !b.title ? -1 : !a.title && b.title ? 1 : 0))[0] ?? null;
 }

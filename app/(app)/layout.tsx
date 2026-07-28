@@ -32,6 +32,7 @@ export default async function AppLayout({
     { href: "/events", label: "Race events" },
     { href: "/commission", label: "Commission" },
     { href: "/approvals", label: "Approvals" },
+    { href: "/gaps", label: "Needs research" },
     { href: "/registrations", label: "Accounts" },
     // Paid add-on: the section only exists for an entitled tenant. Sits next
     // to Accounts because it answers a question about accounts, not about

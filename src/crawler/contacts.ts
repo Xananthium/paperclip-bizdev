@@ -42,7 +42,33 @@ export const GENERIC_LOCALPARTS = new Set([
   "communications", "media", "news", "events", "tickets", "security",
   "helpdesk", "it", "itsupport", "techsupport", "careers", "jobs",
   "president", "provost",
+  // Athletics-department shared inboxes. Found on real athletics sites once
+  // the athletics tactic started reading them (U-M's mgoblue.com returned
+  // 35 addresses, 9 of them departmental). Same reasoning as admissions@:
+  // a shared inbox never converts and reads as spam.
+  "athletics", "athletic", "athleticdevelopment", "athleticsdevelopment",
+  "licensing", "mtickets", "boxoffice", "compliance", "equipment",
+  "sportsinfo", "sportsinformation", "camps", "sportscamps", "recruiting",
 ]);
+
+/** Shared-inbox shapes an explicit list will always miss. Kept narrow and
+ * anchored so a person named "Tickett" or "Campos" is not filtered out. */
+const GENERIC_PATTERNS: RegExp[] = [
+  /^ath-/, // ath-humanresources@
+  /^(kids|youth)/, // kidsclub@, youthcamps@
+  /tickets?$/, // footballtickets@
+  /camps?$/, // hockeycamp@
+  /^(info|contact|general)[._-]/, // info.athletics@
+  /\.(mail|info)$/, // mgoblue.mail@
+];
+
+/** True when the local part is a shared/departmental inbox rather than a
+ * person. Exported so the send gate and manual entry apply one rule. */
+export function isGenericLocalpart(localpart: string): boolean {
+  const lp = localpart.toLowerCase();
+  if (GENERIC_LOCALPARTS.has(lp)) return true;
+  return GENERIC_PATTERNS.some((re) => re.test(lp));
+}
 
 /** Athletics platforms give every staff member their own URL with the name
  * in the slug: `/staff-directory/nick-johnson/67`. When the surrounding
@@ -116,7 +142,7 @@ export function discoverContacts(crawl: CrawlResult): DiscoveredContact[] {
 
   for (const m of crawl.mailtos) {
     const local = m.email.split("@")[0];
-    if (GENERIC_LOCALPARTS.has(local)) continue;
+    if (isGenericLocalpart(local)) continue;
     const title = matchTitle(m.context);
     const existing = byEmail.get(m.email);
     // Prefer entries where we matched an allowlisted title.
@@ -137,7 +163,7 @@ export function discoverContacts(crawl: CrawlResult): DiscoveredContact[] {
     for (const email of findObfuscatedEmails(page.text)) {
       if (byEmail.has(email)) continue;
       const local = email.split("@")[0];
-      if (GENERIC_LOCALPARTS.has(local)) continue;
+      if (isGenericLocalpart(local)) continue;
       byEmail.set(email, {
         name: guessNameFromContext(page.text.slice(0, 400), email),
         title: null,
