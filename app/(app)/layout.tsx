@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
 import { DEFAULT_PRODUCT_NAME } from "@/branding";
+import { buyerIntentEnabled } from "@/entitlements";
 import { CommandBar } from "./_components/CommandBar";
 import { SidebarDrawer } from "./_components/SidebarDrawer";
 
@@ -32,6 +33,12 @@ export default async function AppLayout({
     { href: "/commission", label: "Commission" },
     { href: "/approvals", label: "Approvals" },
     { href: "/registrations", label: "Accounts" },
+    // Paid add-on: the section only exists for an entitled tenant. Sits next
+    // to Accounts because it answers a question about accounts, not about
+    // the outreach queue.
+    ...(buyerIntentEnabled(auth.tenant.settings)
+      ? [{ href: "/intent", label: "Buyer intent" }]
+      : []),
     { href: "/settings/branding", label: "Settings" },
   ];
 

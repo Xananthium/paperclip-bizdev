@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, gte, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents } from "@/db/schema";
+import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents, signals } from "@/db/schema";
+import { buyerIntentEnabled } from "@/entitlements";
 import { buildCommissionStatement } from "@/deals/statements";
 import { currentPeriod } from "@/deals/period";
 import { formatCents } from "@/lib/format";
@@ -99,6 +100,28 @@ export default async function DashboardPage() {
     },
   ];
 
+  // Paid add-on: queried only for an entitled tenant, so an unentitled one
+  // pays neither the query nor the empty section.
+  const showIntent = buyerIntentEnabled(auth.tenant.settings);
+  const intentAccounts = showIntent
+    ? await db
+        .select({
+          id: leads.id,
+          score: leads.score,
+          schoolName: schools.name,
+          state: schools.state,
+          signalCount: dsql<number>`count(${signals.id})::int`,
+          newestAt: dsql<Date>`max(${signals.detectedAt})`,
+        })
+        .from(leads)
+        .innerJoin(schools, eq(leads.schoolId, schools.id))
+        .innerJoin(signals, eq(signals.schoolId, schools.id))
+        .where(eq(leads.tenantId, tenantId))
+        .groupBy(leads.id, leads.score, schools.name, schools.state)
+        .orderBy(desc(dsql`max(${signals.detectedAt})`), desc(leads.score))
+        .limit(5)
+    : [];
+
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -132,6 +155,57 @@ export default async function DashboardPage() {
         </div>
         <ActivityFeed compact />
       </div>
+
+      {showIntent && (
+        <div className="mb-8">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-baseline gap-2">
+              <h2 className="text-lg font-medium">Buyer intent</h2>
+              <span className="rounded-full bg-magenta/15 px-2 py-0.5 text-[11px] text-magenta">
+                add-on
+              </span>
+            </div>
+            <Link href="/intent" className="text-sm text-primary-hi hover:underline">
+              Full list →
+            </Link>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-edge bg-surface">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[480px] text-sm">
+                <thead className="bg-raised/40 text-left text-muted">
+                  <tr>
+                    <th className="px-4 py-2">Account</th>
+                    <th className="px-4 py-2">State</th>
+                    <th className="px-4 py-2 text-right">Signals</th>
+                    <th className="px-4 py-2 text-right">Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {intentAccounts.map((a) => (
+                    <tr key={a.id} className="border-t border-edge/60">
+                      <td className="px-4 py-2">
+                        <Link href={`/leads/${a.id}`} className="text-primary-hi hover:underline">
+                          {a.schoolName}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2">{a.state ?? "—"}</td>
+                      <td className="px-4 py-2 text-right">{a.signalCount}</td>
+                      <td className="px-4 py-2 text-right font-medium">{a.score}</td>
+                    </tr>
+                  ))}
+                  {intentAccounts.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-6 text-center text-muted/70">
+                        No demand evidence detected yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       <h2 className="mb-3 text-lg font-medium">Top prospects</h2>
       <div className="overflow-hidden rounded-xl border border-edge bg-surface">
