@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
 import { normalizeThreshold } from "@/scoring/threshold";
+import { buyerIntentEnabled } from "@/entitlements";
 import { SettingsNav } from "../_components/SettingsNav";
 import { MinLeadScoreForm } from "../../_components/MinLeadScoreForm";
+import { FeatureToggles } from "../../_components/FeatureToggles";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,11 @@ export default async function OutreachSettingsPage() {
         lead you can work by hand, it just never drafts an email or lands in Approvals. Skipped
         leads are logged to the Activity feed, so a quiet board is always explainable.
       </p>
+
+      <FeatureToggles
+        buyerIntent={buyerIntentEnabled(auth.tenant.settings)}
+        canEdit={auth.role === "owner"}
+      />
 
       <MinLeadScoreForm
         initialThreshold={normalizeThreshold(auth.tenant.settings.minLeadScoreToDraft)}

@@ -64,6 +64,19 @@ export interface TenantSettings {
    * See src/scoring/threshold.ts for why a number in the 70s is an outreach
    * freeze rather than high standards. */
   minLeadScoreToDraft?: number;
+
+  /* --- entitlements (white-label upsell surface) --- */
+
+  /** Per-tenant feature grants. Absent key = the default in
+   * src/entitlements.ts (buyerIntent defaults OFF — it is sold, not
+   * assumed). Read through `hasFeature`/`buyerIntentEnabled`, never
+   * directly, so the default lives in exactly one place. */
+  features?: {
+    /** Demand-evidence scoring, the intent panel, and the with/without
+     * intent lead filters. Off = fit-only prospecting, which is a complete
+     * product, not a crippled one. */
+    buyerIntent?: boolean;
+  };
 }
 
 export const tenants = pgTable("tenants", {

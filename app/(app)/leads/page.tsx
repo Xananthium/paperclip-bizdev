@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, gte, ilike } from "drizzle-orm";
+import { and, desc, eq, exists, gte, ilike, not } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools } from "@/db/schema";
+import { leads, schools, signals } from "@/db/schema";
 import { isInTerritory } from "@/territory";
+import { buyerIntentEnabled, effectiveIntentFilter } from "@/entitlements";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +31,18 @@ export default async function LeadsPage({
     stage?: string;
     min_score?: string;
     territory?: string;
+    intent?: string;
   }>;
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
   const params = await searchParams;
+
+  const hasBuyerIntent = buyerIntentEnabled(auth.tenant.settings);
+  // Collapses to "all" for a tenant without the buyer-intent entitlement —
+  // a hand-typed ?intent=with must not return an empty list to someone who
+  // has no intent data to divide on.
+  const intentFilter = effectiveIntentFilter(params.intent, auth.tenant.settings);
 
   const conditions = [eq(leads.tenantId, auth.tenant.id)];
   if (params.q) conditions.push(ilike(schools.name, `%${params.q}%`));
@@ -43,8 +51,20 @@ export default async function LeadsPage({
   const minScore = Number(params.min_score);
   if (Number.isFinite(minScore) && params.min_score) conditions.push(gte(leads.score, minScore));
 
+  // "Has demand evidence" = at least one detected signal on the school.
+  const hasSignal = exists(
+    db.select({ one: signals.id }).from(signals).where(eq(signals.schoolId, schools.id)),
+  );
+  if (intentFilter === "with") conditions.push(hasSignal);
+  if (intentFilter === "without") conditions.push(not(hasSignal));
+
   const filtered = Boolean(
-    params.q || params.state || params.stage || params.min_score || params.territory,
+    params.q ||
+      params.state ||
+      params.stage ||
+      params.min_score ||
+      params.territory ||
+      intentFilter !== "all",
   );
 
   const allRows = await db
@@ -103,6 +123,26 @@ export default async function LeadsPage({
           <option value="in">In territory</option>
           <option value="out">Out of territory</option>
         </select>
+        {hasBuyerIntent ? (
+          <select
+            name="intent"
+            defaultValue={intentFilter === "all" ? "" : intentFilter}
+            className="rounded-md border border-edge px-2 py-1.5 text-sm"
+          >
+            <option value="">Any buyer intent</option>
+            <option value="with">With intent evidence</option>
+            <option value="without">Without intent evidence</option>
+          </select>
+        ) : (
+          // Upsell surface: the control is visible but inert, so the
+          // capability is discoverable without being given away.
+          <span
+            title="Buyer intent is not enabled on this workspace."
+            className="cursor-not-allowed rounded-md border border-dashed border-edge px-2 py-1.5 text-sm text-muted/70"
+          >
+            Buyer intent — not enabled
+          </span>
+        )}
         <button
           type="submit"
           className="rounded-md border border-edge px-3 py-1.5 text-sm text-ink/85 hover:bg-raised"

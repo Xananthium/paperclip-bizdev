@@ -1,0 +1,66 @@
+/** Per-tenant feature entitlements — the white-label upsell surface.
+ *
+ * Pure: takes settings, returns booleans. No DB, no env, no request context,
+ * so every gate is unit-testable and the same answer everywhere (pipeline,
+ * API, UI).
+ *
+ * The product shape this encodes: the base product is fit-based prospecting
+ * — who matches the offer. BUYER INTENT (demand evidence: who looks like
+ * they are entering a buying window, and how fresh/trustworthy that evidence
+ * is) is a separately sold capability. A tenant without it still gets a
+ * complete, honest CRM; it just ranks on fit and never claims timing.
+ *
+ * This split is only safe because the v2 spec defines `fit_score` with the
+ * invariant "no intent, research, web behavior, reply, meeting or
+ * opportunity feature" (docs/revenue-os/engineer-pack-2026-07-28/
+ * intent-scoring-spec.yaml). Fit is computable with the intent subsystem
+ * switched entirely off — it is not a degraded score, it is a different,
+ * complete one. */
+
+import type { TenantSettings } from "@/db/schema/core";
+
+export type FeatureKey = "buyerIntent";
+
+/** Default OFF: buyer intent is sold, not assumed. A tenant that has not
+ * bought it must never silently receive it — that is the difference between
+ * an upsell and a giveaway. Existing tenants are granted explicitly (see
+ * scripts/set-entitlement.ts), never by defaulting this to true. */
+export const FEATURE_DEFAULTS: Record<FeatureKey, boolean> = {
+  buyerIntent: false,
+};
+
+export function hasFeature(
+  settings: Pick<TenantSettings, "features"> | undefined | null,
+  key: FeatureKey,
+): boolean {
+  const value = settings?.features?.[key];
+  return typeof value === "boolean" ? value : FEATURE_DEFAULTS[key];
+}
+
+/** Convenience for the most-checked gate. */
+export function buyerIntentEnabled(
+  settings: Pick<TenantSettings, "features"> | undefined | null,
+): boolean {
+  return hasFeature(settings, "buyerIntent");
+}
+
+/** What a lead-list "intent" filter is asking for.
+ *
+ * `with`/`without` are only meaningful when the tenant HAS buyer intent —
+ * with the feature off there is no intent evidence to divide on, so callers
+ * must treat every lead as unfiltered rather than showing an empty list. */
+export type IntentFilter = "with" | "without" | "all";
+
+export function parseIntentFilter(raw: string | undefined | null): IntentFilter {
+  return raw === "with" || raw === "without" ? raw : "all";
+}
+
+/** Resolves the filter actually applied, given the tenant's entitlement.
+ * Collapses to "all" when the feature is off. */
+export function effectiveIntentFilter(
+  raw: string | undefined | null,
+  settings: Pick<TenantSettings, "features"> | undefined | null,
+): IntentFilter {
+  const requested = parseIntentFilter(raw);
+  return buyerIntentEnabled(settings) ? requested : "all";
+}

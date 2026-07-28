@@ -138,6 +138,40 @@ Steps 1–3 are additive and reversible. Nothing before step 4 changes what JC s
 
 ---
 
+## Buyer intent is a sold capability, not a built-in (2026-07-28 product decision)
+
+Buyer intent is packaged as a **toggleable add-on per tenant**, not a permanent part of the base
+product. Mal's call, and v2's own structure is what makes it clean:
+
+- `fit_score` is defined with the invariant *"no intent, research, web behavior, reply, meeting or
+  opportunity feature"*. So fit is fully computable with the entire intent subsystem switched off.
+  **Intent-off is not a degraded score — it is a different, complete one.**
+- The base product therefore answers "who matches the offer", end to end: research, contacts,
+  drafting, approvals, deals, commission. The add-on answers "who is entering a buying window,
+  how fresh is that evidence, and how much do we trust it".
+
+**Implemented today** (ahead of the rest of v2, because it is additive and pure):
+
+- `TenantSettings.features.buyerIntent`, read only through `src/entitlements.ts`.
+  **Defaults OFF** — a paid capability must never arrive by default. Existing tenants are granted
+  explicitly; `crm-demo` was granted on 2026-07-28.
+- `/leads?intent=with|without` filters on presence of demand evidence. `effectiveIntentFilter`
+  collapses the filter to "all" for an unentitled tenant, so a hand-typed query string returns the
+  full list rather than a confusing empty one.
+- Settings → Outreach carries the toggle (owner-only); the lead list shows an inert
+  "Buyer intent — not enabled" control when off, so the capability is discoverable without being
+  given away.
+- `/api/settings/features` is the seam where a billing check belongs once there is a billing
+  system to ask — the flag is written there today, but entitlement-to-write is not yet verified
+  upstream.
+
+**What this constrains in the v2 build:** every intent-derived output (`intent_strength`,
+`intent_confidence`, `buying_stage`, `activity_level`, and the intent term in `priority_score`)
+must be gated behind `buyerIntentEnabled` and degrade to a fit-only priority, not to zero or to a
+hidden default. The queue thresholds in `priority.queues` assume the intent term is present; an
+intent-off tenant needs its own routing bands rather than being permanently stuck in `monitor`.
+That is a real design task in migration step 4, not a wiring detail.
+
 ## Open questions for Mal
 
 - v2 assumes first-party web/form telemetry (`first_party_web`, `first_party_form` source families)

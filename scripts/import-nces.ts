@@ -60,8 +60,16 @@ async function main() {
     console.error("usage: pnpm import:nces <file.csv> --kind ccd|ipeds [--state XX] [--tenant slug]");
     process.exit(1);
   }
+  /** Accepts one code or a comma-separated list ("--state IL,IN,IA"), so a
+   * whole sales territory imports in one pass instead of twelve. */
   const stateFilter = args.includes("--state")
-    ? args[args.indexOf("--state") + 1].toUpperCase()
+    ? new Set(
+        args[args.indexOf("--state") + 1]
+          .toUpperCase()
+          .split(",")
+          .map((code) => code.trim())
+          .filter(Boolean),
+      )
     : null;
   const tenantSlug = args.includes("--tenant")
     ? args[args.indexOf("--tenant") + 1]
@@ -105,7 +113,7 @@ async function main() {
     headers.forEach((h, i) => (row[h] = cells[i] ?? ""));
 
     const state = pick(row, cols.state).toUpperCase();
-    if (stateFilter && state !== stateFilter) {
+    if (stateFilter && !stateFilter.has(state)) {
       skipped++;
       continue;
     }
