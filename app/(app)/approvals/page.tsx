@@ -8,6 +8,7 @@ import type { Explanation } from "@/scoring/spec";
 import { positiveLabels } from "@/scoring/breakdown-compat";
 import { isSendingEnabled } from "@/env";
 import { ApproveButtons } from "../_components/ApproveButtons";
+import { OutreachNav } from "../outreach/_components/OutreachNav";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,10 @@ export default async function ApprovalsPage() {
 
   return (
     <div className="max-w-3xl">
+      {/* Approvals is a tab of Outreach as well as its own sidebar entry, so
+          it carries the same tab bar — without this, clicking through from
+          Outreach made the tabs vanish and stranded you. */}
+      <OutreachNav active="/approvals" />
       <h1 className="mb-2 text-2xl font-semibold">Approvals</h1>
       <p className="mb-6 text-sm text-muted">
         Nothing sends without your sign-off. Review each draft, then approve or cancel.
