@@ -1,11 +1,11 @@
 import Link from "next/link";
 
+/** Outreach (templates + the drafting threshold) moved to its own
+ * top-level section — it is a job people do, not a setting they visit once. */
 const TABS = [
   { href: "/settings/branding", label: "Branding" },
   { href: "/settings/discovery", label: "Discovery" },
-  { href: "/settings/outreach", label: "Outreach" },
   { href: "/settings/email", label: "Email connections" },
-  { href: "/settings/templates", label: "Templates" },
   // "Integrations" tab hidden for the customer demo (links to the internal
   // agent-system integration surface, which the demo tenant can't use).
   // Restore by re-adding: { href: "/settings/integrations", label: "Integrations" },

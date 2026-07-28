@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 interface TemplateRow {
   id: string;
   key: string;
+  variant: number;
   subjectTemplate: string;
   bodyTemplate: string;
   scope: "tenant" | "stock";
@@ -13,8 +14,11 @@ interface TemplateRow {
 
 export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
   const router = useRouter();
-  const [selectedKey, setSelectedKey] = useState(templates[0]?.key ?? "");
+  // Selection is by ROW id, not key: several variants share a key, and
+  // selecting by key highlighted (and loaded) all of them at once.
+  const [selectedId, setSelectedId] = useState(templates[0]?.id ?? "");
   const [key, setKey] = useState(templates[0]?.key ?? "");
+  const [variant, setVariant] = useState(templates[0]?.variant ?? 0);
   const [subject, setSubject] = useState(templates[0]?.subjectTemplate ?? "");
   const [body, setBody] = useState(templates[0]?.bodyTemplate ?? "");
   const [preview, setPreview] = useState<{ subject: string; text: string; ok: boolean; missingSlots: string[]; availableSlots: string[] } | null>(null);
@@ -22,8 +26,9 @@ export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
   const [saved, setSaved] = useState<string | null>(null);
 
   function load(t: TemplateRow) {
-    setSelectedKey(t.key);
+    setSelectedId(t.id);
     setKey(t.key);
+    setVariant(t.variant);
     setSubject(t.subjectTemplate);
     setBody(t.bodyTemplate);
     setSaved(null);
@@ -48,7 +53,7 @@ export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
     const res = await fetch("/api/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, subjectTemplate: subject, bodyTemplate: body }),
+      body: JSON.stringify({ key, variant, subjectTemplate: subject, bodyTemplate: body }),
     });
     setBusy(false);
     if (res.ok) {
@@ -74,8 +79,9 @@ export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
         <div className="mb-4 space-y-1">
           {tenant.map((t) => (
             <button key={t.id} onClick={() => load(t)}
-              className={`block w-full rounded-md px-3 py-2 text-left text-sm ${selectedKey === t.key ? "bg-primary/15 text-primary-hi" : "hover:bg-raised"}`}>
-              {t.key} <span className="text-xs text-magenta">custom</span>
+              className={`block w-full rounded-md px-3 py-2 text-left text-sm ${selectedId === t.id ? "bg-primary/15 text-primary-hi" : "hover:bg-raised"}`}>
+              {t.key} <span className="text-xs text-muted">v{t.variant}</span>{" "}
+              <span className="text-xs text-magenta">custom</span>
             </button>
           ))}
           {tenant.length === 0 && <p className="px-3 text-xs text-muted/70">None yet — edit a stock one and save.</p>}
@@ -84,8 +90,8 @@ export function TemplateEditor({ templates }: { templates: TemplateRow[] }) {
         <div className="space-y-1">
           {stock.map((t) => (
             <button key={t.id} onClick={() => load(t)}
-              className={`block w-full rounded-md px-3 py-2 text-left text-sm ${selectedKey === t.key ? "bg-primary/15 text-primary-hi" : "hover:bg-raised"}`}>
-              {t.key}
+              className={`block w-full rounded-md px-3 py-2 text-left text-sm ${selectedId === t.id ? "bg-primary/15 text-primary-hi" : "hover:bg-raised"}`}>
+              {t.key} <span className="text-xs text-muted">v{t.variant}</span>
             </button>
           ))}
         </div>

@@ -24,6 +24,10 @@ export const GET = withAuth(async (_req, auth) => {
 
 const createSchema = z.object({
   key: z.string().min(2).max(60).regex(/^[a-z0-9_]+$/),
+  /** Which wording of this template. Without it, saving an edit to one
+   * variant would overwrite whichever tenant row happened to match the key
+   * first — silently replacing a wording the user never opened. */
+  variant: z.number().int().min(0).max(20).default(0),
   subjectTemplate: z.string().min(3).max(300),
   bodyTemplate: z.string().min(10).max(10_000),
 });
@@ -61,6 +65,7 @@ export const POST = withAuth(async (req, auth) => {
       and(
         eq(emailTemplates.tenantId, auth.tenant.id),
         eq(emailTemplates.key, parsed.data.key),
+        eq(emailTemplates.variant, parsed.data.variant),
       ),
     );
 
@@ -81,6 +86,7 @@ export const POST = withAuth(async (req, auth) => {
     .values({
       tenantId: auth.tenant.id,
       key: parsed.data.key,
+      variant: parsed.data.variant,
       subjectTemplate: parsed.data.subjectTemplate,
       bodyTemplate: parsed.data.bodyTemplate,
       requiredSlots: Object.keys(SAMPLE_SLOTS),
