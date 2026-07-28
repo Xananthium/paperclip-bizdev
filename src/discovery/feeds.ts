@@ -181,7 +181,7 @@ export interface FeedResult {
  * Fetch + cache
  * ------------------------------------------------------------------ */
 
-interface RawFetch {
+export interface RawFetch {
   body: string;
   contentHash: string;
   fromCache: boolean;
@@ -208,7 +208,7 @@ function hashOf(body: string): string {
  * The cache is a fallback: if the host is down we would rather re-parse
  * yesterday's body (and say so, loudly, via `degraded`) than report zero
  * schools and let a downstream job conclude the leagues emptied out. */
-async function fetchFeed(
+export async function fetchFeed(
   key: string,
   url: string,
   init: RequestInit,
@@ -431,6 +431,15 @@ const CIL_PROXY = "https://mdav5a.buildship.run/cil-proxyapi";
 
 function cilUrl(leagueCode: string): string {
   const upstream = `https://api.xtremescoring.com/series/${leagueCode}/seasons/current/racestandings/Team`;
+  return `${CIL_PROXY}?requesturl=${encodeURIComponent(upstream)}`;
+}
+
+/** Same proxy, the season's event schedule (dated races with tracks).
+ * Verified live 2026-07-28: returns {"Events":[...]} with EventName,
+ * EventDate, Track{Name, Location}, BroadcastLink, Sponsor. Consumed by
+ * @/discovery/event-feeds for race-event suggestions. */
+export function cilEventsUrl(leagueCode: string): string {
+  const upstream = `https://api.xtremescoring.com/series/${leagueCode}/seasons/current/events`;
   return `${CIL_PROXY}?requesturl=${encodeURIComponent(upstream)}`;
 }
 

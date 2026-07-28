@@ -47,6 +47,10 @@ export const raceEvents = pgTable(
     })
       .notNull()
       .default("prospect"),
+    /** "manual" = entered by a person; a feed slug (e.g. "cil:College Cup")
+     * = auto-suggested by the daily sweep. Suggested rows are ordinary rows
+     * — same pipeline, same editing — just badged in the UI. */
+    source: text("source").notNull().default("manual"),
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

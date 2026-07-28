@@ -43,6 +43,13 @@
       "when": 1785170281288,
       "tag": "0005_race_events",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1785249730739,
+      "tag": "0006_race_events_source",
+      "breakpoints": true
     }
   ]
 }

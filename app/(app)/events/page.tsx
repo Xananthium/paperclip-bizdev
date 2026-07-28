@@ -41,6 +41,7 @@ function EventRows({
     contactName: string | null;
     contactEmail: string | null;
     status: string;
+    source: string;
   }[];
   today: Date;
   past?: boolean;
@@ -64,6 +65,14 @@ function EventRows({
                 </a>
               ) : (
                 <span className="font-medium">{row.name}</span>
+              )}
+              {row.source !== "manual" && (
+                <span
+                  className="ml-2 rounded-full bg-magenta/15 px-2 py-0.5 text-xs text-magenta"
+                  title={`Auto-suggested from ${row.source} — details in notes`}
+                >
+                  suggested
+                </span>
               )}
             </td>
             <td className="px-4 py-2 whitespace-nowrap">

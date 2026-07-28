@@ -13,6 +13,7 @@ import { tenants } from "@/db/schema";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { discoverFromFeeds } from "@/discovery/feeds";
+import { suggestRaceEventsFromFeeds } from "@/discovery/event-feeds";
 
 /** Local wall-clock hour the sweep runs at. Early enough that a tenant
  * sees fresh leads at the start of their working day. */
@@ -250,6 +251,55 @@ async function sweep(job: Job, timeZone: string, settingsLimit?: number): Promis
     `[daily_discovery] ${feedSweep.health}: ${result.inserted} inserted, ` +
       `${result.rejected} rejected, ${result.skipped} skipped`,
   );
+
+  // Race-event suggestions ride the same daily slot but must never sink the
+  // school sweep — the feature is additive, so its failure is a loud line in
+  // the feed, not a failed job.
+  try {
+    const events = await suggestRaceEventsFromFeeds(job.tenantId);
+    const broken = events.results.filter((r) => r.health === "broken");
+    for (const r of broken) {
+      await emitActivity(
+        job.tenantId,
+        "pipeline_kicked",
+        `Event schedule ${r.source} is broken: ${r.message ?? "(no detail)"}`,
+        { meta: { source: r.source, health: r.health } },
+      );
+    }
+    await emitActivity(
+      job.tenantId,
+      "pipeline_kicked",
+      events.upcoming === 0
+        ? `Race-event scan: no upcoming league races published (leagues between seasons)`
+        : `Race-event scan: ${events.upcoming} upcoming league race(s), ` +
+          `${events.suggested} new suggestion(s) added to Race events`,
+      {
+        meta: {
+          suggested: events.suggested,
+          upcoming: events.upcoming,
+          sources: events.results.map((r) => ({
+            source: r.source,
+            health: r.health,
+            eventsSeen: r.eventsSeen,
+            candidates: r.candidates.length,
+            message: r.message ?? null,
+          })),
+        },
+      },
+    );
+    console.log(
+      `[daily_discovery] race-events: ${events.suggested} suggested of ${events.upcoming} upcoming`,
+    );
+  } catch (err) {
+    console.error("[daily_discovery] race-event scan failed:", err);
+    await emitActivity(
+      job.tenantId,
+      "pipeline_kicked",
+      `Race-event scan failed: ${err instanceof Error ? err.message : String(err)} — ` +
+        `school sweep unaffected`,
+      { meta: { raceEventScanFailed: true } },
+    );
+  }
 }
 
 /** FAILURE PATH — the reason this is not a plain `await work(); await
