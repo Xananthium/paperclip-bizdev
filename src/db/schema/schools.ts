@@ -23,6 +23,12 @@ export const schools = pgTable(
     city: text("city"),
     state: text("state"),
     websiteUrl: text("website_url"),
+    /** The athletics department's site, which for most colleges is a
+     * SEPARATE domain (emich.edu → emueagles.com). That is where the coach
+     * contacts live, and often the only reachable surface when the school's
+     * own domain blocks us. Discovered from the school's own outbound links,
+     * or pasted by a human on the Needs-research worklist. */
+    athleticsUrl: text("athletics_url"),
     ncesId: text("nces_id"),
     /** "feed" = league-roster feed discovery (see @/discovery/feeds).
      * "search" is reserved but unused — no search vendor is wired up. */
@@ -39,6 +45,41 @@ export const schools = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("schools_tenant_ix").on(t.tenantId)],
+);
+
+/** One row per enrichment tactic tried against a school.
+ *
+ * Replaces carrying `tried` in the job payload. The payload version had two
+ * failures: it vanished when a job was dropped, and the retry dedupe key
+ * (`discover_contacts:<schoolId>:<n>`) collides with the GLOBALLY unique
+ * jobs_dedupe_ux, so round N for a school could be enqueued exactly once
+ * ever — a second pipeline run over the same school silently did nothing.
+ *
+ * Scoping attempts to a `runId` fixes that, and the rows double as the
+ * evidence the Needs-research worklist shows a human: "we tried the staff
+ * directory, athletics and the sitemap, and found nothing" is a very
+ * different message from silence. */
+export const enrichmentAttempts = pgTable(
+  "enrichment_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    schoolId: uuid("school_id").notNull().references(() => schools.id),
+    /** Tactic name, matching an EnrichmentToolName. Plain text: tactics come
+     * and go and this is a log, not a constraint. */
+    tactic: text("tactic").notNull(),
+    /** Groups the attempts of one pipeline run so a later run starts clean. */
+    runId: text("run_id").notNull(),
+    outcome: text("outcome", { enum: ["found", "empty", "skipped", "error"] }).notNull(),
+    contactsFound: integer("contacts_found").notNull().default(0),
+    /** Which host the tactic actually hit — the athletics domain, usually. */
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("enrichment_attempts_school_run_ix").on(t.schoolId, t.runId),
+    index("enrichment_attempts_tenant_ix").on(t.tenantId),
+  ],
 );
 
 /** Per-domain politeness state, shared across tenants (a domain is a domain). */

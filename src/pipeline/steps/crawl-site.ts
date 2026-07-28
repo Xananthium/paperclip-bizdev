@@ -10,6 +10,12 @@ import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { ensureLead, getPack, getSchool, setLeadStage } from "./shared";
 
+/** Two retries, an hour apart, then leave it to the worklist. Enough to
+ * ride out a DNS blip or a maintenance window; not enough to keep knocking
+ * on a site that is genuinely gone. */
+const MAX_CRAWL_RETRIES = 2;
+const CRAWL_RETRY_BASE_MS = 60 * 60 * 1000;
+
 export async function crawlSiteStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
   const school = await getSchool(schoolId);
@@ -39,17 +45,52 @@ export async function crawlSiteStep(job: Job): Promise<void> {
     }),
   );
 
+  // A zero-page crawl is not one condition. "They refused us" (403/429/
+  // robots) is a policy decision that will not change on a retry; a timeout
+  // or 5xx is a moment in time and deserves another go. Collapsing both to
+  // `unreachable` is how four reachable schools — UIC among them — were
+  // written off permanently after a single transient failure.
+  const attempt = typeof job.payload.attempt === "number" ? job.payload.attempt : 0;
+  const wasBlocked = (result.blocked ?? 0) > 0 && result.pagesVisited.length === 0;
   const status =
-    result.pagesVisited.length > 0 ? "crawled" : ("unreachable" as const);
+    result.pagesVisited.length > 0 ? "crawled" : wasBlocked ? "blocked" : ("unreachable" as const);
+
   await db.update(schools).set({ crawlStatus: status }).where(eq(schools.id, school.id));
   await emitActivity(
     job.tenantId,
     status === "crawled" ? "crawl_finished" : "crawl_failed",
     status === "crawled"
       ? `Crawl of ${school.name} done — ${result.pagesVisited.length} pages read`
-      : `${school.name}: site unreachable`,
-    { schoolId: school.id, meta: { pages: result.pagesVisited.length, failures: result.failures } },
+      : status === "blocked"
+        ? `${school.name}: site refused our crawler — trying the athletics domain instead`
+        : `${school.name}: site unreachable (${result.transient ?? 0} transient failures)`,
+    {
+      schoolId: school.id,
+      meta: {
+        pages: result.pagesVisited.length,
+        failures: result.failures,
+        blocked: result.blocked ?? 0,
+        transient: result.transient ?? 0,
+        attempt,
+      },
+    },
   );
+
+  // Transient failure: come back later, bounded. Blocked sites are not
+  // retried — the answer will be the same, and the athletics tactic in
+  // discover_contacts is the real route in.
+  if (status === "unreachable" && attempt < MAX_CRAWL_RETRIES) {
+    const delayMs = CRAWL_RETRY_BASE_MS * 2 ** attempt;
+    await enqueueJob(
+      job.tenantId,
+      "crawl_site",
+      { schoolId: school.id, attempt: attempt + 1 },
+      {
+        dedupeKey: `crawl_site:${school.id}:retry:${attempt + 1}`,
+        runAfter: new Date(Date.now() + delayMs),
+      },
+    );
+  }
 
   for (const c of discoverContacts(result)) {
     const inserted = await db
@@ -85,6 +126,15 @@ export async function crawlSiteStep(job: Job): Promise<void> {
   if (status === "crawled") {
     await enqueueJob(job.tenantId, "detect_signals", { schoolId: school.id }, {
       dedupeKey: `detect_signals:${school.id}`,
+    });
+  } else {
+    // The chain used to stop dead here, which is the deeper reason blocked
+    // schools had no contacts: they never reached discover_contacts at all,
+    // so its athletics tactic never got a chance. Signal detection is
+    // genuinely pointless with zero pages, but enrichment is not — the
+    // athletics site is a different host.
+    await enqueueJob(job.tenantId, "discover_contacts", { schoolId: school.id }, {
+      dedupeKey: `discover_contacts:${school.id}:post-${status}`,
     });
   }
 }

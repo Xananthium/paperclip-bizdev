@@ -2,12 +2,25 @@
  * already surfaced a sendable contact, move on. Otherwise consult the
  * routing adapter (Needle) for WHICH enrichment route to try next; a
  * deterministic priority order runs when the router is down or answers
- * badly. Each route is tried at most once; then we mark exhausted. */
-import { eq } from "drizzle-orm";
+ * badly. Each route is tried at most once per run; then we mark exhausted.
+ *
+ * A school whose own website blocks us is NOT skipped. Its athletics domain
+ * is usually a different host that answers fine, and that is where the
+ * coaches are — see @/crawler/athletics. */
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { schools, contacts } from "@/db/schema";
+import { schools, contacts, pages, enrichmentAttempts } from "@/db/schema";
 import { fetchPage, domainOf, type CrawlResult } from "@/crawler/fetch";
 import { discoverContacts as extractContacts } from "@/crawler/contacts";
+import {
+  ATHLETICS_STAFF_PATHS,
+  emailBelongsToSchool,
+  isVendorRoot,
+  rankAthleticsHosts,
+  type StoredLink,
+} from "@/crawler/athletics";
+import { discoverUrlsFromSitemaps, sitemapsFromRobots } from "@/crawler/sitemap";
+import { getDomainState } from "@/crawler/robots";
 import { decideTool } from "../orchestrator";
 import {
   enrichmentToolSchemas,
@@ -20,6 +33,8 @@ import { getSchool, getTenant, sendableContact, setLeadStage, ensureLead } from 
 
 const STAFF_PATHS = ["/staff", "/directory", "/staff-directory", "/about/staff", "/faculty", "/our-staff", "/departments"];
 const ATHLETICS_PATHS = ["/athletics", "/activities", "/clubs", "/athletics/staff", "/sports"];
+
+type School = Awaited<ReturnType<typeof getSchool>>;
 
 async function targetedFetch(
   baseUrl: string,
@@ -64,23 +79,148 @@ async function targetedFetch(
   return result;
 }
 
+/** Candidate athletics hosts for a school, cheapest source first. */
+async function athleticsHostsFor(school: School, hint?: string): Promise<string[]> {
+  const out: string[] = [];
+  const add = (value: string | null | undefined) => {
+    if (!value) return;
+    try {
+      const host = new URL(value.startsWith("http") ? value : `https://${value}`).hostname
+        .toLowerCase()
+        .replace(/^www\./, "");
+      // A human-pasted or router-suggested host still passes the vendor
+      // denylist — the guardrail is not conditional on where it came from.
+      if (host && !isVendorRoot(host) && !out.includes(host)) out.push(host);
+    } catch {
+      /* not a host */
+    }
+  };
+
+  // 1. Set by a human on the Needs-research worklist. Most trustworthy.
+  add(school.athleticsUrl);
+
+  // 2. Mine links the school's own site already published. Zero network.
+  if (school.websiteUrl) {
+    const rows = await db
+      .select({ links: pages.links })
+      .from(pages)
+      .where(eq(pages.domain, domainOf(school.websiteUrl)))
+      .limit(200);
+    const links: StoredLink[] = [];
+    for (const row of rows) {
+      for (const link of row.links ?? []) links.push(link as StoredLink);
+    }
+    for (const host of rankAthleticsHosts(links, domainOf(school.websiteUrl))) add(host);
+  }
+
+  // 3. The router's hint, last: it is a guess from a 26M model.
+  add(hint);
+
+  return out.slice(0, 2);
+}
+
+/** Crawl the athletics site and keep only addresses that belong to THIS
+ * school (guardrail 3 — see @/crawler/athletics). */
+async function athleticsFetch(school: School, hint?: string): Promise<{ crawl: CrawlResult; host: string | null }> {
+  const hosts = await athleticsHostsFor(school, hint);
+  const schoolDomain = school.websiteUrl ? domainOf(school.websiteUrl) : "";
+
+  for (const host of hosts) {
+    const crawl = await targetedFetch(`https://${host}/`, ATHLETICS_STAFF_PATHS);
+    crawl.mailtos = crawl.mailtos.filter((m) =>
+      emailBelongsToSchool(m.email, schoolDomain, host),
+    );
+    if (crawl.mailtos.length > 0) return { crawl, host };
+  }
+  return { crawl: { pagesVisited: [], mailtos: [], failures: 0 }, host: hosts[0] ?? null };
+}
+
+/** Read the site's own sitemap(s) and fetch the directory pages they list. */
 async function sitemapFetch(baseUrl: string): Promise<CrawlResult> {
   const origin = new URL(baseUrl).origin;
+  const domainState = await getDomainState(domainOf(baseUrl));
+  const candidates = [
+    ...sitemapsFromRobots(domainState.robotsTxt),
+    `${origin}/sitemap.xml`,
+    `${origin}/sitemap_index.xml`,
+  ];
+  const urls = await discoverUrlsFromSitemaps(candidates, 10);
+
   const result: CrawlResult = { pagesVisited: [], mailtos: [], failures: 0 };
-  const fetched = await fetchPage(`${origin}/sitemap.xml`);
-  // sitemap.xml isn't HTML so fetchPage stores nothing useful; fall back to
-  // fetching a few common CMS staff URLs instead.
-  if (!fetched.page) {
-    return targetedFetch(baseUrl, ["/apps/staff", "/site/staff", "/page/staff-directory"]);
+  for (const url of urls) {
+    const fetched = await fetchPage(url);
+    if (!fetched.page) {
+      result.failures += 1;
+      continue;
+    }
+    result.pagesVisited.push({ url: fetched.url, title: fetched.page.title, text: fetched.page.text });
+    for (const m of fetched.page.mailtos) result.mailtos.push({ ...m, sourceUrl: fetched.url });
+    if (result.mailtos.length > 0) break;
   }
   return result;
 }
 
+interface TacticContext {
+  school: School;
+  args: Record<string, unknown>;
+}
+
+interface TacticResult {
+  crawl: CrawlResult;
+  /** Which host/path the tactic actually used, for the attempt log. */
+  detail?: string | null;
+}
+
+/** Every tactic, keyed by tool name. `satisfies` makes a missing entry a
+ * COMPILE error — the previous if/else chain silently ran the sitemap route
+ * for any name it did not recognise. */
+const TACTICS = {
+  crawl_athletics_domain: async ({ school, args }: TacticContext): Promise<TacticResult> => {
+    const hint = typeof args.host === "string" ? args.host : undefined;
+    const { crawl, host } = await athleticsFetch(school, hint);
+    return { crawl, detail: host };
+  },
+  crawl_staff_directory: async ({ school, args }: TacticContext): Promise<TacticResult> => {
+    if (!school.websiteUrl) return { crawl: emptyCrawl() };
+    const hint = typeof args.path_hint === "string" ? args.path_hint : null;
+    const paths = hint && hint.startsWith("/") ? [hint, ...STAFF_PATHS] : STAFF_PATHS;
+    return { crawl: await targetedFetch(school.websiteUrl, paths), detail: paths[0] };
+  },
+  crawl_athletics_pages: async ({ school }: TacticContext): Promise<TacticResult> => {
+    if (!school.websiteUrl) return { crawl: emptyCrawl() };
+    return { crawl: await targetedFetch(school.websiteUrl, ATHLETICS_PATHS), detail: "on-domain" };
+  },
+  recrawl_with_sitemap: async ({ school }: TacticContext): Promise<TacticResult> => {
+    if (!school.websiteUrl) return { crawl: emptyCrawl() };
+    return { crawl: await sitemapFetch(school.websiteUrl), detail: "sitemap" };
+  },
+  mark_exhausted: async (): Promise<TacticResult> => ({ crawl: emptyCrawl() }),
+} satisfies Record<EnrichmentToolName, (ctx: TacticContext) => Promise<TacticResult>>;
+
+function emptyCrawl(): CrawlResult {
+  return { pagesVisited: [], mailtos: [], failures: 0 };
+}
+
+/** Tactics that only ever touch the school's own domain. Skipped when that
+ * domain has hard-refused us — retrying a WAF that already said no wastes
+ * ~7 requests per round and teaches it we are a bot worth blocking. */
+const SAME_DOMAIN_TACTICS: EnrichmentToolName[] = [
+  "crawl_staff_directory",
+  "crawl_athletics_pages",
+  "recrawl_with_sitemap",
+];
+
 export async function discoverContactsStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
-  const tried = Array.isArray(job.payload.tried)
-    ? (job.payload.tried as EnrichmentToolName[])
-    : [];
+  const round = typeof job.payload.round === "number" ? job.payload.round : 0;
+  // Attempts are grouped by run. Defaulting to the UTC date means the
+  // pipeline naturally gets one fresh set of attempts per day without every
+  // caller in the chain having to thread an id through; the requeue script
+  // passes an explicit runId to force a clean set right now.
+  const runId =
+    typeof job.payload.runId === "string" && job.payload.runId
+      ? job.payload.runId
+      : new Date().toISOString().slice(0, 10);
 
   const school = await getSchool(schoolId);
   const tenant = await getTenant(job.tenantId);
@@ -90,7 +230,7 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     const contact = await sendableContact(job.tenantId, school.id);
     if (contact) await setLeadStage(lead.id, "contacts_found");
     await enqueueJob(job.tenantId, "score_lead", { schoolId: school.id }, {
-      dedupeKey: `score_lead:${school.id}`,
+      dedupeKey: `score_lead:${school.id}:${runId}`,
     });
   };
 
@@ -98,12 +238,31 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     await proceed();
     return;
   }
-  if (!school.websiteUrl || school.crawlStatus === "unreachable") {
+  // No website at all is the only hard stop. A blocked or unreachable site
+  // is NOT: the athletics domain is a different host.
+  if (!school.websiteUrl && !school.athleticsUrl) {
     await proceed();
     return;
   }
 
-  const allowed = ENRICHMENT_FALLBACK_ORDER.filter((t) => !tried.includes(t));
+  // Tactics already tried in THIS run, read from the attempts log rather
+  // than the job payload (which vanished with a dropped job and could not
+  // survive a second run — see enrichmentAttempts' doc comment).
+  const attempted = await db
+    .select({ tactic: enrichmentAttempts.tactic })
+    .from(enrichmentAttempts)
+    .where(
+      and(eq(enrichmentAttempts.schoolId, school.id), eq(enrichmentAttempts.runId, runId)),
+    );
+  const tried = new Set(attempted.map((a) => a.tactic));
+
+  const hardBlocked = school.crawlStatus === "blocked" || school.crawlStatus === "unreachable";
+  const allowed = ENRICHMENT_FALLBACK_ORDER.filter((t) => {
+    if (tried.has(t)) return false;
+    if (hardBlocked && SAME_DOMAIN_TACTICS.includes(t)) return false;
+    return true;
+  });
+
   if (allowed.length === 0 || (allowed.length === 1 && allowed[0] === "mark_exhausted")) {
     await db.update(schools).set({ crawlStatus: "exhausted" }).where(eq(schools.id, school.id));
     await proceed();
@@ -115,7 +274,7 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   // return []).
   const stateSummary =
     `find staff contact emails for ${school.name}` +
-    (tried.length ? ` (already tried: ${tried.join(", ")})` : "");
+    (tried.size ? ` (already tried: ${[...tried].join(", ")})` : "");
 
   const decision = await decideTool<EnrichmentToolName>({
     jobId: job.id,
@@ -135,21 +294,14 @@ export async function discoverContactsStep(job: Job): Promise<void> {
 
   if (decision.tool === "mark_exhausted") {
     await db.update(schools).set({ crawlStatus: "exhausted" }).where(eq(schools.id, school.id));
+    await recordAttempt(job.tenantId, school.id, decision.tool, runId, "skipped", 0, null);
     await proceed();
     return;
   }
 
-  let crawl: CrawlResult;
-  if (decision.tool === "crawl_staff_directory") {
-    const hint = typeof decision.args.path_hint === "string" ? decision.args.path_hint : null;
-    const paths = hint && hint.startsWith("/") ? [hint, ...STAFF_PATHS] : STAFF_PATHS;
-    crawl = await targetedFetch(school.websiteUrl, paths);
-  } else if (decision.tool === "crawl_athletics_pages") {
-    crawl = await targetedFetch(school.websiteUrl, ATHLETICS_PATHS);
-  } else {
-    crawl = await sitemapFetch(school.websiteUrl);
-  }
+  const { crawl, detail } = await TACTICS[decision.tool]({ school, args: decision.args });
 
+  let inserted = 0;
   for (const c of extractContacts(crawl)) {
     await db
       .insert(contacts)
@@ -163,6 +315,23 @@ export async function discoverContactsStep(job: Job): Promise<void> {
         sourceUrl: c.sourceUrl,
       })
       .onConflictDoNothing();
+    inserted += 1;
+  }
+
+  await recordAttempt(
+    job.tenantId,
+    school.id,
+    decision.tool,
+    runId,
+    inserted > 0 ? "found" : "empty",
+    inserted,
+    detail ?? null,
+  );
+
+  // The athletics site can be reachable when the school's own domain is
+  // not. Finding contacts there means the account is workable again.
+  if (inserted > 0 && school.crawlStatus === "unreachable") {
+    await db.update(schools).set({ crawlStatus: "crawled" }).where(eq(schools.id, school.id));
   }
 
   if (await sendableContact(job.tenantId, school.id)) {
@@ -170,11 +339,37 @@ export async function discoverContactsStep(job: Job): Promise<void> {
     return;
   }
 
-  // Loop with this attempt recorded (new job so each round is small + resumable).
+  // Loop with this attempt recorded (new job so each round is small +
+  // resumable). The dedupe key carries the runId, so a later run over the
+  // same school is not silently swallowed by jobs_dedupe_ux.
   await enqueueJob(
     job.tenantId,
     "discover_contacts",
-    { schoolId: school.id, tried: [...tried, decision.tool] },
-    { dedupeKey: `discover_contacts:${school.id}:${tried.length + 1}` },
+    { schoolId: school.id, runId, round: round + 1 },
+    { dedupeKey: `discover_contacts:${school.id}:${runId}:${round + 1}` },
   );
+}
+
+async function recordAttempt(
+  tenantId: string,
+  schoolId: string,
+  tactic: string,
+  runId: string,
+  outcome: "found" | "empty" | "skipped" | "error",
+  contactsFound: number,
+  detail: string | null,
+): Promise<void> {
+  try {
+    await db.insert(enrichmentAttempts).values({
+      tenantId,
+      schoolId,
+      tactic,
+      runId,
+      outcome,
+      contactsFound,
+      detail,
+    });
+  } catch {
+    // The log must never break the pipeline it is logging.
+  }
 }

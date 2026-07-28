@@ -57,6 +57,13 @@
       "when": 1785253505321,
       "tag": "0007_crazy_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1785270709898,
+      "tag": "0008_tiresome_spirit",
+      "breakpoints": true
     }
   ]
 }

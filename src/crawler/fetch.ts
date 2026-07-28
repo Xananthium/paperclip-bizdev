@@ -7,9 +7,51 @@ import { pages } from "@/db/schema";
 import { getDomainState, isAllowed, USER_AGENT } from "./robots";
 import { acquireDomainSlot } from "./rate-limit";
 import { extractPage, type ExtractedPage } from "./extract";
+import { isSafeOutboundUrl } from "@/lib/outbound-url";
 
 const PAGE_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const MAX_HTML_BYTES = 2_000_000;
+
+/** Failures are cached far more briefly than successes.
+ *
+ * A successful page is stable, so 30 days is right. A FAILURE is a
+ * statement about a moment: a WAF rule, a rate limit, a timeout. Caching
+ * those for 30 days too — which is what a single TTL did — meant a retry
+ * inside the window never touched the network and the site stayed
+ * permanently broken from our side. That is exactly how 17 schools ended up
+ * marked unreachable with no way back. */
+const TTL_BY_CLASS = {
+  /** 2xx — unchanged, and the invariant test/crawler-cache.test.ts guards. */
+  ok: PAGE_TTL_MS,
+  /** 404/410 — a missing page usually stays missing; keep it long-ish so a
+   * guessed-path tactic does not re-probe the same dead URLs every run. */
+  notFound: 1000 * 60 * 60 * 24 * 14,
+  /** 401/403/429 — policy, not physics. Retry in days, not weeks. */
+  blocked: 1000 * 60 * 60 * 24 * 3,
+  /** status 0 (timeout/DNS/TLS) and 5xx — transient by definition. */
+  transient: 1000 * 60 * 60 * 6,
+} as const;
+
+function ttlForStatus(statusCode: number | null): number {
+  if (statusCode === null) return TTL_BY_CLASS.ok;
+  if (statusCode >= 200 && statusCode < 300) return TTL_BY_CLASS.ok;
+  if (statusCode === 401 || statusCode === 403 || statusCode === 429) return TTL_BY_CLASS.blocked;
+  if (statusCode === 0 || statusCode >= 500) return TTL_BY_CLASS.transient;
+  return TTL_BY_CLASS.notFound;
+}
+
+/** Distinguishes "they refused us" from "it broke". Callers use this to
+ * decide whether to keep trying the same host at all — see the athletics
+ * tactic, which skips same-domain paths once a domain has hard-refused. */
+function failureForStatus(statusCode: number | null): "blocked" | "error" {
+  return statusCode === 401 || statusCode === 403 || statusCode === 429 ? "blocked" : "error";
+}
+
+export interface FetchPageOptions {
+  /** Override the status-class TTL. `0` forces a network fetch, which is how
+   * an enrichment retry deliberately steps past a stale failure. */
+  maxAgeMs?: number;
+}
 
 export interface FetchedPage {
   url: string;
@@ -28,9 +70,16 @@ function urlHash(url: string): string {
   return createHash("sha256").update(url).digest("hex");
 }
 
-export async function fetchPage(url: string): Promise<FetchedPage> {
+export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promise<FetchedPage> {
   const domain = domainOf(url);
   const hash = urlHash(url);
+
+  // Never let a crawl target reach a private/link-local address. `schools`
+  // rows come from user input and federal CSVs, and `pages` already contains
+  // rows for localhost from earlier testing.
+  if (!isSafeOutboundUrl(url)) {
+    return { url, statusCode: 0, fromCache: false, page: null, failure: "disallowed" };
+  }
 
   const [cached] = await db.select().from(pages).where(eq(pages.urlHash, hash));
   // Backwards compatibility: rows written before links/mailtos were persisted
@@ -41,9 +90,16 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
   // Every write below stores arrays, so NULL only ever means "legacy row".
   const cacheUsable =
     cached !== undefined && cached.links !== null && cached.mailtos !== null;
-  if (cached && cacheUsable && Date.now() - cached.fetchedAt.getTime() < PAGE_TTL_MS) {
+  const ttl = opts.maxAgeMs ?? (cached ? ttlForStatus(cached.statusCode) : PAGE_TTL_MS);
+  if (cached && cacheUsable && Date.now() - cached.fetchedAt.getTime() < ttl) {
     if (cached.textContent === null) {
-      return { url, statusCode: cached.statusCode ?? 0, fromCache: true, page: null, failure: "error" };
+      return {
+        url,
+        statusCode: cached.statusCode ?? 0,
+        fromCache: true,
+        page: null,
+        failure: failureForStatus(cached.statusCode),
+      };
     }
     return {
       url,
@@ -104,15 +160,77 @@ export async function fetchPage(url: string): Promise<FetchedPage> {
     .onConflictDoUpdate({ target: pages.urlHash, set: values });
 
   if (!extracted) {
-    return { url, statusCode, fromCache: false, page: null, failure: "error" };
+    return { url, statusCode, fromCache: false, page: null, failure: failureForStatus(statusCode) };
   }
   return { url, statusCode, fromCache: false, page: extracted };
+}
+
+/** Fetch a non-HTML resource (sitemap XML) through the same robots and
+ * politeness gates as a page, but WITHOUT touching the `pages` table.
+ *
+ * `pages` is the HTML cache; its legacy-row rule keys off `textContent`
+ * being null, so writing XML rows into it would either pollute that
+ * invariant or add rows that always read as failures. A sitemap is cheap to
+ * re-fetch and is not page content, so it simply is not cached here. */
+export async function fetchRaw(
+  url: string,
+  maxBytes = MAX_HTML_BYTES,
+): Promise<{ body: Buffer | null; statusCode: number; failure?: string }> {
+  if (!isSafeOutboundUrl(url)) return { body: null, statusCode: 0, failure: "disallowed" };
+  const domain = domainOf(url);
+  const domainState = await getDomainState(domain);
+  if (domainState.blocked) return { body: null, statusCode: 0, failure: "blocked" };
+  if (!isAllowed(domainState.robotsTxt, domain, url)) {
+    return { body: null, statusCode: 0, failure: "disallowed" };
+  }
+  await acquireDomainSlot(domain, domainState.crawlDelayMs);
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/xml,text/xml,*/*;q=0.8" },
+      signal: AbortSignal.timeout(20_000),
+      redirect: "follow",
+    });
+    if (!res.ok) {
+      return { body: null, statusCode: res.status, failure: failureForStatus(res.status) };
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    return { body: buf.subarray(0, maxBytes), statusCode: res.status };
+  } catch {
+    return { body: null, statusCode: 0, failure: "error" };
+  }
+}
+
+/** A URL that repeats a path segment, or nests absurdly deep, is a crawler
+ * trap rather than a page. One school burned 9 of its 32-page budget on
+ * `/facultystaff/facultystaff/facultystaff/…/lookup.cfm`. */
+export function isCrawlerTrap(url: string): boolean {
+  let segments: string[];
+  try {
+    segments = new URL(url).pathname.split("/").filter(Boolean);
+  } catch {
+    return true;
+  }
+  if (segments.length > 8) return true;
+  const seen = new Set<string>();
+  for (const segment of segments) {
+    const key = segment.toLowerCase();
+    if (seen.has(key)) return true;
+    seen.add(key);
+  }
+  return false;
 }
 
 export interface CrawlResult {
   pagesVisited: { url: string; title: string; text: string }[];
   mailtos: { email: string; context: string; sourceUrl: string }[];
   failures: number;
+  /** Failures that were a refusal (401/403/429/robots) rather than a
+   * breakage. A zero-page crawl means something very different depending on
+   * which of these is non-zero: "they blocked us" is permanent until
+   * something changes, "it timed out" deserves another go. Optional so
+   * every existing CrawlResult literal stays valid. */
+  blocked?: number;
+  transient?: number;
 }
 
 /** Sitemap-first, priority-pattern site crawl, capped at maxPages.
@@ -125,7 +243,13 @@ export async function crawlSite(
 ): Promise<CrawlResult> {
   const domain = domainOf(startUrl);
   const visited = new Set<string>();
-  const result: CrawlResult = { pagesVisited: [], mailtos: [], failures: 0 };
+  const result: CrawlResult = {
+    pagesVisited: [],
+    mailtos: [],
+    failures: 0,
+    blocked: 0,
+    transient: 0,
+  };
 
   const queue: { url: string; priority: number }[] = [{ url: startUrl, priority: 100 }];
 
@@ -148,6 +272,11 @@ export async function crawlSite(
     const fetched = await fetchPage(next.url);
     if (!fetched.page) {
       result.failures += 1;
+      if (fetched.failure === "blocked" || fetched.failure === "disallowed") {
+        result.blocked = (result.blocked ?? 0) + 1;
+      } else {
+        result.transient = (result.transient ?? 0) + 1;
+      }
       continue;
     }
     result.pagesVisited.push({
@@ -173,6 +302,7 @@ export async function crawlSite(
       }
       const linkNorm = link.url.replace(/[#?].*$/, "").replace(/\/$/, "");
       if (visited.has(linkNorm)) continue;
+      if (isCrawlerTrap(link.url)) continue;
       const priority = priorityOf(link.url, link.label);
       if (queue.length < 500) queue.push({ url: link.url, priority });
     }
