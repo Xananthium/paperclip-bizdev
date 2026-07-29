@@ -6,12 +6,35 @@ export interface ExtractedPage {
   text: string;
   links: { url: string; label: string }[];
   mailtos: { email: string; context: string }[];
+  /** schema.org blocks parsed out of `<script type="application/ld+json">`.
+   *
+   * Read BEFORE the `<script>` strip below, which used to destroy them. On
+   * an event page this is by far the best data on the page: schema.org/Event
+   * publishes name, startDate, endDate, location and `sponsor` as fields,
+   * so it needs no guessing at all. Malformed blocks are skipped, never
+   * thrown — one bad block must not cost us the page. */
+  jsonLd: unknown[];
 }
 
 const MAX_TEXT_CHARS = 200_000;
+/** A single JSON-LD block big enough to hold a whole event catalogue is
+ * still small; this only guards against a pathological page. */
+const MAX_JSONLD_CHARS = 400_000;
 
 export function extractPage(html: string, baseUrl: string): ExtractedPage {
   const $ = cheerio.load(html);
+
+  const jsonLd: unknown[] = [];
+  $('script[type="application/ld+json"]').each((_, el) => {
+    const raw = $(el).contents().text().trim();
+    if (!raw || raw.length > MAX_JSONLD_CHARS) return;
+    try {
+      jsonLd.push(JSON.parse(raw));
+    } catch {
+      // Unparseable block — common enough on real sites. Skip it.
+    }
+  });
+
   $("script, style, noscript, svg, iframe").remove();
 
   const title = $("title").first().text().trim();
@@ -51,7 +74,7 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
 
   const text = $("body").text().replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_CHARS);
 
-  return { title, text, links, mailtos };
+  return { title, text, links, mailtos, jsonLd };
 }
 
 /** Recover the real local part when the match ran backwards into adjacent

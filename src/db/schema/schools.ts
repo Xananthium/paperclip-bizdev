@@ -179,6 +179,12 @@ export const pages = pgTable(
      * "legacy row", never "page genuinely had no links". */
     links: jsonb("links").$type<PageLink[]>(),
     mailtos: jsonb("mailtos").$type<PageMailto[]>(),
+    /** schema.org JSON-LD blocks. Deliberately NOT part of the legacy-row
+     * rule above: unlike links/mailtos, a missing value here costs nothing
+     * on a school crawl, and forcing a cache miss on it would re-fetch every
+     * page already cached. Callers that need it (event capture) ask for a
+     * fresh fetch with `maxAgeMs: 0`. */
+    jsonLd: jsonb("json_ld").$type<unknown[]>(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("pages_domain_ix").on(t.domain)],

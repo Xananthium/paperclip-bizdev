@@ -51,6 +51,13 @@ export interface FetchPageOptions {
   /** Override the status-class TTL. `0` forces a network fetch, which is how
    * an enrichment retry deliberately steps past a stale failure. */
   maxAgeMs?: number;
+  /** Also return the raw HTML. Off by default because the crawl issues
+   * thousands of fetches and the HTML is up to 2 MB each; only the event
+   * capture path needs the DOM (to read sponsor sections by structure
+   * rather than by guessing from flat text). A CACHE HIT CANNOT SATISFY
+   * THIS — `pages` stores extracted text, not HTML — so a caller that needs
+   * the DOM must also pass `maxAgeMs: 0`. */
+  withHtml?: boolean;
 }
 
 export interface FetchedPage {
@@ -58,6 +65,9 @@ export interface FetchedPage {
   statusCode: number;
   fromCache: boolean;
   page: ExtractedPage | null;
+  /** Only present when `withHtml` was requested AND the page came off the
+   * network this call. Never set on a cache hit — see FetchPageOptions. */
+  html?: string;
   /** "disallowed" | "blocked" | "error" when page is null */
   failure?: string;
 }
@@ -110,6 +120,7 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
         text: cached.textContent,
         links: cached.links ?? [],
         mailtos: cached.mailtos ?? [],
+        jsonLd: cached.jsonLd ?? [],
       },
     };
   }
@@ -126,6 +137,7 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
 
   let statusCode = 0;
   let extracted: ExtractedPage | null = null;
+  let html: string | undefined;
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*;q=0.8" },
@@ -136,7 +148,9 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
     const type = res.headers.get("content-type") ?? "";
     if (res.ok && type.includes("html")) {
       const buf = Buffer.from(await res.arrayBuffer());
-      extracted = extractPage(buf.subarray(0, MAX_HTML_BYTES).toString("utf8"), url);
+      const body = buf.subarray(0, MAX_HTML_BYTES).toString("utf8");
+      extracted = extractPage(body, url);
+      if (opts.withHtml) html = body;
     }
   } catch {
     statusCode = 0;
@@ -152,6 +166,7 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
     // Always an array, never null — see the legacy-row note above.
     links: extracted?.links ?? [],
     mailtos: extracted?.mailtos ?? [],
+    jsonLd: extracted?.jsonLd ?? [],
     fetchedAt: new Date(),
   };
   await db
@@ -162,7 +177,7 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
   if (!extracted) {
     return { url, statusCode, fromCache: false, page: null, failure: failureForStatus(statusCode) };
   }
-  return { url, statusCode, fromCache: false, page: extracted };
+  return { url, statusCode, fromCache: false, page: extracted, html };
 }
 
 /** Fetch a non-HTML resource (sitemap XML) through the same robots and
