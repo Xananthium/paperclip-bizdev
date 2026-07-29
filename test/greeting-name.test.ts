@@ -81,3 +81,29 @@ describe("buildSenderSignoff", () => {
     expect(buildSenderSignoff("Paperclip", "Paperclip CRM")).toBe("Paperclip CRM");
   });
 });
+
+describe("resolveGreetingName — the real drafts that shipped 'Hi Content,'", () => {
+  /** Every one of these was a live draft's contact name. The old rule only
+   * checked the FIRST token against the denylist, so a card that swallowed
+   * a job title or a location produced a greeting addressed to a noun. */
+  it.each([
+    ["Content Canvas Baker", "three tokens — a card, not a name"],
+    ["Business Manager", "second token is the giveaway"],
+    ["Varsity Team", "second token is the giveaway"],
+    ["Second Floor", "a location"],
+    ["Athletics Department", "a department"],
+    ["Head Coach", "a role"],
+  ])("falls back to a neutral greeting for %s (%s)", (name) => {
+    expect(resolveGreetingName(name)).toBeNull();
+  });
+
+  it.each([
+    ["Myra Lumpkinmlumpkin", "Myra"],
+    ["Paul Dykshoorn", "Paul"],
+    ["Rowan Fricker", "Rowan"],
+    ["Brad Cunningham (Technology Director)", "Brad"],
+    ["Maria, Esports Coach", "Maria"],
+  ])("still greets a real person: %s -> %s", (name, expected) => {
+    expect(resolveGreetingName(name)).toBe(expected);
+  });
+});

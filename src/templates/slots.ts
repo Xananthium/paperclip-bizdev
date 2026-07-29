@@ -49,6 +49,11 @@ const GREETING_NAME_DENYLIST = new Set([
   "college", "university", "district", "campus", "esports", "athletics",
   "recruiting", "recruitment", "enrollment", "cte", "stem", "gaming",
   "email",
+  // Place and layout words: scraped cards often carry a location where a
+  // name should be ("Second Floor", "Main Hall").
+  "floor", "suite", "room", "building", "hall", "center", "centre", "north",
+  "south", "east", "west", "second", "third", "fourth", "canvas", "content",
+  "varsity", "junior", "senior", "head", "assistant", "associate", "office",
 ]);
 
 /** Derive a first-name greeting from a scraped contact name, but only when
@@ -65,7 +70,27 @@ export function resolveGreetingName(name: string | null | undefined): string | n
   // A scraped "name" field is sometimes literally an email address rather
   // than a person's name — reject the whole string before token-splitting.
   if (/^\S+@\S+\.\S+$/.test(trimmed)) return null;
-  const first = trimmed.split(/\s+/)[0];
+
+  // Scraped cards routinely append a title after a delimiter — "Brad
+  // Cunningham (Technology Director)", "Maria, Esports Coach". Cut there
+  // first, so the name-shape rule below judges the name and not the job.
+  const nameOnly = trimmed.split(/[,(|–—]/)[0].trim();
+  const tokens = nameOnly.split(/\s+/).filter(Boolean);
+  // A trustworthy scrape looks like "Firstname Lastname". Anything longer is
+  // usually a card that swallowed a title or a location — "Content Canvas
+  // Baker", "Business Manager", "Second Floor" all produced real greetings
+  // ("Hi Content,", "Hi Business,", "Hi Second,") before this rule existed.
+  // Three-word real names lose out and fall back to "there"; that is the
+  // intended trade, stated in the doc comment above.
+  if (tokens.length < 1 || tokens.length > 2) return null;
+  // The denylist must apply to EVERY token, not just the first: it was the
+  // second word that gave away "Business Manager" and "Varsity Team".
+  for (const token of tokens) {
+    const word = token.replace(/[^A-Za-z'-]/g, "").toLowerCase();
+    if (word && GREETING_NAME_DENYLIST.has(word)) return null;
+  }
+
+  const first = tokens[0];
   if (!first) return null;
   // Strip surrounding punctuation (commas, parens, etc.) a scrape might leave.
   const cleaned = first.replace(/[^A-Za-z'-]/g, "");

@@ -1,0 +1,89 @@
+import "../src/env";
+/**
+ * Queue drafting for every lead that now clears the outreach threshold.
+ *
+ * Changing the threshold does not retro-draft: drafts are written by the
+ * `draft_email` pipeline step, and leads skipped under the old bar were
+ * skipped for good. Lowering the bar without this leaves the approvals
+ * queue empty and the change looking like it did nothing.
+ *
+ * Only enqueues where a draft could actually be produced — score at or
+ * above the bar, a sendable contact, the account not ruled out, and no
+ * draft already awaiting approval (the step enforces one live draft per
+ * lead; this just avoids queueing work that would be discarded).
+ *
+ * DRY RUN BY DEFAULT — pass --apply.
+ * Usage: pnpm tsx scripts/draft-qualifying.ts [tenant-slug] [--apply]
+ */
+import { sql } from "../src/db/client";
+
+const GENERIC = [
+  "info", "office", "admin", "webmaster", "contact", "support", "noreply",
+  "no-reply", "help", "frontdesk", "attendance", "registrar", "admissions",
+  "admission", "financialaid", "finaid", "hr", "humanresources", "library",
+  "bookstore", "alumni", "development", "advancement", "marketing",
+  "communications", "media", "news", "events", "tickets", "security",
+  "helpdesk", "it", "itsupport", "techsupport", "careers", "jobs",
+  "president", "provost", "athletics", "athletic", "athleticdevelopment",
+  "licensing", "mtickets", "boxoffice", "compliance", "equipment",
+  "sportsinfo", "sportsinformation", "camps", "sportscamps", "recruiting",
+];
+
+async function main() {
+  const args = process.argv.slice(2);
+  const apply = args.includes("--apply");
+  const slug = args.find((a) => !a.startsWith("--")) ?? "crm-demo";
+
+  const [tenant] = await sql`SELECT id, name, settings FROM tenants WHERE slug = ${slug}`;
+  if (!tenant) throw new Error(`tenant '${slug}' not found`);
+  const threshold = Number(tenant.settings?.minLeadScoreToDraft ?? 0);
+
+  const targets = await sql`
+    SELECT s.id AS school_id, s.name, l.score
+    FROM leads l
+    JOIN schools s ON s.id = l.school_id
+    WHERE l.tenant_id = ${tenant.id}
+      AND l.score >= ${threshold}
+      AND s.disqualified_at IS NULL
+      AND EXISTS (
+        SELECT 1 FROM contacts c
+        WHERE c.school_id = s.id
+          AND c.email IS NOT NULL
+          AND c.email_confidence = 'found'
+          AND lower(split_part(c.email, '@', 1)) <> ALL(${GENERIC})
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM emails e
+        WHERE e.lead_id = l.id AND e.status = 'pending_approval'
+      )
+    ORDER BY l.score DESC`;
+
+  console.log(
+    `[draft] ${tenant.name}: threshold ${threshold}, ${targets.length} lead(s) ready to draft`,
+  );
+  for (const t of targets.slice(0, 12)) console.log(`  ${String(t.score).padStart(3)}  ${t.name}`);
+  if (targets.length > 12) console.log(`  … and ${targets.length - 12} more`);
+
+  if (!apply) {
+    console.log("[draft] dry run — re-run with --apply to queue drafting.");
+    await sql.end();
+    return;
+  }
+
+  const [{ now }] = await sql<{ now: string }[]>`SELECT to_char(now(),'YYYYMMDD-HH24MISS') AS now`;
+  for (const t of targets) {
+    await sql`
+      INSERT INTO jobs (tenant_id, type, payload, dedupe_key, status)
+      VALUES (${tenant.id}, 'draft_email',
+              ${JSON.stringify({ schoolId: t.school_id })}::jsonb,
+              ${`draft_email:${t.school_id}:${now}`}, 'pending')
+      ON CONFLICT (dedupe_key) DO NOTHING`;
+  }
+  console.log(`[draft] queued ${targets.length} draft job(s)`);
+  await sql.end();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
