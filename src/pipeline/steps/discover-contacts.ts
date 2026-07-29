@@ -20,6 +20,7 @@ import {
   filterAthleticsContacts,
   isVendorRoot,
   rankAthleticsHosts,
+  registrableDomain,
   type StoredLink,
 } from "@/crawler/athletics";
 import { discoverUrlsFromSitemaps, sitemapsFromRobots } from "@/crawler/sitemap";
@@ -347,7 +348,56 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   // list, and `marketing@` — often a company's only published address — is
   // blocked by it.
   const discovered = extractContacts(crawl, school.type);
-  const keep = filter ? filter(discovered) : discovered;
+  let keep = filter ? filter(discovered) : discovered;
+
+  // A company's contacts must live on the company's own domain.
+  //
+  // The first real sponsor run credited "St. Louis Wheel" with
+  // nancy@insightrocks.com — their web agency, reachable from their footer.
+  // Exactly the Hillsdale failure in a new place: a page we crawled for one
+  // account contains addresses belonging to another. Schools are covered by
+  // the athletics filter; nothing covered companies.
+  //
+  // Dropping a parent company's address (Safety-Kleen publishes
+  // @cleanharbors.com) is the right trade: no contact beats a contact at a
+  // company we never actually verified.
+  if (school.type === "company" && school.websiteUrl) {
+    const own = registrableDomain(domainOf(school.websiteUrl));
+    const before = keep.length;
+    keep = keep.filter((c) => {
+      const at = c.email.lastIndexOf("@");
+      return at >= 0 && registrableDomain(c.email.slice(at + 1)) === own;
+    });
+    if (keep.length < before) {
+      console.log(
+        `[discover_contacts] ${school.name}: dropped ${before - keep.length} off-domain contact(s)`,
+      );
+    }
+  }
+
+  // At a company, a contact must have a RECOGNISED SPONSORSHIP TITLE.
+  //
+  // Measured, not assumed: 29 real sponsor sites produced ten addresses and
+  // not one belonged to an identifiable person in a sponsorship role. What
+  // came back was gdpr@, giftcards@, supplierdiversity@, an order desk, a
+  // privacy opt-out — each with a scraped "name" like "For International"
+  // or "Manchester Rd", because the name guesser grabs any capitalised
+  // phrase near the address.
+  //
+  // Companies do not publish their partnerships manager, and no amount of
+  // blocklist will turn a customer-service inbox into one. So the crawl
+  // stores a company contact only when it identified the ROLE. Everything
+  // else is left for a person to enter by hand, which the manual path
+  // already supports and which is how these are really found.
+  if (school.type === "company") {
+    const before = keep.length;
+    keep = keep.filter((c) => c.title !== null);
+    if (keep.length < before) {
+      console.log(
+        `[discover_contacts] ${school.name}: dropped ${before - keep.length} untitled contact(s) — no sponsorship role identified`,
+      );
+    }
+  }
 
   let inserted = 0;
   for (const c of keep) {

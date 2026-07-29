@@ -108,8 +108,24 @@ const GENERIC_PATTERNS: RegExp[] = [
  * of companies we can actually write to. */
 const COMPANY_ALLOWED_LOCALPARTS = new Set([
   "marketing", "events", "sponsorship", "sponsorships", "partnerships",
-  "partner", "partners", "media", "communications", "pr", "brand",
-  "sales", "president",
+  "partner", "partners", "brand",
+  // `sales`, `president`, `media`, `communications` and `pr` were allowed
+  // in the first version and immediately let junk through on the live run
+  // — sales@ and ussales@ at a sanitation contractor, reaching an order
+  // desk. Narrowed to inboxes that only exist because someone handles
+  // sponsorship enquiries.
+]);
+
+/** Inboxes a company publishes that are emphatically not a sponsorship
+ * route. Drawn from what the first 29 sponsor accounts actually produced:
+ * customer care, gift cards, supplier diversity, a privacy opt-out. */
+const COMPANY_GENERIC_LOCALPARTS = new Set([
+  "customercare", "customerservice", "customerservices", "custserv",
+  "clientservices", "clientserv", "snclientserv", "community",
+  "supplierdiversity", "giftcards", "giftcard", "orders", "billing",
+  "accounts", "accounting", "invoices", "feedback", "privacy", "legal",
+  "investors", "ir", "vendors", "procurement", "purchasing", "returns",
+  "warranty", "qa", "quality", "safety", "compliance", "sales", "ussales",
 ]);
 
 /** True when the local part is a shared/departmental inbox rather than a
@@ -120,7 +136,11 @@ const COMPANY_ALLOWED_LOCALPARTS = new Set([
  * present behaviour exactly. */
 export function isGenericLocalpart(localpart: string, accountType?: AccountType): boolean {
   const lp = localpart.toLowerCase();
-  if (accountType === "company" && COMPANY_ALLOWED_LOCALPARTS.has(lp)) return false;
+  if (accountType === "company") {
+    if (COMPANY_GENERIC_LOCALPARTS.has(lp)) return true;
+    if (/^(customer|client)/.test(lp)) return true;
+    if (COMPANY_ALLOWED_LOCALPARTS.has(lp)) return false;
+  }
   if (GENERIC_LOCALPARTS.has(lp)) return true;
   return GENERIC_PATTERNS.some((re) => re.test(lp));
 }

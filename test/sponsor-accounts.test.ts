@@ -123,3 +123,33 @@ describe("scoring a sponsor", () => {
     expect(points(fit("company", 1), "FIT_BUYING_ROLE_COVERAGE")).toBeGreaterThan(0);
   });
 });
+
+describe("what the first real sponsor run actually produced", () => {
+  // Ten contacts across 29 sponsors, and not one a person with a
+  // sponsorship title. Each of these is a real address that was stored.
+  it("blocks the shared inboxes that got through", () => {
+    for (const lp of [
+      "customercare", // customercare@dominoscustomercare.com
+      "sales", // sales@r-rstl.com — an order desk
+      "ussales", // ussales@r-rstl.com
+      "supplierdiversity", // supplierdiversity@cleanharbors.com
+      "community", // community@schnucks.com
+      "giftcards", // giftcards@schnucks.com
+      "qa", // qa@vpracingfuels.com
+      "snclientserv", // snclientserv@stifel.com
+    ]) {
+      expect(isGenericLocalpart(lp, "company")).toBe(true);
+    }
+  });
+
+  it("still lets a sponsorship route through", () => {
+    expect(isGenericLocalpart("sponsorship", "company")).toBe(false);
+    expect(isGenericLocalpart("partnerships", "company")).toBe(false);
+    expect(isGenericLocalpart("marketing", "company")).toBe(false);
+  });
+
+  it("does not block a person whose name starts like a blocked word", () => {
+    expect(isGenericLocalpart("salvador", "company")).toBe(false);
+    expect(isGenericLocalpart("qadir", "company")).toBe(false);
+  });
+});
