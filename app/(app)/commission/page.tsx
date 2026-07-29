@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { db } from "@/db/client";
+import { deals, schools } from "@/db/schema";
+import { RecordPaymentForm } from "../_components/RecordPaymentForm";
 import { buildCommissionStatement } from "@/deals/statements";
 import { buildPipelineReport } from "@/deals/pipeline-report";
 import { currentPeriod } from "@/deals/period";
@@ -18,6 +22,16 @@ export default async function CommissionPage({
   const period = params.period ?? currentPeriod();
 
   const fallbackRateBps = auth.tenant.settings.commissionRateBps ?? 2000;
+
+  // Deals a payment could land against. Lost deals are excluded — recording
+  // money against one is almost always a mis-click, and the deal page is
+  // still there for the genuine exception.
+  const payableDeals = await db
+    .select({ id: deals.id, name: deals.name, schoolName: schools.name })
+    .from(deals)
+    .innerJoin(schools, eq(deals.schoolId, schools.id))
+    .where(and(eq(deals.tenantId, auth.tenant.id), notInArray(deals.stage, ["closed_lost"])))
+    .orderBy(asc(schools.name));
 
   const [{ rows, totals }, pipeline] = await Promise.all([
     buildCommissionStatement(auth.tenant.id, period, fallbackRateBps, params.repId),
@@ -52,6 +66,8 @@ export default async function CommissionPage({
           </button>
         </form>
       </div>
+
+      <RecordPaymentForm deals={payableDeals} />
 
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {statCards.map((card) => (

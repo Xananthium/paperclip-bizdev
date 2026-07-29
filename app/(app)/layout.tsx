@@ -31,7 +31,9 @@ export default async function AppLayout({
     { href: "/catalog", label: "Catalog" },
     { href: "/events", label: "Race events" },
     { href: "/commission", label: "Commission" },
-    { href: "/approvals", label: "Approvals" },
+    // Approvals is a tab of Outreach, not a second top-level section — one
+    // route, one place to find it. The /approvals route and every existing
+    // link to it (dashboard tile included) still work.
     { href: "/outreach", label: "Outreach" },
     { href: "/gaps", label: "Needs research" },
     { href: "/registrations", label: "Accounts" },
