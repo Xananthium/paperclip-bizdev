@@ -8,7 +8,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/db/client", () => ({ db: {}, sql: {} }));
 
 import { resolveGreetingName } from "@/pipeline/steps/shared";
-import { buildSenderSignoff } from "@/pipeline/steps/draft-email";
+// Both now live in the template layer, which has no database import.
+import { buildSenderSignoff } from "@/templates/slots";
 
 describe("resolveGreetingName", () => {
   it("falls back to null (neutral greeting) for titles/departments scraped as the name", () => {

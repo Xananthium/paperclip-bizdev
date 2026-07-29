@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
@@ -247,7 +248,12 @@ export default async function LeadDetailPage({
         <ScoreFeedbackButtons leadId={lead.id} />
       </div>
 
-      <h2 className="mb-2 text-lg font-medium">Contacts</h2>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-lg font-medium">Contacts</h2>
+        <Link href="/outreach/batch" className="text-xs text-muted hover:underline">
+          Email several prospects at once →
+        </Link>
+      </div>
       <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-sm">
@@ -261,6 +267,19 @@ export default async function LeadDetailPage({
                     <span className={c.emailConfidence === "found" ? "text-teal" : "text-amber"}>
                       {c.emailConfidence}
                     </span>
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    {/* Straight into the composer with this person already
+                        chosen — writing from the account you are looking at
+                        is the whole point of putting the button here. */}
+                    {c.emailConfidence === "found" && (
+                      <Link
+                        href={`/outreach/compose?contactId=${c.id}`}
+                        className="rounded-md border border-edge px-3 py-1 text-xs text-primary-hi hover:bg-raised"
+                      >
+                        Write email
+                      </Link>
+                    )}
                   </td>
                 </tr>
               ))}

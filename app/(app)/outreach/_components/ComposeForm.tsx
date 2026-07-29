@@ -17,11 +17,28 @@ interface ContactHit {
  * The recipient is chosen from contacts we already hold rather than typed
  * freely: every address in this system is traceable to a page someone can
  * open, and a free-text "To" field would be the one hole in that. */
-export function ComposeForm({ postalAddress }: { postalAddress: string }) {
+export interface TemplateChoice {
+  id: string;
+  key: string;
+  variant: number;
+  subjectTemplate: string;
+}
+
+export function ComposeForm({
+  postalAddress,
+  templates,
+  initialContact,
+}: {
+  postalAddress: string;
+  templates: TemplateChoice[];
+  initialContact?: ContactHit | null;
+}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<ContactHit[]>([]);
-  const [picked, setPicked] = useState<ContactHit | null>(null);
+  const [picked, setPicked] = useState<ContactHit | null>(initialContact ?? null);
+  const [templateId, setTemplateId] = useState("");
+  const [loadingTemplate, setLoadingTemplate] = useState(false);
   const [subject, setSubject] = useState("");
   const [bodyText, setBodyText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,6 +62,32 @@ export function ComposeForm({ postalAddress }: { postalAddress: string }) {
       clearTimeout(timer);
     };
   }, [query, picked]);
+
+  /** Fill the editor from a template rendered against THIS prospect — the
+   * same slot builder the pipeline uses, so what you see is what it writes.
+   * Still fully editable afterwards; a template is a starting point. */
+  async function applyTemplate(id: string) {
+    setTemplateId(id);
+    if (!id || !picked) return;
+    setLoadingTemplate(true);
+    setError(null);
+    const res = await fetch("/api/crm/emails/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contactId: picked.id, templateId: id }),
+    });
+    setLoadingTemplate(false);
+    if (res.ok) {
+      const data = await res.json();
+      setSubject(data.subject);
+      setBodyText(data.bodyText);
+      if (!data.ok) {
+        setError(`Template needs data we do not have: ${data.missingSlots.join(", ")}`);
+      }
+    } else {
+      setError("Couldn't render that template.");
+    }
+  }
 
   async function submit(sendNow: boolean) {
     if (!picked) {
@@ -135,6 +178,32 @@ export function ComposeForm({ postalAddress }: { postalAddress: string }) {
           </>
         )}
       </div>
+
+      {templates.length > 0 && (
+        <div>
+          <label className="mb-1 block text-xs text-muted">
+            Start from a template {picked ? "" : "(pick a recipient first)"}
+          </label>
+          <select
+            className={input}
+            value={templateId}
+            disabled={!picked || loadingTemplate}
+            onChange={(e) => applyTemplate(e.target.value)}
+          >
+            <option value="">Write from scratch</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.key.replace(/_/g, " ")} · v{t.variant} — {t.subjectTemplate}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted/80">
+            {loadingTemplate
+              ? "Rendering with this prospect's research…"
+              : "Filled with this prospect's real research, then yours to edit."}
+          </p>
+        </div>
+      )}
 
       <div>
         <label className="mb-1 block text-xs text-muted">Subject</label>

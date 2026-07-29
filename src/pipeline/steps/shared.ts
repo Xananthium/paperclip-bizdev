@@ -92,54 +92,11 @@ export async function setLeadStage(leadId: string, stage: LeadStage) {
  * actually captured is a job title, a department, or page boilerplate (e.g.
  * "Office Manager", "Contact Us Via", "President Cody Morelock"). Matched
  * case-insensitively against the first whitespace-separated token only. */
-const GREETING_NAME_DENYLIST = new Set([
-  "president", "vice", "director", "manager", "coordinator", "office",
-  "department", "dept", "admissions", "admission", "health", "professions",
-  "contact", "info", "information", "staff", "faculty", "dean", "chair",
-  "chairman", "chairperson", "principal", "superintendent", "provost",
-  "registrar", "chancellor", "coach", "advisor", "adviser", "teacher",
-  "professor", "secretary", "assistant", "administrator", "administration",
-  "services", "human", "resources", "technology", "athletics", "athletic",
-  "activities", "club", "program", "committee", "board", "via", "us", "we",
-  "team", "group", "division", "support", "help", "helpdesk", "webmaster",
-  "admin", "hr", "it", "general", "main", "front", "desk", "communications",
-  "marketing", "development", "advancement", "alumni", "library",
-  "bookstore", "financial", "aid", "career", "careers", "student",
-  "students", "parent", "parents", "welcome", "hello", "hi", "school",
-  "college", "university", "district", "campus", "esports", "athletics",
-  "recruiting", "recruitment", "enrollment", "cte", "stem", "gaming",
-  "email",
-]);
+/** Moved to @/templates/slots so the template layer can use it without
+ * pulling in the database. Re-exported here because the pipeline steps and
+ * their tests import it from this module. */
+export { resolveGreetingName } from "@/templates/slots";
 
-/** Derive a first-name greeting from a scraped contact name, but only when
- * it's confidently a person's given name. Scraped "names" are frequently a
- * job title or department instead (e.g. "Office Manager", "Health
- * Professions"), and greeting those verbatim ("Hi Office,") reads as broken.
- * Prefer a false negative (fall back to a neutral "there") over guessing
- * wrong — this is deliberately a denylist + shape heuristic, not an attempt
- * to positively identify real names. */
-export function resolveGreetingName(name: string | null | undefined): string | null {
-  if (!name) return null;
-  const trimmed = name.trim();
-  if (!trimmed) return null;
-  // A scraped "name" field is sometimes literally an email address rather
-  // than a person's name — reject the whole string before token-splitting.
-  if (/^\S+@\S+\.\S+$/.test(trimmed)) return null;
-  const first = trimmed.split(/\s+/)[0];
-  if (!first) return null;
-  // Strip surrounding punctuation (commas, parens, etc.) a scrape might leave.
-  const cleaned = first.replace(/[^A-Za-z'-]/g, "");
-  if (cleaned.length < 2) return null;
-  // Must look like a plain Title-Case word — rejects ALL-CAPS department
-  // acronyms ("IT", "STEM") and oddly-cased scrape artifacts alike.
-  const titleCase = cleaned[0].toUpperCase() + cleaned.slice(1).toLowerCase();
-  if (cleaned !== titleCase) return null;
-  if (GREETING_NAME_DENYLIST.has(cleaned.toLowerCase())) return null;
-  // Belt-and-suspenders on top of the denylist entry above, in case denylist
-  // logic changes later — "Email" must never resolve as a greeting name.
-  if (cleaned.toLowerCase() === "email") return null;
-  return cleaned;
-}
 
 export async function sendableContact(tenantId: string, schoolId: string) {
   const { isGenericLocalpart } = await import("@/crawler/contacts");

@@ -1,16 +1,53 @@
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { emailConnections } from "@/db/schema";
+import { emailConnections, emailTemplates, contacts, schools } from "@/db/schema";
 import { OutreachNav } from "../_components/OutreachNav";
 import { ComposeForm } from "../_components/ComposeForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function ComposePage() {
+export default async function ComposePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ contactId?: string }>;
+}) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const params = await searchParams;
+
+  // Arriving from a prospect page: preselect who this is for, so you never
+  // have to remember which account you clicked from.
+  let initialContact = null;
+  if (params.contactId) {
+    const [hit] = await db
+      .select({
+        id: contacts.id,
+        name: contacts.name,
+        title: contacts.title,
+        email: contacts.email,
+        schoolName: schools.name,
+        state: schools.state,
+      })
+      .from(contacts)
+      .innerJoin(schools, eq(contacts.schoolId, schools.id))
+      .where(and(eq(contacts.id, params.contactId), eq(contacts.tenantId, auth.tenant.id)));
+    if (hit?.email) initialContact = { ...hit, email: hit.email };
+  }
+
+  const templateRows = await db
+    .select()
+    .from(emailTemplates)
+    .where(or(eq(emailTemplates.tenantId, auth.tenant.id), isNull(emailTemplates.tenantId)))
+    .orderBy(asc(emailTemplates.key), asc(emailTemplates.variant));
+  const own = templateRows.filter((t) => t.tenantId);
+  const templates = (own.length > 0 ? own : templateRows).map((t) => ({
+    id: t.id,
+    key: t.key,
+    variant: t.variant,
+    subjectTemplate: t.subjectTemplate,
+  }));
 
   const [connection] = await db
     .select({ fromEmail: emailConnections.fromEmail })
@@ -45,7 +82,7 @@ export default async function ComposePage() {
         </div>
       )}
 
-      <ComposeForm postalAddress={postal} />
+      <ComposeForm postalAddress={postal} templates={templates} initialContact={initialContact} />
     </div>
   );
 }
