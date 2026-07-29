@@ -48,6 +48,17 @@ export interface IpedsRecord {
   excluded: boolean;
   /** 0 = public 4yr, 1 = private nonprofit 4yr, 2 = public 2yr, 3 = other. */
   rank: number;
+  /** Office of Postsecondary Education ID. The last two digits are the
+   * BRANCH NUMBER: `00` is the main campus, `01`+ are branches reporting
+   * under it. This is the only reliable main-vs-branch signal in the file —
+   * institution names are not, since "at"/hyphen conventions differ per
+   * system ("Kent State University at Kent" is a main campus; "University of
+   * Michigan-Dearborn" is independent). */
+  opeid: string | null;
+  /** OPEFLAG 2 = reported under a parent's OPEID. Catches the handful of
+   * branches that share their parent's OPEID outright rather than taking a
+   * suffix. */
+  opeflag: number | null;
 }
 
 function splitCsvLine(line: string): string[] {
@@ -137,6 +148,8 @@ export async function loadIpedsRows(): Promise<IpedsRecord[]> {
   const iLevel = col("iclevel");
   const iSector = col("sector");
   const iDeg = col("deggrant");
+  const iOpeid = col("opeid");
+  const iOpeflag = col("opeflag");
   if ([iName, iCity, iState, iWeb, iId].some((i) => i < 0)) {
     throw new Error("IPEDS HD columns not found — file format changed?");
   }
@@ -171,6 +184,8 @@ export async function loadIpedsRows(): Promise<IpedsRecord[]> {
       ncesId: cells[iId],
       excluded: EXCLUDE_NAME.test(name) || badLevel || nonDegree,
       rank: sector === 1 ? 0 : sector === 2 ? 1 : sector === 4 ? 2 : 3,
+      opeid: iOpeid >= 0 ? (cells[iOpeid] ?? "").trim() || null : null,
+      opeflag: iOpeflag >= 0 && cells[iOpeflag] !== "" ? Number(cells[iOpeflag]) : null,
     });
   }
   ipedsCache = out;

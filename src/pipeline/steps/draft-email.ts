@@ -2,7 +2,7 @@
  * The draft lands in pending_approval — the automated pipeline ENDS here.
  * A human approves in the UI before send_email is ever enqueued. */
 import { randomBytes } from "node:crypto";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
 import { renderTemplate } from "@/templates/render";
@@ -41,6 +41,37 @@ export async function draftEmailStep(job: Job): Promise<void> {
   if (!contact || !contact.email) {
     console.log(`[draft_email] ${school.name}: no sendable contact, skipping`);
     return;
+  }
+
+  // Campus hierarchy gate. Seven Kent State regional campuses were queued
+  // alongside the main campus — eight near-identical emails into one
+  // university system, each naming its campus in the subject line.
+  //
+  // A SKIP, not a disqualification: some regional campuses buy
+  // independently, and this is reversible from the queue. It only holds
+  // while the parent is actually being worked; once the parent's email is
+  // cancelled or has run its course, the branch becomes eligible again.
+  if (school.isBranch && school.parentSchoolId) {
+    const [parentEmail] = await db
+      .select({ id: emails.id })
+      .from(emails)
+      .innerJoin(leads, eq(emails.leadId, leads.id))
+      .where(
+        and(
+          eq(leads.schoolId, school.parentSchoolId),
+          inArray(emails.status, ["pending_approval", "approved", "sent"]),
+        ),
+      );
+    if (parentEmail) {
+      console.log(`[draft_email] ${school.name}: parent campus already contacted, skipping`);
+      await emitActivity(
+        job.tenantId,
+        "draft_created",
+        `${school.name} skipped — its main campus is already being contacted`,
+        { schoolId: school.id, leadId: lead.id, meta: { reason: "branch_campus" } },
+      );
+      return;
+    }
   }
 
   // Outreach quality gate. Below the tenant's bar the lead stops here: no

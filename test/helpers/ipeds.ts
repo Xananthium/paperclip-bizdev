@@ -21,6 +21,10 @@ function record(
     ncesId,
     excluded: false,
     rank: 0,
+    // Main campus unless a test says otherwise — the fixtures here predate
+    // branch detection and every one of them is an independent institution.
+    opeid: null,
+    opeflag: null,
     ...extra,
   };
 }

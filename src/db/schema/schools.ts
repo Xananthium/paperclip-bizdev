@@ -30,6 +30,21 @@ export const schools = pgTable(
      * or pasted by a human on the Needs-research worklist. */
     athleticsUrl: text("athletics_url"),
     ncesId: text("nces_id"),
+    /* --- campus hierarchy ---
+     *
+     * OPEID is the federal Office of Postsecondary Education ID; its last
+     * two digits are the branch number (`00` = main, `01`+ = a branch
+     * reporting under it). Measured over 193 tenant schools it identified
+     * every Kent State regional and excluded the main campus with no false
+     * positives — where name matching produced 26, because "at"/hyphen
+     * conventions differ per system.
+     *
+     * `isBranch` is stored rather than derived so a hand-corrected campus
+     * stays corrected, and so the pipeline does not re-parse a CSV to answer
+     * a question it asks on every draft. */
+    opeid: text("opeid"),
+    isBranch: boolean("is_branch").notNull().default(false),
+    parentSchoolId: uuid("parent_school_id"),
     /** "feed" = league-roster feed discovery (see @/discovery/feeds).
      * "search" is reserved but unused — no search vendor is wired up. */
     source: text("source", {

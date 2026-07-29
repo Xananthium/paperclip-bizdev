@@ -75,6 +75,7 @@ export default async function LeadsPage({
       summary: leads.summary,
       schoolName: schools.name,
       schoolType: schools.type,
+      isBranch: schools.isBranch,
       state: schools.state,
       crawlStatus: schools.crawlStatus,
     })
@@ -179,6 +180,11 @@ export default async function LeadsPage({
                   </td>
                   <td className="px-4 py-2">
                     {row.schoolType === "high_school" ? "HS" : row.schoolType === "college" ? "College" : "Library"}
+                    {row.isBranch && (
+                      <span className="ml-1 text-[10px] text-muted/80" title="Branch campus — the main campus is a separate account">
+                        branch
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2">{row.state ?? "—"}</td>
                   <td className="px-4 py-2 font-semibold">{row.score}</td>

@@ -56,6 +56,18 @@ async function main() {
         SELECT 1 FROM emails e
         WHERE e.lead_id = l.id AND e.status = 'pending_approval'
       )
+      -- A branch campus whose main campus is already being worked. The
+      -- draft step enforces this too; repeating it here keeps the script
+      -- from queueing jobs that would only be skipped, and from reporting
+      -- work that is not going to happen.
+      AND NOT (
+        s.is_branch AND s.parent_school_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM emails pe
+          JOIN leads pl ON pl.id = pe.lead_id
+          WHERE pl.school_id = s.parent_school_id
+            AND pe.status IN ('pending_approval','approved','sent')
+        )
+      )
     ORDER BY l.score DESC`;
 
   console.log(
