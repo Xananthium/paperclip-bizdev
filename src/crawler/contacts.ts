@@ -4,6 +4,7 @@
  * emails are stored flagged and BLOCKED from the send path. */
 import { findObfuscatedEmails } from "./extract";
 import type { CrawlResult } from "./fetch";
+import type { AccountType } from "@/db/schema/schools";
 
 export interface DiscoveredContact {
   name: string | null;
@@ -28,6 +29,29 @@ const TITLE_PATTERNS: { pattern: RegExp; title: string }[] = [
   { pattern: /dean of students/i, title: "Dean of Students" },
   { pattern: /club (sponsor|advisor)/i, title: "Club Advisor" },
   { pattern: /gaming (club|team)/i, title: "Gaming Club Advisor" },
+];
+
+/** Titles worth emailing at a SPONSOR company — the people who own an
+ * activation budget.
+ *
+ * A separate allowlist rather than more entries on the school one: the
+ * school list is what keeps a college's 200-person directory down to the
+ * dozen people worth writing to, and "Marketing Manager" at a university is
+ * not who we want. At a dealership or a beverage brand it is exactly who we
+ * want. Which list applies is decided by the account's type. */
+const SPONSOR_TITLE_PATTERNS: { pattern: RegExp; title: string }[] = [
+  { pattern: /sponsorship\s*(manager|director|lead|coordinator)?/i, title: "Sponsorship Manager" },
+  { pattern: /partnerships?\s*(manager|director|lead|coordinator)?/i, title: "Partnerships Manager" },
+  { pattern: /experiential\s*(marketing)?/i, title: "Experiential Marketing" },
+  { pattern: /brand\s*(manager|director|activation|marketing)/i, title: "Brand Manager" },
+  { pattern: /event\s*(marketing|manager|director|coordinator|producer)/i, title: "Event Marketing" },
+  { pattern: /activation(s)?\s*(manager|lead|director)?/i, title: "Activation Manager" },
+  { pattern: /field\s*marketing/i, title: "Field Marketing" },
+  { pattern: /trade\s*show/i, title: "Trade Show Manager" },
+  { pattern: /(marketing|communications)\s*(manager|director|vp|vice president|head)/i, title: "Marketing Manager" },
+  { pattern: /(vp|vice president|head)\s+of\s+(marketing|partnerships|sponsorship|brand)/i, title: "VP Marketing" },
+  { pattern: /(chief marketing officer|\bcmo\b)/i, title: "CMO" },
+  { pattern: /(general manager|owner|president)/i, title: "Owner / GM" },
 ];
 
 /** Very common non-person inboxes we skip. (Waynesburg test: a draft
@@ -72,10 +96,31 @@ const GENERIC_PATTERNS: RegExp[] = [
   /\.(mail|info)$/, // mgoblue.mail@
 ];
 
+/** Inboxes that are generic at a SCHOOL but are the front door at a
+ * company.
+ *
+ * `marketing@`, `events@` and `sponsorship@` are on the blocklist because
+ * of what they mean on a .edu — a department, never a person. At a
+ * dealership or a regional brand they are frequently the ONLY published
+ * address, and they are read by the person who owns the activation budget.
+ * Blocking them there would leave the sponsor motion with no route in at
+ * all, which is the difference between a list of company names and a list
+ * of companies we can actually write to. */
+const COMPANY_ALLOWED_LOCALPARTS = new Set([
+  "marketing", "events", "sponsorship", "sponsorships", "partnerships",
+  "partner", "partners", "media", "communications", "pr", "brand",
+  "sales", "president",
+]);
+
 /** True when the local part is a shared/departmental inbox rather than a
- * person. Exported so the send gate and manual entry apply one rule. */
-export function isGenericLocalpart(localpart: string): boolean {
+ * person. Exported so the send gate and manual entry apply one rule.
+ *
+ * `accountType` decides which rule: pass the account's type where it is
+ * known. It defaults to the school rule, so every existing caller keeps its
+ * present behaviour exactly. */
+export function isGenericLocalpart(localpart: string, accountType?: AccountType): boolean {
   const lp = localpart.toLowerCase();
+  if (accountType === "company" && COMPANY_ALLOWED_LOCALPARTS.has(lp)) return false;
   if (GENERIC_LOCALPARTS.has(lp)) return true;
   return GENERIC_PATTERNS.some((re) => re.test(lp));
 }
@@ -140,20 +185,24 @@ function guessNameFromContext(context: string, email: string): string | null {
   return null;
 }
 
-function matchTitle(context: string): string | null {
-  for (const { pattern, title } of TITLE_PATTERNS) {
+function matchTitle(context: string, accountType?: AccountType): string | null {
+  const patterns = accountType === "company" ? SPONSOR_TITLE_PATTERNS : TITLE_PATTERNS;
+  for (const { pattern, title } of patterns) {
     if (pattern.test(context)) return title;
   }
   return null;
 }
 
-export function discoverContacts(crawl: CrawlResult): DiscoveredContact[] {
+export function discoverContacts(
+  crawl: CrawlResult,
+  accountType?: AccountType,
+): DiscoveredContact[] {
   const byEmail = new Map<string, DiscoveredContact>();
 
   for (const m of crawl.mailtos) {
     const local = m.email.split("@")[0];
-    if (isGenericLocalpart(local)) continue;
-    const title = matchTitle(m.context);
+    if (isGenericLocalpart(local, accountType)) continue;
+    const title = matchTitle(m.context, accountType);
     const existing = byEmail.get(m.email);
     // Prefer entries where we matched an allowlisted title.
     if (existing && existing.title && !title) continue;
@@ -169,11 +218,18 @@ export function discoverContacts(crawl: CrawlResult): DiscoveredContact[] {
   // Obfuscated emails from staff-directory-looking pages.
   for (const page of crawl.pagesVisited) {
     const urlLower = page.url.toLowerCase();
-    if (!/staff|directory|faculty|contact|athletic|esport/.test(urlLower)) continue;
+    // A company publishes its people under /team, /leadership or /about —
+    // it has no /faculty. Using the school pattern on a sponsor site skips
+    // every page that would have had a contact on it.
+    const peoplePages =
+      accountType === "company"
+        ? /team|leadership|about|contact|people|management|staff|our-company/
+        : /staff|directory|faculty|contact|athletic|esport/;
+    if (!peoplePages.test(urlLower)) continue;
     for (const email of findObfuscatedEmails(page.text)) {
       if (byEmail.has(email)) continue;
       const local = email.split("@")[0];
-      if (isGenericLocalpart(local)) continue;
+      if (isGenericLocalpart(local, accountType)) continue;
       byEmail.set(email, {
         name: guessNameFromContext(page.text.slice(0, 400), email),
         title: null,

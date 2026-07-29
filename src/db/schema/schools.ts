@@ -13,13 +13,27 @@ import { tenants, users } from "./core";
 import { signalDefs } from "./packs";
 import type { Explanation } from "@/scoring/spec";
 
+/** What kind of account this is. Exported so the scoring engine, the API
+ * validators and the crawler stop repeating the union — a fourth member was
+ * added and the copies did not move with it. */
+export type AccountType = "high_school" | "college" | "library" | "company";
+
+export const ACCOUNT_TYPES: AccountType[] = ["high_school", "college", "library", "company"];
+
 export const schools = pgTable(
   "schools",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
     name: text("name").notNull(),
-    type: text("type", { enum: ["high_school", "college", "library"] }).notNull(),
+    /** `company` is a SPONSOR account — a brand, dealership or venue that
+     * backs a race event. It runs through the same crawl → contacts →
+     * score → draft pipeline as a school, because the work is identical;
+     * only the titles worth finding and the pitch differ. The column is a
+     * drizzle-side enum (plain text in Postgres), so widening it needs no
+     * migration — but every other place that repeats the union does need
+     * widening, which is why `AccountType` below is exported. */
+    type: text("type", { enum: ["high_school", "college", "library", "company"] }).notNull(),
     city: text("city"),
     state: text("state"),
     websiteUrl: text("website_url"),

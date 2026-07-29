@@ -99,6 +99,13 @@
       "when": 1785343861921,
       "tag": "0013_pages_json_ld",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1785343921921,
+      "tag": "0014_event_sponsors",
+      "breakpoints": true
     }
   ]
 }

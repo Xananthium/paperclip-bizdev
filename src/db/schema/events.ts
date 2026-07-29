@@ -62,6 +62,45 @@ export const raceEvents = pgTable(
   ],
 );
 
+/** A company that backs an event — the join that finally ties `race_events`
+ * to the account graph.
+ *
+ * The sponsor itself is an ordinary `schools` row with `type = 'company'`,
+ * so it gets the same crawl → contacts → score → draft treatment as a
+ * school and nothing has to be rebuilt for it. This table records the
+ * RELATIONSHIP: which event, at what level, and — the part that matters for
+ * trusting it later — the page the claim came from.
+ *
+ * `sourceUrl` is not decoration. A sponsor read off a logo wall is a guess
+ * until someone can see where it came from, and the same wall has already
+ * produced one name paired with another company's domain. */
+export const eventSponsors = pgTable(
+  "event_sponsors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    eventId: uuid("event_id").notNull().references(() => raceEvents.id),
+    /** The sponsor's account row (`schools.type = 'company'`). */
+    schoolId: uuid("school_id").notNull(),
+    /** "Presenting", "Official Fuel", whatever the page called it. Free
+     * text because sponsorship tiers have no standard vocabulary. */
+    tier: text("tier"),
+    /** Where we read it: the event page, the site's own event data, or a
+     * person who typed it in. */
+    via: text("via", { enum: ["jsonld", "section", "text", "manual"] })
+      .notNull()
+      .default("manual"),
+    sourceUrl: text("source_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("event_sponsors_event_ix").on(t.eventId),
+    index("event_sponsors_school_ix").on(t.schoolId),
+    // The same sponsor captured twice off the same event is one row.
+    uniqueIndex("event_sponsors_event_school_ux").on(t.eventId, t.schoolId),
+  ],
+);
+
 /** Notes a person writes on an event.
  *
  * A separate table from `notes` (in schools.ts) rather than widening it:

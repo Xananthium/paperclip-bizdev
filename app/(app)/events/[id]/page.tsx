@@ -3,9 +3,10 @@ import { redirect, notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { raceEvents, eventNotes, users } from "@/db/schema";
+import { raceEvents, eventNotes, eventSponsors, leads, schools, users } from "@/db/schema";
 import { RaceEventStatusSelect } from "../../_components/RaceEventStatusSelect";
 import { EventNoteForm } from "../../_components/EventNoteForm";
+import { EventSponsorResearch } from "../../_components/EventSponsors";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,14 @@ const STATUS_COLORS: Record<string, string> = {
   quoted: "bg-amber/15 text-amber",
   booked: "bg-teal/25 text-teal",
   passed: "bg-danger/15 text-danger",
+};
+
+/** How a sponsor was found, in words rather than a field name. */
+const VIA_LABEL: Record<string, string> = {
+  jsonld: "the site's event data",
+  section: "the page's sponsor list",
+  text: "the page text",
+  manual: "entered by hand",
 };
 
 function formatDate(value: string | null): string {
@@ -53,6 +62,26 @@ export default async function EventDetailPage({
     .leftJoin(users, eq(eventNotes.userId, users.id))
     .where(eq(eventNotes.eventId, event.id))
     .orderBy(desc(eventNotes.createdAt));
+
+  const sponsorRows = await db
+    .select({
+      id: eventSponsors.id,
+      schoolId: eventSponsors.schoolId,
+      name: schools.name,
+      websiteUrl: schools.websiteUrl,
+      crawlStatus: schools.crawlStatus,
+      via: eventSponsors.via,
+      // A sponsor only gets a lead row once the pipeline reaches it, and
+      // there is no account page that takes a school id. Link when there is
+      // somewhere to go, plain text when there is not — rather than a link
+      // that lands on an empty search.
+      leadId: leads.id,
+    })
+    .from(eventSponsors)
+    .innerJoin(schools, eq(eventSponsors.schoolId, schools.id))
+    .leftJoin(leads, eq(leads.schoolId, schools.id))
+    .where(eq(eventSponsors.eventId, event.id))
+    .orderBy(schools.name);
 
   const facts: { label: string; value: string | null }[] = [
     { label: "Date", value: formatDate(event.eventDate) },
@@ -123,6 +152,64 @@ export default async function EventDetailPage({
           <p className="mt-3 text-xs text-muted/80">
             Auto-suggested from <span className="text-ink/85">{event.source}</span>. Facts above came
             from that feed; anything you add below is yours.
+          </p>
+        )}
+      </div>
+
+      <h2 className="mb-2 text-lg font-medium">Sponsors</h2>
+      <div className="mb-6 space-y-3 rounded-xl border border-edge bg-surface p-4">
+        <EventSponsorResearch eventId={event.id} eventUrl={event.url} />
+        {sponsorRows.length > 0 ? (
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted">
+              <tr>
+                <th className="py-1">Company</th>
+                <th className="py-1">Site</th>
+                <th className="py-1">Research</th>
+                <th className="py-1">Read from</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sponsorRows.map((s) => (
+                <tr key={s.id} className="border-t border-edge/60">
+                  <td className="py-1.5">
+                    {s.leadId ? (
+                      <Link
+                        href={`/leads/${s.leadId}`}
+                        className="font-medium text-primary-hi hover:underline"
+                      >
+                        {s.name}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-ink/90">{s.name}</span>
+                    )}
+                  </td>
+                  <td className="py-1.5">
+                    {s.websiteUrl ? (
+                      <a
+                        href={s.websiteUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="text-muted hover:underline"
+                      >
+                        {new URL(s.websiteUrl).hostname.replace(/^www\./, "")} ↗
+                      </a>
+                    ) : (
+                      // Not a failure to hide: a name with no site cannot be
+                      // researched, and saying so is what stops it looking
+                      // like the pipeline is just slow.
+                      <span className="text-muted/70">name only</span>
+                    )}
+                  </td>
+                  <td className="py-1.5 text-muted">{s.crawlStatus}</td>
+                  <td className="py-1.5 text-xs text-muted/80">{VIA_LABEL[s.via] ?? s.via}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="text-sm text-muted/70">
+            No sponsors on file. Read the event&apos;s page above to find them.
           </p>
         )}
       </div>

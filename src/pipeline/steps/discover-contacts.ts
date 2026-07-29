@@ -216,6 +216,12 @@ function emptyCrawl(): CrawlResult {
 /** Tactics that only ever touch the school's own domain. Skipped when that
  * domain has hard-refused us — retrying a WAF that already said no wastes
  * ~7 requests per round and teaches it we are a bot worth blocking. */
+/** Tactics that only make sense for a school. See the company gate below. */
+const ATHLETICS_TACTICS: EnrichmentToolName[] = [
+  "crawl_athletics_domain",
+  "crawl_athletics_pages",
+];
+
 const SAME_DOMAIN_TACTICS: EnrichmentToolName[] = [
   "crawl_staff_directory",
   "crawl_athletics_pages",
@@ -290,6 +296,11 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   const allowed = ENRICHMENT_FALLBACK_ORDER.filter((t) => {
     if (tried.has(t)) return false;
     if (hardBlocked && SAME_DOMAIN_TACTICS.includes(t)) return false;
+    // A sponsor company has no athletics department. Running these on
+    // Domino's would spend the crawl budget probing /athletics and
+    // /sports for pages that cannot exist, and would burn one of the
+    // account's limited attempts doing it.
+    if (school.type === "company" && ATHLETICS_TACTICS.includes(t)) return false;
     return true;
   });
 
@@ -331,7 +342,11 @@ export async function discoverContactsStep(job: Job): Promise<void> {
 
   const { crawl, detail, filter } = await TACTICS[decision.tool]({ school, args: decision.args });
 
-  const discovered = extractContacts(crawl);
+  // The account's type picks the title allowlist and the generic-inbox
+  // rule. A sponsor's "Partnerships Manager" is invisible to the school
+  // list, and `marketing@` — often a company's only published address — is
+  // blocked by it.
+  const discovered = extractContacts(crawl, school.type);
   const keep = filter ? filter(discovered) : discovered;
 
   let inserted = 0;

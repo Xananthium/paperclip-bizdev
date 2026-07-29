@@ -22,6 +22,7 @@ import {
   scoreFeedback,
   suppressions,
 } from "@/db/schema";
+import type { AccountType } from "@/db/schema/schools";
 import {
   SCORE_VERSION,
   COMPONENT_MAX,
@@ -41,6 +42,16 @@ import {
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const STALE_OUTREACH_DAYS = 14;
 
+/** FIT_ACCOUNT_TYPE points per account type (max 10). */
+const FIT_ACCOUNT_TYPE_POINTS: Record<AccountType, number> = {
+  high_school: 10,
+  college: 10,
+  // Libraries are an emerging vertical for this product — partial fit, not
+  // full credit. Settled business judgment, not a placeholder.
+  library: 6,
+  company: 10,
+};
+
 /** Contact titles treated as evidence of a buying-role decision-maker for
  * FIT_BUYING_ROLE_COVERAGE. Matched case-insensitively as a substring. */
 const DECISION_TITLE_KEYWORDS = [
@@ -54,6 +65,20 @@ const DECISION_TITLE_KEYWORDS = [
   "coach",
   "chair",
   "provost",
+  // Sponsor-side buying roles. Without these no contact at a company could
+  // ever earn FIT_BUYING_ROLE_COVERAGE, so a sponsor with the exact right
+  // person on file would score as though we had found nobody.
+  "sponsorship",
+  "partnership",
+  "brand",
+  "marketing",
+  "experiential",
+  "activation",
+  "vp",
+  "vice president",
+  "owner",
+  "general manager",
+  "cmo",
 ];
 
 function round1(n: number): number {
@@ -74,7 +99,7 @@ export interface DemandSignalHit {
 }
 
 export interface FitInputs {
-  schoolType: "high_school" | "college" | "library";
+  schoolType: AccountType;
   schoolState: string | null;
   /** undefined/empty = national territory, full geography credit. */
   territoryStates: string[] | undefined;
@@ -144,11 +169,11 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   // ---- Fit (max 40) ----
   const fitReasons: ComponentReason[] = [];
 
-  // FIT_ACCOUNT_TYPE (max 10): library is an emerging vertical for this
-  // product — partial fit, not full credit. Settled business judgment,
-  // not a placeholder.
-  const accountTypePoints =
-    inputs.fit.schoolType === "high_school" ? 10 : inputs.fit.schoolType === "college" ? 10 : 6;
+  // FIT_ACCOUNT_TYPE (max 10) — a LOOKUP, not a ternary chain. The chain had no default, so a fourth
+  // account type would have landed silently in the library branch and
+  // scored 6 while looking deliberate. `company` (a race sponsor) is a full
+  // fit: an activation at an event they already pay for is the product.
+  const accountTypePoints = FIT_ACCOUNT_TYPE_POINTS[inputs.fit.schoolType] ?? 10;
   fitReasons.push({ code: "FIT_ACCOUNT_TYPE", label: `Account type: ${inputs.fit.schoolType}`, points: accountTypePoints });
 
   // FIT_GEOGRAPHY (max 5)

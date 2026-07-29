@@ -129,6 +129,20 @@ export function RaceEventForm() {
         notes: form.notes.trim() || undefined,
       }),
     });
+    if (res.ok) {
+      // Sponsors are attached AFTER the event exists — they need its id, and
+      // each one becomes a company account linked back to this event with
+      // the page it was read from. Failing here must not lose the event,
+      // which is already saved.
+      const { event } = await res.json().catch(() => ({ event: null }));
+      if (event?.id && captured && captured.sponsors.length > 0) {
+        await fetch(`/api/crm/events/${event.id}/sponsors`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sponsors: captured.sponsors }),
+        }).catch(() => null);
+      }
+    }
     setBusy(false);
     if (res.ok) {
       setForm({
