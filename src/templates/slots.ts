@@ -10,7 +10,7 @@ import { buildEvidenceSentence } from "./render";
 
 export interface SlotInputs {
   school: { name: string };
-  contact: { name: string | null; title: string | null };
+  contact: { name: string | null; title: string | null; email?: string | null };
   lead: { id: string };
   tenant: { name: string; branding: { productName?: string; postalAddress?: string } };
   connection: { fromName: string | null } | null | undefined;
@@ -63,7 +63,45 @@ const GREETING_NAME_DENYLIST = new Set([
  * Prefer a false negative (fall back to a neutral "there") over guessing
  * wrong — this is deliberately a denylist + shape heuristic, not an attempt
  * to positively identify real names. */
-export function resolveGreetingName(name: string | null | undefined): string | null {
+/** Does the scraped name agree with the address it was found next to?
+ *
+ * Contact names come from whatever text sat near a mailto, so a name can
+ * belong to a different person entirely. The live case: "Rowan Fricker"
+ * attached to `gfric@uis.edu` — the surname matches, the first name does
+ * not, and greeting "Hi Rowan," would have addressed the wrong person by
+ * name, which is worse than not using a name at all.
+ *
+ * Only one shape is treated as contradiction: a local part of
+ * <initial><surname> whose initial disagrees with the first name. Anything
+ * else is inconclusive and allowed through — this rejects a wrong greeting,
+ * it does not try to prove a right one. */
+export function nameAgreesWithEmail(
+  first: string,
+  last: string | undefined,
+  email: string | null | undefined,
+): boolean {
+  if (!email || !last) return true;
+  const at = email.indexOf("@");
+  const localpart = (at < 0 ? email : email.slice(0, at)).toLowerCase().replace(/[^a-z]/g, "");
+  if (!localpart) return true;
+
+  const f = first.toLowerCase();
+  const l = last.toLowerCase();
+  if (localpart.includes(f)) return true;
+
+  const initialSurname = /^([a-z])([a-z]{2,})$/.exec(localpart);
+  if (initialSurname) {
+    const [, initial, rest] = initialSurname;
+    // Only a contradiction when the tail really is the surname.
+    if (l.startsWith(rest) || rest.startsWith(l)) return initial === f[0];
+  }
+  return true;
+}
+
+export function resolveGreetingName(
+  name: string | null | undefined,
+  email?: string | null,
+): string | null {
   if (!name) return null;
   const trimmed = name.trim();
   if (!trimmed) return null;
@@ -92,6 +130,7 @@ export function resolveGreetingName(name: string | null | undefined): string | n
 
   const first = tokens[0];
   if (!first) return null;
+  if (!nameAgreesWithEmail(first, tokens[1], email)) return null;
   // Strip surrounding punctuation (commas, parens, etc.) a scrape might leave.
   const cleaned = first.replace(/[^A-Za-z'-]/g, "");
   if (cleaned.length < 2) return null;
@@ -107,7 +146,7 @@ export function resolveGreetingName(name: string | null | undefined): string | n
 }
 
 export function buildSlots(input: SlotInputs): Record<string, string> {
-  const greetingName = resolveGreetingName(input.contact.name) ?? "there";
+  const greetingName = resolveGreetingName(input.contact.name, input.contact.email) ?? "there";
   const senderName = input.connection?.fromName ?? input.tenant.name;
   const senderCompany = input.tenant.branding.productName ?? input.tenant.name;
   return {

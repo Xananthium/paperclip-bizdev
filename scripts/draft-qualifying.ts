@@ -16,18 +16,11 @@ import "../src/env";
  * Usage: pnpm tsx scripts/draft-qualifying.ts [tenant-slug] [--apply]
  */
 import { sql } from "../src/db/client";
+import { GENERIC_LOCALPARTS } from "../src/crawler/contacts";
 
-const GENERIC = [
-  "info", "office", "admin", "webmaster", "contact", "support", "noreply",
-  "no-reply", "help", "frontdesk", "attendance", "registrar", "admissions",
-  "admission", "financialaid", "finaid", "hr", "humanresources", "library",
-  "bookstore", "alumni", "development", "advancement", "marketing",
-  "communications", "media", "news", "events", "tickets", "security",
-  "helpdesk", "it", "itsupport", "techsupport", "careers", "jobs",
-  "president", "provost", "athletics", "athletic", "athleticdevelopment",
-  "licensing", "mtickets", "boxoffice", "compliance", "equipment",
-  "sportsinfo", "sportsinformation", "camps", "sportscamps", "recruiting",
-];
+/** The single source of truth, imported rather than copied — a second list
+ * here drifted from the real one and let `more@baker.edu` back through. */
+const GENERIC = [...GENERIC_LOCALPARTS];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -61,11 +54,23 @@ async function main() {
       -- from queueing jobs that would only be skipped, and from reporting
       -- work that is not going to happen.
       AND NOT (
-        s.is_branch AND s.parent_school_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM emails pe
-          JOIN leads pl ON pl.id = pe.lead_id
-          WHERE pl.school_id = s.parent_school_id
-            AND pe.status IN ('pending_approval','approved','sent')
+        s.is_branch AND s.parent_school_id IS NOT NULL AND (
+          EXISTS (
+            SELECT 1 FROM emails pe
+            JOIN leads pl ON pl.id = pe.lead_id
+            WHERE pl.school_id = s.parent_school_id
+              AND pe.status IN ('pending_approval','approved','sent')
+          )
+          -- or the parent is simply reachable: contacting the main campus
+          -- is preferred, and checking only for an existing email made the
+          -- rule depend on which campus the worker reached first.
+          OR EXISTS (
+            SELECT 1 FROM contacts pc
+            WHERE pc.school_id = s.parent_school_id
+              AND pc.email IS NOT NULL
+              AND pc.email_confidence = 'found'
+              AND lower(split_part(pc.email, '@', 1)) <> ALL(${GENERIC})
+          )
         )
       )
     ORDER BY l.score DESC`;

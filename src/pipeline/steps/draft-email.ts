@@ -62,12 +62,21 @@ export async function draftEmailStep(job: Job): Promise<void> {
           inArray(emails.status, ["pending_approval", "approved", "sent"]),
         ),
       );
-    if (parentEmail) {
+    // Checking only for an EXISTING parent email makes the rule
+    // order-dependent: queue a whole batch at once and whichever campus the
+    // worker happens to reach first wins. Kent State at Tuscarawas got a
+    // draft that way. So a branch also stands down when the parent is
+    // merely REACHABLE — if we can contact the main campus, we contact the
+    // main campus.
+    const parentReachable = parentEmail ? true : Boolean(
+      await sendableContact(job.tenantId, school.parentSchoolId),
+    );
+    if (parentReachable) {
       console.log(`[draft_email] ${school.name}: parent campus already contacted, skipping`);
       await emitActivity(
         job.tenantId,
         "draft_created",
-        `${school.name} skipped — its main campus is already being contacted`,
+        `${school.name} skipped — we can reach its main campus instead`,
         { schoolId: school.id, leadId: lead.id, meta: { reason: "branch_campus" } },
       );
       return;

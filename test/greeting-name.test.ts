@@ -9,7 +9,7 @@ vi.mock("@/db/client", () => ({ db: {}, sql: {} }));
 
 import { resolveGreetingName } from "@/pipeline/steps/shared";
 // Both now live in the template layer, which has no database import.
-import { buildSenderSignoff } from "@/templates/slots";
+import { buildSenderSignoff, nameAgreesWithEmail } from "@/templates/slots";
 
 describe("resolveGreetingName", () => {
   it("falls back to null (neutral greeting) for titles/departments scraped as the name", () => {
@@ -105,5 +105,37 @@ describe("resolveGreetingName — the real drafts that shipped 'Hi Content,'", (
     ["Maria, Esports Coach", "Maria"],
   ])("still greets a real person: %s -> %s", (name, expected) => {
     expect(resolveGreetingName(name)).toBe(expected);
+  });
+});
+
+describe("nameAgreesWithEmail — the name may belong to someone else", () => {
+  /** Real draft: "Rowan Fricker" was scraped next to gfric@uis.edu. The
+   * surname agrees, the first name does not — greeting "Hi Rowan," would
+   * have addressed the wrong person BY NAME, which is worse than "Hi there". */
+  it("rejects a first name contradicted by an initial+surname address", () => {
+    expect(nameAgreesWithEmail("Rowan", "Fricker", "gfric@uis.edu")).toBe(false);
+    expect(resolveGreetingName("Rowan Fricker", "gfric@uis.edu")).toBeNull();
+  });
+
+  it("accepts when the initial agrees", () => {
+    expect(nameAgreesWithEmail("Myra", "Lumpkin", "mlumpkin@kettering.edu")).toBe(true);
+    expect(resolveGreetingName("Myra Lumpkin", "mlumpkin@kettering.edu")).toBe("Myra");
+  });
+
+  it("accepts when the first name appears in the address", () => {
+    expect(nameAgreesWithEmail("Paul", "Dykshoorn", "paul.dykshoorn@x.edu")).toBe(true);
+  });
+
+  it("stays out of the way when the address shape says nothing", () => {
+    // Surname-first, surname+initial, and opaque IDs are all inconclusive —
+    // this rule rejects a wrong greeting, it does not try to prove a right one.
+    expect(nameAgreesWithEmail("Bryan", "Earl", "earlb@umich.edu")).toBe(true);
+    expect(nameAgreesWithEmail("Marcie", "Taylor", "mjtaylor@anderson.edu")).toBe(true);
+    expect(nameAgreesWithEmail("Tom", "Jones", "tjones232@kent.edu")).toBe(true);
+    expect(nameAgreesWithEmail("Any", "Body", "bb4184@wayne.edu")).toBe(true);
+  });
+
+  it("is unaffected when there is no email to check against", () => {
+    expect(resolveGreetingName("Paul Dykshoorn")).toBe("Paul");
   });
 });

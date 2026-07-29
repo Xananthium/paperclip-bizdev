@@ -162,3 +162,25 @@ describe("isGenericLocalpart — shared inboxes never reach the send path", () =
     expect(isGenericLocalpart("Athletics")).toBe(true);
   });
 });
+
+describe("programme inboxes and page furniture are not people", () => {
+  it.each([
+    ["esports", "the most on-topic-looking address in the system, still shared"],
+    ["gaming", "programme inbox"],
+    ["club", "programme inbox"],
+    ["more", "a 'Read more' link that resolved to a mailto"],
+    ["read", "page furniture"],
+    ["apply", "call to action"],
+    ["click", "page furniture"],
+    ["join", "call to action"],
+  ])("blocks %s@ (%s)", (lp) => {
+    expect(isGenericLocalpart(lp)).toBe(true);
+  });
+
+  it.each(["moreno", "reade", "clicker", "joiner", "gaminger", "teamer"])(
+    "still allows the real surname %s@",
+    (lp) => {
+      expect(isGenericLocalpart(lp)).toBe(false);
+    },
+  );
+});

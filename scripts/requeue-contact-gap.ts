@@ -18,16 +18,11 @@ import "../src/env";
  *   pnpm tsx scripts/requeue-contact-gap.ts [tenant-slug] [--apply] [--run-id=X]
  */
 import { sql } from "../src/db/client";
+import { GENERIC_LOCALPARTS } from "../src/crawler/contacts";
 
-const GENERIC = [
-  "info", "office", "admin", "webmaster", "contact", "support", "noreply",
-  "no-reply", "help", "frontdesk", "attendance", "registrar", "admissions",
-  "admission", "financialaid", "finaid", "hr", "humanresources", "library",
-  "bookstore", "alumni", "development", "advancement", "marketing",
-  "communications", "media", "news", "events", "tickets", "security",
-  "helpdesk", "it", "itsupport", "techsupport", "careers", "jobs",
-  "president", "provost",
-];
+/** The single source of truth, imported rather than copied — a second list
+ * here drifted from the real one and let `more@baker.edu` back through. */
+const GENERIC = [...GENERIC_LOCALPARTS];
 
 async function main() {
   const args = process.argv.slice(2);

@@ -49,6 +49,16 @@ export const GENERIC_LOCALPARTS = new Set([
   "athletics", "athletic", "athleticdevelopment", "athleticsdevelopment",
   "licensing", "mtickets", "boxoffice", "compliance", "equipment",
   "sportsinfo", "sportsinformation", "camps", "sportscamps", "recruiting",
+  // Programme inboxes. `esports@butler.edu` was selected as a real draft's
+  // recipient — the single most on-topic-looking address in the system and
+  // still a shared mailbox that never converts.
+  "esports", "esport", "gaming", "club", "clubs", "team", "teams",
+  // Navigation and call-to-action text that becomes a mailto when a page
+  // links "Read more" or "Apply" at an address. `more@baker.edu` was pulled
+  // from a news article this way and queued for outreach.
+  "more", "readmore", "read", "learn", "learnmore", "apply", "visit",
+  "click", "here", "subscribe", "signup", "sign-up", "join", "donate",
+  "give", "share", "print", "download", "search", "menu", "skip",
 ]);
 
 /** Shared-inbox shapes an explicit list will always miss. Kept narrow and
