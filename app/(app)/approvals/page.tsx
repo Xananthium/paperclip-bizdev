@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { emails, leads, schools, contacts, type ScoreBreakdownEntry } from "@/db/schema";
+import { emails, emailTemplates, leads, schools, contacts, type ScoreBreakdownEntry } from "@/db/schema";
 import type { Explanation } from "@/scoring/spec";
 import { positiveLabels } from "@/scoring/breakdown-compat";
 import { isSendingEnabled } from "@/env";
-import { ApproveButtons } from "../_components/ApproveButtons";
+import { DraftActions } from "../_components/DraftActions";
 import { OutreachNav } from "../outreach/_components/OutreachNav";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,7 @@ export default async function ApprovalsPage() {
       contactEmail: contacts.email,
       summary: leads.summary,
       scoreBreakdown: leads.scoreBreakdown,
+      templateId: emails.templateId,
     })
     .from(emails)
     .innerJoin(leads, eq(emails.leadId, leads.id))
@@ -61,6 +62,22 @@ export default async function ApprovalsPage() {
     .innerJoin(contacts, eq(emails.contactId, contacts.id))
     .where(and(eq(emails.tenantId, auth.tenant.id), eq(emails.status, "pending_approval")))
     .orderBy(desc(leads.score));
+
+  // Offered per draft so a reviewer can swap wording without leaving the
+  // queue. A tenant with its own templates sees only those, matching what
+  // the pipeline uses at draft time.
+  const templateRows = await db
+    .select()
+    .from(emailTemplates)
+    .where(or(eq(emailTemplates.tenantId, auth.tenant.id), isNull(emailTemplates.tenantId)))
+    .orderBy(asc(emailTemplates.key), asc(emailTemplates.variant));
+  const ownTemplates = templateRows.filter((t) => t.tenantId);
+  const templateOptions = (ownTemplates.length > 0 ? ownTemplates : templateRows).map((t) => ({
+    id: t.id,
+    key: t.key,
+    variant: t.variant,
+    subjectTemplate: t.subjectTemplate,
+  }));
 
   // Approved sends that the worker failed closed (kill switch, no mailbox,
   // suppression, cap). Without this list an approval that couldn't send just
@@ -160,7 +177,13 @@ export default async function ApprovalsPage() {
                   <span className="font-medium">Follow-up condition:</span> {rationale.followUp}
                 </p>
               </div>
-              <ApproveButtons emailId={row.id} />
+              <DraftActions
+                emailId={row.id}
+                templates={templateOptions}
+                currentTemplateId={row.templateId}
+                subject={row.subject}
+                bodyText={row.bodyText}
+              />
             </div>
           );
         })}
