@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
@@ -54,17 +55,21 @@ function EventRows({
         return (
           <tr key={row.id} className="border-t border-edge/60 hover:bg-raised">
             <td className="px-4 py-2">
-              {row.url ? (
+              <Link
+                href={`/events/${row.id}`}
+                className="font-medium text-primary-hi hover:underline"
+              >
+                {row.name}
+              </Link>
+              {row.url && (
                 <a
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-primary-hi hover:underline"
+                  className="ml-2 text-xs text-muted hover:underline"
                 >
-                  {row.name}
+                  site ↗
                 </a>
-              ) : (
-                <span className="font-medium">{row.name}</span>
               )}
               {row.source !== "manual" && (
                 <span

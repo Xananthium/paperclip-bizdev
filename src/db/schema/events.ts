@@ -7,7 +7,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { tenants } from "./core";
+import { tenants, users } from "./core";
 
 /** Where an event opportunity stands. Deliberately its own small pipeline —
  * events are booked (a date is won), not "closed" like a school deal. */
@@ -60,4 +60,28 @@ export const raceEvents = pgTable(
     // The same event entered twice must not create a second row.
     uniqueIndex("race_events_tenant_name_date_ux").on(t.tenantId, t.name, t.eventDate),
   ],
+);
+
+/** Notes a person writes on an event.
+ *
+ * A separate table from `notes` (in schools.ts) rather than widening it:
+ * that one's `leadId` is NOT NULL and its lead→school chain is required, so
+ * making it polymorphic would touch the lead payload, the purge scripts and
+ * every existing reader for no benefit here. Two small tables beat one
+ * table with a nullable owner and an unenforced "exactly one of" rule.
+ *
+ * `race_events.notes` stays as it is — that column holds machine-written
+ * provenance from the feed sweep (including the sponsor line), which is a
+ * different thing from what a person types. */
+export const eventNotes = pgTable(
+  "event_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    eventId: uuid("event_id").notNull().references(() => raceEvents.id),
+    userId: uuid("user_id").references(() => users.id),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("event_notes_event_ix").on(t.eventId, t.createdAt)],
 );

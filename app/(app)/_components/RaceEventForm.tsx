@@ -183,6 +183,17 @@ export function RaceEventForm() {
             placeholder="https://…"
           />
         </label>
+        <label className={label}>
+          Notes
+          {/* The form has always SUBMITTED notes but never had an input for
+              them, so the field could only ever be empty. */}
+          <textarea
+            className={`${input} min-h-[64px] w-full md:w-96`}
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            placeholder="Sponsors, who to ask for, anything you already know…"
+          />
+        </label>
         <button
           type="submit"
           disabled={busy || !form.name.trim() || !form.eventDate}
