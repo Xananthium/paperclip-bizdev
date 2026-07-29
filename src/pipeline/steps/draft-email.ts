@@ -37,6 +37,29 @@ export async function draftEmailStep(job: Job): Promise<void> {
     return;
   }
 
+  // Sponsor companies stop here until there are templates written for
+  // them.
+  //
+  // Every template in the system is school-shaped, and the choice below is
+  // a hardcoded binary on one education signal: a company with no esports
+  // programme — which is all of them — would be sent
+  // "intro_no_esports_yet", opening with a line about not seeing an esports
+  // or sim racing programme at Domino's Pizza. Sending is armed, so this is
+  // a real email to a real marketing manager, not a hypothetical.
+  //
+  // A SKIP, not a disqualification: these are good prospects and the drafts
+  // are wanted. They become eligible the moment sponsor templates exist.
+  if (school.type === "company") {
+    console.log(`[draft_email] ${school.name}: sponsor account, no sponsor template yet`);
+    await emitActivity(
+      job.tenantId,
+      "draft_created",
+      `${school.name} is ready to contact, but there is no sponsor template yet — not drafted`,
+      { schoolId: school.id, leadId: lead.id, meta: { reason: "no_sponsor_template" } },
+    );
+    return;
+  }
+
   const contact = await sendableContact(job.tenantId, school.id);
   if (!contact || !contact.email) {
     console.log(`[draft_email] ${school.name}: no sendable contact, skipping`);
