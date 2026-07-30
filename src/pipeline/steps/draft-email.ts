@@ -10,7 +10,7 @@
  * Either way the automated pipeline ENDS here — a human approves in the UI
  * before send_email is ever enqueued. */
 import { randomBytes } from "node:crypto";
-import { and, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailTemplates, emailConnections, leads, notes } from "@/db/schema";
 import { produceReachDraft } from "@/drafting/reach-draft";
@@ -145,6 +145,9 @@ export async function draftEmailStep(job: Job): Promise<void> {
   // Explanation object).
   const detectedSignals = await getDetectedSignals(school.id);
 
+  // Oldest active connection wins — deterministic when a tenant has both a
+  // Gmail and a Microsoft mailbox connected (same rule at all four
+  // connection-selection sites).
   const [connection] = await db
     .select()
     .from(emailConnections)
@@ -153,7 +156,8 @@ export async function draftEmailStep(job: Job): Promise<void> {
         eq(emailConnections.tenantId, job.tenantId),
         eq(emailConnections.status, "active"),
       ),
-    );
+    )
+    .orderBy(asc(emailConnections.createdAt));
   const trackingToken = randomBytes(16).toString("base64url");
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
 

@@ -22,9 +22,10 @@ export default async function EmailSettingsPage() {
       <SettingsNav active="/settings/email" />
       <h1 className="mb-2 text-2xl font-semibold">Email connections</h1>
       <p className="mb-6 max-w-xl text-sm text-muted">
-        Outreach sends from YOUR account and domain — Gmail/Workspace via
-        OAuth, or any provider (Yahoo, custom domain…) via SMTP. Deliverability
-        rides on your domain's reputation.
+        Outreach sends from YOUR account and domain — Gmail/Workspace or
+        Microsoft 365/Outlook via OAuth, or any provider (Yahoo, custom
+        domain…) via SMTP. Deliverability rides on your domain&apos;s
+        reputation.
       </p>
 
       <div className="mb-8 overflow-hidden rounded-xl border border-edge bg-surface">
@@ -66,12 +67,18 @@ export default async function EmailSettingsPage() {
         </div>
       </div>
 
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap gap-2">
         <a
           href="/api/oauth/google/start"
           className="inline-block rounded-md border border-edge bg-surface px-4 py-2 text-sm font-medium hover:bg-raised"
         >
           Connect Gmail / Google Workspace
+        </a>
+        <a
+          href="/api/oauth/microsoft/start"
+          className="inline-block rounded-md border border-edge bg-surface px-4 py-2 text-sm font-medium hover:bg-raised"
+        >
+          Connect Microsoft 365 / Outlook
         </a>
       </div>
 

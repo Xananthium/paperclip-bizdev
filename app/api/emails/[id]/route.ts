@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import {
@@ -119,7 +119,8 @@ export const PATCH = withAuth(async (req, auth, params) => {
     .from(emailConnections)
     .where(
       and(eq(emailConnections.tenantId, auth.tenant.id), eq(emailConnections.status, "active")),
-    );
+    )
+    .orderBy(asc(emailConnections.createdAt));
   const [tenant] = await db.select().from(tenants).where(eq(tenants.id, auth.tenant.id));
 
   const rendered = renderTemplate({

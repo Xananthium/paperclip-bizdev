@@ -79,20 +79,29 @@ Two things to know:
 
 ### Microsoft 365 / Outlook / Hotmail
 
+**Preferred: the "Connect Microsoft 365 / Outlook" button** on Settings → Email. It signs you in
+on Microsoft's own page (no password ever touches the CRM), asks for send + read-replies
+permission, and you're done. Use this whenever it's available — it keeps working after Microsoft
+finishes retiring password sign-in.
+
+**Fallback: the SMTP form below** — works only if your organization has "SMTP Authentication"
+switched on, and only until Microsoft disables basic auth by default (currently slated for after
+December 2026):
+
 | | |
 |---|---|
 | SMTP host | `smtp.office365.com` (or `smtp-mail.outlook.com` for personal Outlook.com) |
 | Port | `587` (TLS box unticked) |
 | Username | your full email address |
-| Password | app password, if your account allows one |
+| Password | app password (requires 2-step verification on the account), or your normal password if the org allows it |
 | IMAP host | `outlook.office365.com` (personal: `imap-mail.outlook.com`) |
 | IMAP port | `993` |
 
-⚠️ **Heads up on Microsoft:** Microsoft has been switching off basic username-and-password access
-(what this form uses) for business 365 accounts. If your organization has it disabled, the Connect
-button will fail no matter how correct the details are — that's a policy on Microsoft's side, not a
-mistake you made. Tell Mal if this happens; connecting a 365 mailbox may need the Microsoft OAuth
-path wired up instead.
+⚠️ **If the Connect button says** `SmtpClientAuthentication is disabled for the Tenant`, that's a
+policy switch on Microsoft's side, not a wrong password. **365 bought through GoDaddy** (like
+initesports.com): the toggle lives in GoDaddy's **Email & Office dashboard** (the GoDaddy account
+owner's login, not webmail) → the user → email settings → enable SMTP Authentication. Or skip SMTP
+entirely and use the OAuth button above.
 
 ### Yahoo Mail
 

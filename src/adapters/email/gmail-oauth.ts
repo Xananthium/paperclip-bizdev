@@ -12,6 +12,7 @@ import type {
   SendResult,
 } from "./types";
 import { decryptCredentials } from "./crypto";
+import { buildRawMessage } from "./mime";
 
 export const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.send",
@@ -45,45 +46,6 @@ function toBase64Url(input: string): string {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-}
-
-/** RFC 2047 encoded-word for header values containing non-ASCII (em-dashes,
- * accented names…). Without this Gmail renders mojibake like "Ã¢Â€Â”". */
-function encodeHeaderWord(value: string): string {
-  if (/^[\x20-\x7e]*$/.test(value)) return value;
-  return `=?UTF-8?B?${Buffer.from(value, "utf8").toString("base64")}?=`;
-}
-
-function buildRawMessage(conn: EmailConnection, msg: OutboundMessage): string {
-  const boundary = `pc-${Date.now().toString(36)}`;
-  const from = conn.fromName
-    ? `"${encodeHeaderWord(conn.fromName.replace(/"/g, ""))}" <${conn.fromEmail}>`
-    : conn.fromEmail;
-  const headers: string[] = [
-    `From: ${from}`,
-    `To: ${msg.to}`,
-    `Subject: ${encodeHeaderWord(msg.subject)}`,
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-  ];
-  if (msg.inReplyTo) {
-    headers.push(`In-Reply-To: ${msg.inReplyTo}`, `References: ${msg.inReplyTo}`);
-  }
-  for (const [k, v] of Object.entries(msg.headers ?? {})) {
-    headers.push(`${k}: ${v}`);
-  }
-  const body = [
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    "",
-    msg.text,
-    `--${boundary}`,
-    'Content-Type: text/html; charset="UTF-8"',
-    "",
-    msg.html,
-    `--${boundary}--`,
-  ].join("\r\n");
-  return `${headers.join("\r\n")}\r\n\r\n${body}`;
 }
 
 async function testConnection(

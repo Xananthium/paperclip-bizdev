@@ -300,8 +300,8 @@ export default async function LeadDetailPage({
               <span className="text-xs text-muted">
                 {e.status}
                 {e.sentAt ? ` · sent ${e.sentAt.toLocaleString()}` : ""}
-                {e.openedAt ? " · opened" : ""}
-                {e.repliedAt ? " · replied" : ""}
+                {e.openedAt ? ` · opened ${e.openedAt.toLocaleString()}` : ""}
+                {e.repliedAt ? ` · replied ${e.repliedAt.toLocaleString()}` : ""}
               </span>
             </div>
             <pre className="whitespace-pre-wrap text-sm text-ink/70">{e.bodyText}</pre>

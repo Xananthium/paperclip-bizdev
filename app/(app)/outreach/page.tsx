@@ -22,6 +22,7 @@ const FILTERS = [
   { value: "all", label: "All" },
   { value: "pending_approval", label: "Awaiting approval" },
   { value: "sent", label: "Sent" },
+  { value: "opened", label: "Opened" },
   { value: "replied", label: "Replies" },
   { value: "failed", label: "Failed" },
 ];
@@ -48,6 +49,7 @@ export default async function OutreachPage({
 
   const conditions = [eq(emails.tenantId, auth.tenant.id)];
   if (filter === "replied") conditions.push(sql`${emails.repliedAt} IS NOT NULL`);
+  else if (filter === "opened") conditions.push(sql`${emails.openedAt} IS NOT NULL`);
   else if (filter !== "all") conditions.push(eq(emails.status, filter as "sent"));
 
   const rows = await db
@@ -84,6 +86,7 @@ export default async function OutreachPage({
       all: sql<number>`count(*)::int`,
       pending: sql<number>`count(*) FILTER (WHERE ${emails.status} = 'pending_approval')::int`,
       sent: sql<number>`count(*) FILTER (WHERE ${emails.status} = 'sent')::int`,
+      opened: sql<number>`count(*) FILTER (WHERE ${emails.openedAt} IS NOT NULL)::int`,
       replied: sql<number>`count(*) FILTER (WHERE ${emails.repliedAt} IS NOT NULL)::int`,
       failed: sql<number>`count(*) FILTER (WHERE ${emails.status} = 'failed')::int`,
     })
@@ -97,9 +100,11 @@ export default async function OutreachPage({
         ? counts.pending
         : v === "sent"
           ? counts.sent
-          : v === "replied"
-            ? counts.replied
-            : counts.failed;
+          : v === "opened"
+            ? counts.opened
+            : v === "replied"
+              ? counts.replied
+              : counts.failed;
 
   return (
     <div>
@@ -195,8 +200,16 @@ export default async function OutreachPage({
                         replied
                       </span>
                     )}
-                    {row.openedAt && !row.repliedAt && (
-                      <span className="ml-1 text-xs text-muted/70">opened</span>
+                    {/* The open is worth knowing even after a reply arrives —
+                        "opened Tue 09:12, replied Tue 09:40" tells you how
+                        hot the thread ran. Time answers WHEN, not just IF. */}
+                    {row.openedAt && (
+                      <span
+                        className="ml-1 text-xs text-muted/70"
+                        title="First open (approximate — mail apps prefetch images)"
+                      >
+                        opened {when(row.openedAt)}
+                      </span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-xs text-muted">

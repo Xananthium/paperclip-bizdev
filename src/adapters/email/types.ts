@@ -51,6 +51,12 @@ export interface GmailOauthCredentials {
   accessTokenExpiry?: number;
 }
 
+/** Microsoft rotates refresh tokens on use — the adapter writes the rotated
+ * token back to the connection row whenever the token endpoint returns one. */
+export interface MicrosoftOauthCredentials {
+  refreshToken: string;
+}
+
 export interface EmailProvider {
   readonly type: EmailProviderType;
   testConnection(conn: EmailConnection): Promise<{ ok: boolean; error?: string }>;

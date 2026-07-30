@@ -1,9 +1,14 @@
 /** Open-tracking pixel. Unauthenticated by design; the token is the secret.
  * Open rates are approximate (Gmail proxying / Apple MPP inflate them). */
-import { eq, isNull, and } from "drizzle-orm";
+import { eq, isNull, and, gt, desc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, emailEvents } from "@/db/schema";
 import { emitActivity } from "@/activity/emit";
+
+/** Repeat hits inside this window are the same "open": Gmail's image proxy
+ * re-fetches, and one human open can fire several times across devices.
+ * Genuine come-back-later opens (window apart) still get their own row. */
+export const OPEN_DEDUP_WINDOW_MS = 15 * 60 * 1000;
 
 const PIXEL = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
@@ -30,7 +35,21 @@ export async function GET(
           leadId: email.leadId,
         });
       }
-      await db.insert(emailEvents).values({ emailId: email.id, type: "open" });
+      const [recent] = await db
+        .select({ id: emailEvents.id })
+        .from(emailEvents)
+        .where(
+          and(
+            eq(emailEvents.emailId, email.id),
+            eq(emailEvents.type, "open"),
+            gt(emailEvents.occurredAt, new Date(Date.now() - OPEN_DEDUP_WINDOW_MS)),
+          ),
+        )
+        .orderBy(desc(emailEvents.occurredAt))
+        .limit(1);
+      if (!recent) {
+        await db.insert(emailEvents).values({ emailId: email.id, type: "open" });
+      }
     }
   } catch (err) {
     console.error("[track-open] failed:", err);

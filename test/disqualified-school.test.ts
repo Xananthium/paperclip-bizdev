@@ -27,6 +27,10 @@ vi.mock("@/db/client", () => ({
       from: () => ({
         where: () => ({
           limit: async () => [],
+          orderBy: () => ({
+            limit: async () => [],
+            then: (res: (r: unknown) => void) => res([]),
+          }),
           then: (res: (r: unknown) => void) => res([]),
         }),
       }),

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import {
@@ -86,7 +86,8 @@ export const POST = withAuth(async (req, auth) => {
     .from(emailConnections)
     .where(
       and(eq(emailConnections.tenantId, auth.tenant.id), eq(emailConnections.status, "active")),
-    );
+    )
+    .orderBy(asc(emailConnections.createdAt));
   if (sendNow && !connection) {
     return NextResponse.json(
       { error: "no_mailbox", detail: "No mailbox is connected yet. Nothing was created." },

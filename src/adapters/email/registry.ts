@@ -1,6 +1,7 @@
 import type { EmailProvider, EmailProviderType } from "./types";
 import { smtpProvider } from "./smtp";
 import { gmailOauthProvider } from "./gmail-oauth";
+import { microsoftOauthProvider } from "./microsoft-oauth";
 
 const providersByType = new Map<string, EmailProvider>();
 
@@ -20,3 +21,8 @@ export function listEmailProviders(): EmailProvider[] {
 
 registerEmailProvider(smtpProvider);
 registerEmailProvider(gmailOauthProvider);
+// Registered even though the OAuth routes may be unconfigured: a
+// microsoft_oauth connection row with no registered provider makes
+// requireEmailProvider throw OUTSIDE the try/catch in reply-poller.ts,
+// killing the whole poll loop for every tenant.
+registerEmailProvider(microsoftOauthProvider);

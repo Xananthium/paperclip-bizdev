@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { contacts, schools, leads, emails, emailConnections, suppressions } from "@/db/schema";
@@ -113,7 +113,8 @@ export const POST = withAuth(async (req, auth) => {
     .from(emailConnections)
     .where(
       and(eq(emailConnections.tenantId, auth.tenant.id), eq(emailConnections.status, "active")),
-    );
+    )
+    .orderBy(asc(emailConnections.createdAt));
 
   if (body.sendNow && !connection) {
     return NextResponse.json(
