@@ -106,6 +106,13 @@
       "when": 1785343921921,
       "tag": "0014_event_sponsors",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1785394030937,
+      "tag": "0015_ambitious_firestar",
+      "breakpoints": true
     }
   ]
 }

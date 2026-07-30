@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { emails, emailTemplates, leads, schools, contacts, type ScoreBreakdownEntry } from "@/db/schema";
+import { emails, emailTemplates, leads, schools, contacts, tenants, type ScoreBreakdownEntry } from "@/db/schema";
 import type { Explanation } from "@/scoring/spec";
 import { positiveLabels } from "@/scoring/breakdown-compat";
 import { isSendingEnabled } from "@/env";
@@ -55,6 +55,8 @@ export default async function ApprovalsPage() {
       summary: leads.summary,
       scoreBreakdown: leads.scoreBreakdown,
       templateId: emails.templateId,
+      draftSource: emails.draftSource,
+      reachMeta: emails.reachMeta,
     })
     .from(emails)
     .innerJoin(leads, eq(emails.leadId, leads.id))
@@ -102,6 +104,11 @@ export default async function ApprovalsPage() {
 
   const sendingEnabled = isSendingEnabled();
 
+  // The redraft button only appears when a model could actually answer —
+  // i.e. the tenant has connected an AI provider in Settings → AI.
+  const [tenantRow] = await db.select().from(tenants).where(eq(tenants.id, auth.tenant.id));
+  const reachAvailable = Boolean(tenantRow?.settings.aiProvider);
+
   return (
     <div className="max-w-3xl">
       {/* Approvals is a tab of Outreach as well as its own sidebar entry, so
@@ -145,6 +152,7 @@ export default async function ApprovalsPage() {
 
       <div className="space-y-4">
         {rows.map((row) => {
+          const isReach = row.draftSource === "reach" && row.reachMeta;
           const rationale = buildReachRationale(row.schoolName, row.scoreBreakdown);
           return (
             <div key={row.id} className="rounded-xl border border-edge bg-surface p-5">
@@ -158,31 +166,68 @@ export default async function ApprovalsPage() {
                     {row.contactTitle ? ` (${row.contactTitle})` : ""} · score {row.score}
                   </span>
                 </div>
+                {isReach ? (
+                  <span
+                    className="rounded-full bg-teal/15 px-2.5 py-0.5 text-[11px] font-semibold text-teal"
+                    title="Written by the REACH drafting model from this lead's evidence, then scored by an automated judge. You are still the final gate."
+                  >
+                    REACH · judge {row.reachMeta?.judge?.total ?? "—"}/40
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-raised px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                    {row.draftSource === "manual" ? "hand-written" : "template"}
+                  </span>
+                )}
               </div>
               <div className="mb-1 text-sm font-medium">{row.subject}</div>
               <pre className="mb-4 whitespace-pre-wrap rounded-lg bg-raised/40 p-3 text-sm text-ink/70">
                 {row.bodyText}
               </pre>
-              <div className="mb-4 space-y-0.5 text-xs text-muted">
-                <p>
-                  <span className="font-medium">Objective:</span> {rationale.objective}
-                </p>
-                <p>
-                  <span className="font-medium">Evidence used:</span> {rationale.evidenceUsed}
-                </p>
-                <p>
-                  <span className="font-medium">Why it&apos;s relevant:</span> {rationale.whyRelevant}
-                </p>
-                <p>
-                  <span className="font-medium">Follow-up condition:</span> {rationale.followUp}
-                </p>
-              </div>
+              {isReach && row.reachMeta ? (
+                // For a REACH draft, show the model's ACTUAL account of
+                // itself — not a reconstruction from the score breakdown.
+                <div className="mb-4 space-y-0.5 text-xs text-muted">
+                  <p>
+                    <span className="font-medium">Why this angle:</span> {row.reachMeta.rationale || "—"}
+                  </p>
+                  <p>
+                    <span className="font-medium">Evidence used:</span>{" "}
+                    {row.reachMeta.evidenceUsed.length ? row.reachMeta.evidenceUsed.join(", ") : "—"}
+                  </p>
+                  {row.reachMeta.claimFlags.length > 0 && (
+                    <p className="text-amber">
+                      <span className="font-medium">Verify before approving:</span>{" "}
+                      {row.reachMeta.claimFlags.join("; ")}
+                    </p>
+                  )}
+                  <p>
+                    <span className="font-medium">Follow-up condition:</span>{" "}
+                    {row.reachMeta.followUpCondition || "—"}
+                  </p>
+                </div>
+              ) : (
+                <div className="mb-4 space-y-0.5 text-xs text-muted">
+                  <p>
+                    <span className="font-medium">Objective:</span> {rationale.objective}
+                  </p>
+                  <p>
+                    <span className="font-medium">Evidence used:</span> {rationale.evidenceUsed}
+                  </p>
+                  <p>
+                    <span className="font-medium">Why it&apos;s relevant:</span> {rationale.whyRelevant}
+                  </p>
+                  <p>
+                    <span className="font-medium">Follow-up condition:</span> {rationale.followUp}
+                  </p>
+                </div>
+              )}
               <DraftActions
                 emailId={row.id}
                 templates={templateOptions}
                 currentTemplateId={row.templateId}
                 subject={row.subject}
                 bodyText={row.bodyText}
+                reachAvailable={reachAvailable}
               />
             </div>
           );

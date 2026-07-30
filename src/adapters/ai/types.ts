@@ -28,6 +28,24 @@ export interface RouteResult {
   reason: RouteReason;
 }
 
+export type GenerateReason =
+  | "not_configured"
+  | "timeout"
+  | "unreachable"
+  | "bad_status"
+  | "empty_response"
+  | "parse_error"
+  | "budget_exhausted";
+
+export type GenerateResult =
+  | {
+      ok: true;
+      text: string;
+      /** Provider-reported token counts when available — feeds ai_usage. */
+      usage?: { inputTokens: number; outputTokens: number };
+    }
+  | { ok: false; reason: GenerateReason; detail?: string };
+
 export interface AIAdapter {
   readonly id: string;
   readonly capabilities: {
@@ -36,10 +54,12 @@ export interface AIAdapter {
   };
   /** Never throws — degrades to { calls: [], reason } on any failure. */
   routeTools(query: string, tools: ToolSpec[]): Promise<RouteResult>;
-  /** Optional: only adapters with capabilities.textGeneration implement this. */
+  /** Optional: only adapters with capabilities.textGeneration implement this.
+   * Never throws — degrades to { ok: false, reason } on any failure. */
   generateText?(input: {
     system?: string;
     prompt: string;
     maxTokens?: number;
-  }): Promise<string>;
+    temperature?: number;
+  }): Promise<GenerateResult>;
 }

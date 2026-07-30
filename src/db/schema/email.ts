@@ -35,6 +35,21 @@ export type EmailStatus =
   | "failed"
   | "cancelled";
 
+export type DraftSource = "template" | "reach" | "manual";
+
+/** Provenance of a REACH (LLM) draft, shown in Approvals so the reviewer
+ * judges the model's actual reasoning, not a reconstruction. */
+export interface ReachMeta {
+  model: string;
+  /** Which evidence objects the model says it used (ids from the prompt). */
+  evidenceUsed: string[];
+  claimFlags: string[];
+  rationale: string;
+  followUpCondition: string;
+  /** 10-dimension rubric result from the judge pass. */
+  judge?: { total: number; scores: Record<string, number>; pass: boolean };
+}
+
 export const emails = pgTable(
   "emails",
   {
@@ -48,6 +63,12 @@ export const emails = pgTable(
     bodyHtml: text("body_html").notNull(),
     bodyText: text("body_text").notNull(),
     status: text("status").$type<EmailStatus>().notNull().default("draft"),
+    /** How the draft was produced. `template` = deterministic render,
+     * `reach` = LLM draft that passed lint + judge, `manual` = hand-written
+     * in Approvals ("write my own"). Historical hand-edits predating this
+     * column stay `template` — templateId=null already marks them. */
+    draftSource: text("draft_source").$type<DraftSource>().notNull().default("template"),
+    reachMeta: jsonb("reach_meta").$type<ReachMeta>(),
     providerMessageId: text("provider_message_id"),
     providerThreadId: text("provider_thread_id"),
     messageIdHeader: text("message_id_header"),

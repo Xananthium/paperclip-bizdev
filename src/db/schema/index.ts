@@ -10,3 +10,4 @@ export * from "./catalog";
 export * from "./events";
 export * from "./protection";
 export * from "./scoring";
+export * from "./ai";

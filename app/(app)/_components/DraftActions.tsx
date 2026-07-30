@@ -22,19 +22,41 @@ export function DraftActions({
   currentTemplateId,
   subject,
   bodyText,
+  reachAvailable = false,
 }: {
   emailId: string;
   templates: DraftTemplateOption[];
   currentTemplateId: string | null;
   subject: string;
   bodyText: string;
+  /** Whether the tenant has an AI provider connected — gates the REACH
+   * redraft button, which would only 422 without one. */
+  reachAvailable?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [redrafting, setRedrafting] = useState(false);
   const [mode, setMode] = useState<"idle" | "editing">("idle");
   const [draftSubject, setDraftSubject] = useState(subject);
   const [draftBody, setDraftBody] = useState(bodyText);
   const [error, setError] = useState<string | null>(null);
+
+  /** Two model calls (draft + judge) on a free-tier provider — visibly slow,
+   * so it gets its own spinner label instead of a generic disabled state. */
+  async function redraft() {
+    setBusy(true);
+    setRedrafting(true);
+    setError(null);
+    const res = await fetch(`/api/emails/${emailId}/reach-redraft`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    setRedrafting(false);
+    if (res.ok) {
+      router.refresh();
+    } else {
+      setError(data.detail ?? "REACH couldn't produce a draft that clears the quality gate.");
+    }
+  }
 
   async function act(action: "approve" | "cancel") {
     setBusy(true);
@@ -128,6 +150,15 @@ export function DraftActions({
           >
             Write my own
           </button>
+          {reachAvailable && (
+            <button
+              onClick={redraft}
+              disabled={busy}
+              className="rounded-md border border-teal/50 px-3 py-1.5 text-sm text-teal hover:bg-teal/10 disabled:opacity-50"
+            >
+              {redrafting ? "Drafting…" : "Redraft with REACH"}
+            </button>
+          )}
           <button
             onClick={() => act("approve")}
             disabled={busy}

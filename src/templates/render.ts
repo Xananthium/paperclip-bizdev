@@ -46,7 +46,10 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function textToHtml(text: string): string {
+/** Canonical plain-text → email HTML. Exported so the REACH drafter (and
+ * eventually the duplicated copies in the compose/batch routes) share one
+ * implementation. */
+export function textToHtml(text: string): string {
   const paragraphs = text.split(/\n{2,}/).map((p) => {
     const withBreaks = escapeHtml(p).replace(/\n/g, "<br/>");
     // Linkify bare URLs (unsubscribe link etc.)

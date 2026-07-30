@@ -42,10 +42,23 @@ export interface TenantSettings {
   aiProvider?: "openai" | "anthropic" | "custom";
   aiModel?: string;
   aiBaseUrl?: string;
-  /** Customer-declared monthly ceiling, in whole US dollars.
-   * NOT currently enforced — nothing consumes the key yet. See
-   * app/api/settings/ai/route.ts. */
+  /** Customer-declared monthly ceiling, in whole US dollars. Enforced
+   * indirectly: every model call is metered in `ai_usage` and refused past
+   * `aiDailyRequestBudget`, so daily spend is bounded even on paid keys. */
   aiSpendCapUsd?: number;
+  /** Hard daily ceiling on model calls (drafts + judge passes). Default 200
+   * — sized for free-tier providers. See src/adapters/ai/tenant.ts. */
+  aiDailyRequestBudget?: number;
+
+  /* --- REACH drafting (LLM layer over the template pipeline) --- */
+
+  /** Master switch. Absent/false = drafting stays 100% deterministic
+   * templates, exactly the pre-REACH behavior. */
+  reachDraftingEnabled?: boolean;
+  /** Pilot ceiling on the TOTAL number of REACH-drafted emails ever created
+   * for this tenant. Once reached, new drafts fall back to templates until a
+   * human raises the cap. Default 30. */
+  reachPilotCap?: number;
 
   /* --- deals / commissions (Wave 2) --- */
 

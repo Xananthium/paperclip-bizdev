@@ -1,10 +1,19 @@
-/** Draft the outreach email: template + slots filled from research data.
- * The draft lands in pending_approval — the automated pipeline ENDS here.
- * A human approves in the UI before send_email is ever enqueued. */
+/** Draft the outreach email. Two paths produce one pending_approval row:
+ *
+ *   REACH (LLM)  — when the tenant opted in, the pilot cap has room, and the
+ *                  draft survives lint + judge. Evidence-grounded prose,
+ *                  provenance stored in reach_meta.
+ *   template     — the deterministic render, exactly as before REACH
+ *                  existed. Also the fallback for EVERY REACH failure, with
+ *                  the reason logged to the activity feed.
+ *
+ * Either way the automated pipeline ENDS here — a human approves in the UI
+ * before send_email is ever enqueued. */
 import { randomBytes } from "node:crypto";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
-import { emails, emailTemplates, emailConnections, leads } from "@/db/schema";
+import { emails, emailTemplates, emailConnections, leads, notes } from "@/db/schema";
+import { produceReachDraft } from "@/drafting/reach-draft";
 import { renderTemplate } from "@/templates/render";
 import { buildSlots } from "@/templates/slots";
 import { pickFor } from "@/templates/variants";
@@ -135,6 +144,92 @@ export async function draftEmailStep(job: Job): Promise<void> {
   // independent of `leads.scoreBreakdown`'s shape (legacy array vs. new
   // Explanation object).
   const detectedSignals = await getDetectedSignals(school.id);
+
+  const [connection] = await db
+    .select()
+    .from(emailConnections)
+    .where(
+      and(
+        eq(emailConnections.tenantId, job.tenantId),
+        eq(emailConnections.status, "active"),
+      ),
+    );
+  const trackingToken = randomBytes(16).toString("base64url");
+  const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
+
+  // ---- REACH (LLM) path -------------------------------------------------
+  // Opt-in, pilot-capped, and allowed to fail: any failure records its
+  // reason and drops through to the deterministic template path below, so
+  // switching REACH on can slow nothing down and break nothing.
+  let reachFallback: string | null = null;
+  if (tenant.settings.reachDraftingEnabled) {
+    const cap = tenant.settings.reachPilotCap ?? 30;
+    const [drafted] = await db
+      .select({ n: count() })
+      .from(emails)
+      .where(and(eq(emails.tenantId, job.tenantId), eq(emails.draftSource, "reach")));
+    if ((drafted?.n ?? 0) >= cap) {
+      reachFallback = `pilot_cap_reached: ${drafted?.n}/${cap}`;
+    } else {
+      const noteRows = await db
+        .select({ body: notes.body })
+        .from(notes)
+        .where(eq(notes.leadId, lead.id))
+        .orderBy(desc(notes.createdAt))
+        .limit(5);
+
+      const reach = await produceReachDraft({
+        tenant: { id: tenant.id, name: tenant.name, settings: tenant.settings, branding: tenant.branding },
+        school,
+        lead,
+        contact,
+        connection,
+        detectedSignals,
+        trackingToken,
+        baseUrl,
+        noteBodies: noteRows.map((n) => n.body),
+      });
+
+      if (reach.ok) {
+        await db.insert(emails).values({
+          tenantId: job.tenantId,
+          leadId: lead.id,
+          contactId: contact.id,
+          connectionId: connection?.id,
+          templateId: null,
+          subject: reach.subject,
+          bodyHtml: reach.bodyHtml,
+          bodyText: reach.bodyText,
+          status: "pending_approval",
+          trackingToken,
+          draftSource: "reach",
+          reachMeta: reach.meta,
+        });
+        await setLeadStage(lead.id, "drafted");
+        await db.update(leads).set({ updatedAt: new Date() }).where(eq(leads.id, lead.id));
+        console.log(
+          `[draft_email] ${school.name}: REACH draft ready for approval (${contact.email}) ` +
+            `[judge ${reach.meta.judge?.total}/40]`,
+        );
+        await emitActivity(
+          job.tenantId,
+          "draft_created",
+          `REACH draft ready for ${school.name} → ${contact.name ?? contact.email} — awaiting your approval`,
+          {
+            schoolId: school.id,
+            leadId: lead.id,
+            meta: { draftSource: "reach", judgeTotal: reach.meta.judge?.total },
+          },
+        );
+        return;
+      }
+
+      reachFallback = `${reach.reason}${reach.detail ? `: ${reach.detail}` : ""}`;
+      console.log(`[draft_email] ${school.name}: REACH fell back to template (${reachFallback})`);
+    }
+  }
+
+  // ---- deterministic template path ---------------------------------------
   const hasEsports = detectedSignals.some((s) => s.key === "esports_program");
   const templateKey = hasEsports ? "intro_sim_racing" : "intro_no_esports_yet";
 
@@ -157,19 +252,6 @@ export async function draftEmailStep(job: Job): Promise<void> {
   // someone approved today.
   const template = pickFor(lead.id, pool, "template") ?? pool[0];
   if (!template) throw new Error(`template ${templateKey} not found`);
-
-  const [connection] = await db
-    .select()
-    .from(emailConnections)
-    .where(
-      and(
-        eq(emailConnections.tenantId, job.tenantId),
-        eq(emailConnections.status, "active"),
-      ),
-    );
-
-  const trackingToken = randomBytes(16).toString("base64url");
-  const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
 
   // Shared with the composer's preview so the two can never disagree about
   // what an email will say.
@@ -219,6 +301,10 @@ export async function draftEmailStep(job: Job): Promise<void> {
     job.tenantId,
     "draft_created",
     `Draft ready for ${school.name} → ${contact.name ?? contact.email} — awaiting your approval`,
-    { schoolId: school.id, leadId: lead.id, meta: { template: templateKey } },
+    {
+      schoolId: school.id,
+      leadId: lead.id,
+      meta: { template: templateKey, ...(reachFallback ? { reachFallback } : {}) },
+    },
   );
 }

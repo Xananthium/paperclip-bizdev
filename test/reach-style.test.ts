@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import {
+  BODY_WORD_MAX,
+  BODY_WORD_MIN,
+  lintDraft,
+  STYLE_CONTRACT_PROMPT,
+} from "@/drafting/style";
+
+/** A draft that honors the whole contract — the baseline every negative
+ * case below mutates one rule at a time. */
+const GOOD_SUBJECT = "sim racing in the new lab";
+const GOOD_BODY = [
+  "Your athletics page announced an esports lab opening this fall, and the write-up mentions sim racing twice. I may be connecting the wrong dots, but it made me wonder whether racing seats made the lab plan or are still waiting on the spring budget?",
+  "We build full-motion simulator bundles for schools. If it would help, I can send the one-page spec other athletic directors have used for grant applications — and if this is off target for you, happy to be corrected.",
+].join("\n\n");
+
+describe("lintDraft", () => {
+  it("passes a draft that honors the contract", () => {
+    const result = lintDraft(GOOD_SUBJECT, GOOD_BODY);
+    expect(result.violations).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it("the good body actually sits inside the word bounds", () => {
+    const count = GOOD_BODY.split(/\s+/).filter(Boolean).length;
+    expect(count).toBeGreaterThanOrEqual(BODY_WORD_MIN);
+    expect(count).toBeLessThanOrEqual(BODY_WORD_MAX);
+  });
+
+  it("rejects a too-short body", () => {
+    const result = lintDraft(GOOD_SUBJECT, "Too short. I may be wrong, but is this interesting?");
+    expect(result.ok).toBe(false);
+    expect(result.violations.some((v) => v.startsWith("body_word_count"))).toBe(true);
+  });
+
+  it("rejects a body that runs long", () => {
+    const padding = Array(BODY_WORD_MAX + 20).fill("word").join(" ");
+    const result = lintDraft(GOOD_SUBJECT, `${padding} I may be wrong, but is this interesting?`);
+    expect(result.violations.some((v) => v.startsWith("body_word_count"))).toBe(true);
+  });
+
+  it("rejects zero questions and multiple questions", () => {
+    const none = lintDraft(GOOD_SUBJECT, GOOD_BODY.replace("?", "."));
+    expect(none.violations.some((v) => v.startsWith("question_count: 0"))).toBe(true);
+
+    const two = lintDraft(GOOD_SUBJECT, `${GOOD_BODY} Also, what is your budget?`);
+    expect(two.violations.some((v) => v.startsWith("question_count: 2"))).toBe(true);
+  });
+
+  it("rejects hype punctuation and emoji", () => {
+    const bang = lintDraft(GOOD_SUBJECT, GOOD_BODY.replace("corrected.", "corrected!"));
+    expect(bang.violations).toContain("body_exclamation");
+
+    const emoji = lintDraft(GOOD_SUBJECT, GOOD_BODY.replace("corrected.", "corrected. 🏎️"));
+    expect(emoji.violations).toContain("body_emoji");
+  });
+
+  it("rejects banned phrases case-insensitively", () => {
+    const result = lintDraft(GOOD_SUBJECT, GOOD_BODY.replace("We build", "Just Checking In — we build"));
+    expect(result.violations.some((v) => v.includes("just checking in"))).toBe(true);
+  });
+
+  it("requires a visibly tentative hypothesis", () => {
+    const confident = GOOD_BODY.replace(
+      "I may be connecting the wrong dots, but it made me wonder whether",
+      "Clearly you need to know if",
+    );
+    const result = lintDraft(GOOD_SUBJECT, confident);
+    expect(result.violations).toContain("no_tentative_marker");
+  });
+
+  it("rejects subjects that are uppercase, bait, or the wrong size", () => {
+    expect(lintDraft("Sim Racing In The New Lab", GOOD_BODY).violations).toContain("subject_not_lowercase");
+    expect(lintDraft("quick one?", GOOD_BODY).violations).toContain("subject_bait_punctuation");
+    expect(
+      lintDraft("lab", GOOD_BODY).violations.some((v) => v.startsWith("subject_word_count")),
+    ).toBe(true);
+    expect(
+      lintDraft("a very long subject line that keeps going and going", GOOD_BODY).violations.some((v) =>
+        v.startsWith("subject_word_count"),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects model-written greetings, sign-offs, and compliance text", () => {
+    expect(lintDraft(GOOD_SUBJECT, `Hi Jordan,\n\n${GOOD_BODY}`).violations).toContain("body_contains_greeting");
+    expect(lintDraft(GOOD_SUBJECT, `${GOOD_BODY}\n\nBest,\nAlex`).violations).toContain("body_contains_signoff");
+    expect(lintDraft(GOOD_SUBJECT, `${GOOD_BODY} You can unsubscribe anytime.`).violations).toContain(
+      "body_contains_unsubscribe",
+    );
+  });
+});
+
+describe("STYLE_CONTRACT_PROMPT", () => {
+  it("quotes the same bounds the lint enforces", () => {
+    expect(STYLE_CONTRACT_PROMPT).toContain(`${BODY_WORD_MIN}-${BODY_WORD_MAX} words`);
+  });
+});

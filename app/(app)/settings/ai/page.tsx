@@ -42,10 +42,16 @@ export default async function AiSettingsPage() {
           requirement, and never a degraded experience if you skip it.
         </p>
         <p className="mt-2 text-xs text-muted">
-          Honest status: a key saved here is stored encrypted and validated,
-          but LLM-assisted drafting is still on the roadmap — today&apos;s
-          outreach drafts are deterministic (evidence + templates) whether or
-          not a key is present.
+          Honest status: a key saved here unlocks REACH drafting — an LLM
+          writes each outreach draft from the lead&apos;s real evidence, a
+          style lint and an automated judge gate it, and it still lands in
+          Approvals for your sign-off. It is off by default, pilot-capped,
+          and every failure falls back to the deterministic template draft.
+          Works with any OpenAI-compatible endpoint (provider &quot;custom&quot; +
+          base URL — e.g. Groq&apos;s free tier at
+          https://api.groq.com/openai/v1) or an OpenAI/Anthropic key. Calls
+          are metered per day; the meter enforces your budget before each
+          request.
         </p>
       </div>
 

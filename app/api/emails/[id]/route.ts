@@ -76,8 +76,11 @@ export const PATCH = withAuth(async (req, auth, params) => {
         subject: parsed.data.subject,
         bodyText: parsed.data.bodyText,
         bodyHtml: textToHtml(parsed.data.bodyText),
-        // A hand-edited draft is no longer "what template X produces".
+        // A hand-edited draft is no longer "what template X produces" —
+        // nor what the model produced, so REACH provenance comes off too.
         templateId: null,
+        draftSource: "manual",
+        reachMeta: null,
       })
       .where(eq(emails.id, email.id))
       .returning();
@@ -148,6 +151,10 @@ export const PATCH = withAuth(async (req, auth, params) => {
       subject: rendered.subject,
       bodyText: rendered.text,
       bodyHtml: rendered.html,
+      // Switching to a template makes this a template draft again, whatever
+      // produced the previous body.
+      draftSource: "template",
+      reachMeta: null,
     })
     .where(eq(emails.id, email.id))
     .returning();
