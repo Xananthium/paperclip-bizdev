@@ -27,7 +27,12 @@ export type JobType =
   /** Self-rescheduling sweep that expires stale `protected_accounts` rows
    * (review-due timeouts, protection-window expiry). `type` is a plain text
    * column, so a new member here needs no migration. */
-  | "protection_sweep";
+  | "protection_sweep"
+  /** Self-rescheduling nightly rescore of accounts with event-sponsorship
+   * links, so decay-through-event-date actually re-materializes into
+   * leads.score. `type` is a plain text column, so a new member here needs
+   * no migration. */
+  | "event_rescore";
 
 export const jobs = pgTable(
   "jobs",

@@ -73,12 +73,13 @@ export interface DemandSignalCatalogEntry {
   sourceTypes: ("first_party" | "public" | "manual")[];
 }
 
-/** Full signal_catalog from the yaml. Only the `education` codes are
- * currently reachable from this tenant's signalDefs (via
- * SIGNAL_KEY_TO_CODE below) — the `equipment` (EQ_*) and `activation`
- * (ACT_*) codes are defined here for fidelity to the yaml (other verticals
- * this tenant doesn't sell into today) and are intentionally unused; that
- * is expected, not a bug. */
+/** Full signal_catalog from the yaml. The `education` codes are reachable
+ * from this tenant's signalDefs (via SIGNAL_KEY_TO_CODE below), and
+ * ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT is live via the synthetic
+ * `event_sponsorship` key (derived from event_sponsors at score time, see
+ * src/scoring/event-signals.ts). The `equipment` (EQ_*) codes and the two
+ * remaining ACT_* codes are defined for fidelity to the yaml and are
+ * intentionally unused; that is expected, not a bug. */
 export const DEMAND_SIGNAL_CATALOG: Record<string, DemandSignalCatalogEntry> = {
   // --- education (the only vertical with real data in this schema) ---
   EDU_QUOTE_OR_CONSULT: {
@@ -133,7 +134,10 @@ export const DEMAND_SIGNAL_CATALOG: Record<string, DemandSignalCatalogEntry> = {
     sourceTypes: ["first_party"],
   },
 
-  // --- activation (yaml fidelity only — no signalDefs.key maps here today) ---
+  // --- activation ---
+  // ACT_BRIEF_OR_AVAILABILITY and ACT_HIGH_VALUE_SITE_ACTIVITY are yaml
+  // fidelity only (they need a manual-signal feature / a first-party
+  // analytics source that don't exist yet).
   ACT_BRIEF_OR_AVAILABILITY: {
     code: "ACT_BRIEF_OR_AVAILABILITY",
     baseWeight: 15,
@@ -141,10 +145,16 @@ export const DEMAND_SIGNAL_CATALOG: Record<string, DemandSignalCatalogEntry> = {
     bucket: "FIRST_PARTY_DEMAND",
     sourceTypes: ["first_party", "manual"],
   },
+  // Live: event sponsorship links derive this hit at score time. halfLife 14
+  // is the v2 `event_after_date` value (engineer-pack intent-scoring-spec
+  // .yaml demand.default_half_life_days; SCORING-V2-GAP.md "decay through
+  // event date") — and decay only starts once the event has passed, because
+  // the age is computed from max(detectedAt, eventDate) via
+  // effectiveAgeDays below (`event_until_event_date: null`).
   ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT: {
     code: "ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT",
     baseWeight: 10,
-    halfLifeDays: 45,
+    halfLifeDays: 14,
     bucket: "PUBLIC_TRIGGER",
     sourceTypes: ["public"],
   },
@@ -249,6 +259,11 @@ export const SIGNAL_KEY_TO_CODE: Record<string, string> = {
   spreadsheet_pain: "CRM_SPREADSHEET_PAIN",
   revops_hiring: "CRM_REVOPS_HIRING",
   crm_absence: "CRM_ABSENCE",
+
+  // Synthetic key — never exists in signal_defs. Produced only by
+  // buildEventDemandHit (src/scoring/event-signals.ts) from live
+  // event_sponsors ⋈ race_events rows at score time.
+  event_sponsorship: "ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT",
 };
 
 export function codeForSignalKey(key: string): string {
@@ -259,6 +274,22 @@ export function codeForSignalKey(key: string): string {
  * the yaml's demand.rule.decay formula. */
 export function decayWeight(baseWeight: number, halfLifeDays: number, ageDays: number): number {
   return baseWeight * Math.exp((-Math.LN2 * ageDays) / halfLifeDays);
+}
+
+export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Age used for decay: days since max(detectedAt, eventDate). This is the
+ * v2 spec's "no decay while the event is upcoming" rule
+ * (`event_until_event_date: null` — decay clock starts on the event's last
+ * day, then runs at the code's halfLifeDays). Hits with no eventDate age
+ * from detectedAt exactly as before. */
+export function effectiveAgeDays(
+  detectedAt: Date,
+  eventDate: Date | null | undefined,
+  now: Date,
+): number {
+  const anchor = Math.max(detectedAt.getTime(), eventDate?.getTime() ?? detectedAt.getTime());
+  return Math.max(0, (now.getTime() - anchor) / MS_PER_DAY);
 }
 
 export const ENGAGEMENT_WEIGHTS = {

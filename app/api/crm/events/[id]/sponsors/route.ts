@@ -84,6 +84,19 @@ export const POST = withAuth(async (req, auth, params) => {
     queued += 1;
   }
 
+  // Every sponsor (matched or created, with or without a website) gets an
+  // immediate rescore so the event-sponsorship demand hit lands now — the
+  // crawl chain only rescores accounts with a site, and name-only sponsors
+  // would otherwise wait for the nightly event_rescore sweep. Event id in
+  // the dedupe key: done jobs persist and jobs_dedupe_ux is global-forever,
+  // so "first link of this sponsor to this event" scores once; later date
+  // edits and event passage are the sweep's job.
+  for (const r of results) {
+    await enqueueJob(auth.tenant.id, "score_lead", { schoolId: r.schoolId }, {
+      dedupeKey: `score_lead:${r.schoolId}:sponsor:${event.id}`,
+    });
+  }
+
   const created = results.filter((r) => r.created).length;
   if (results.length > 0) {
     await emitActivity(

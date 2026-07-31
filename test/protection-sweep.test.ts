@@ -197,6 +197,24 @@ describe("protectionSweepStep rescheduling", () => {
     );
   });
 
+  it("never reuses this run's own dedupe key — a pre-06:00 --now bootstrap skips to the NEXT day", async () => {
+    // Same landmine event_rescore hit live: a --now bootstrap before 06:00
+    // local holds today's key, the successor computes to today 06:00 →
+    // same key → onConflictDoNothing drops it and the chain dies.
+    state.tenantSettings = { timezone: EASTERN };
+
+    await protectionSweepStep(
+      job({
+        payload: { slot: "2026-07-20T08:59:00.000Z" }, // 04:59 Eastern
+        dedupeKey: `protection-sweep:${TENANT_A}:2026-07-20`,
+      }),
+    );
+
+    const { opts } = enqueueCall();
+    expect(opts.dedupeKey).toBe(`protection-sweep:${TENANT_A}:2026-07-21`);
+    expect(opts.runAfter?.toISOString()).toBe("2026-07-21T10:00:00.000Z");
+  });
+
   it("falls back to runAfter, then to now, when payload.slot is absent", async () => {
     state.tenantSettings = { timezone: EASTERN };
     await protectionSweepStep(

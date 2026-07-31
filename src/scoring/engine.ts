@@ -21,6 +21,8 @@ import {
   emails,
   scoreFeedback,
   suppressions,
+  eventSponsors,
+  raceEvents,
 } from "@/db/schema";
 import type { AccountType } from "@/db/schema/schools";
 import {
@@ -30,6 +32,7 @@ import {
   DEMAND_SIGNAL_CATALOG,
   codeForSignalKey,
   decayWeight,
+  effectiveAgeDays,
   clampScore,
   tierForScore,
   ELIGIBILITY_GATE_RESULTS,
@@ -38,6 +41,7 @@ import {
   type Explanation,
   type ScoreFeedbackVerdict,
 } from "./spec";
+import { buildEventDemandHit } from "./event-signals";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const STALE_OUTREACH_DAYS = 14;
@@ -96,6 +100,10 @@ export interface DemandSignalHit {
   matchedText: string;
   sourceUrl: string;
   detectedAt: Date;
+  /** Set only for event-derived hits (src/scoring/event-signals.ts). The
+   * decay clock starts at max(detectedAt, eventDate) — no decay while the
+   * event is upcoming. */
+  eventDate?: Date | null;
 }
 
 export interface FitInputs {
@@ -195,6 +203,8 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   // Per-vertical readiness codes: full readiness = active procurement/switch
   // underway; partial readiness = a program/function being stood up. The CRM
   // codes are additive — education mappings are unchanged.
+  // ACT_EVENT_OR_SPONSOR_ANNOUNCEMENT is deliberately NOT here: sponsoring
+  // an event is a public trigger, not procurement readiness.
   const FULL_READINESS_CODES = ["EDU_BOARD_BUDGET_PROCUREMENT", "CRM_SWITCH_INTENT"];
   const PARTIAL_READINESS_CODES = ["EDU_PROGRAM_LAUNCH_OR_JOB", "CRM_REVOPS_HIRING"];
   let readinessPoints = 0;
@@ -258,7 +268,7 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   for (const hit of freshestByKey.values()) {
     const code = codeForSignalKey(hit.signalKey);
     const catalog = DEMAND_SIGNAL_CATALOG[code];
-    const ageDays = Math.max(0, (inputs.now.getTime() - hit.detectedAt.getTime()) / MS_PER_DAY);
+    const ageDays = effectiveAgeDays(hit.detectedAt, hit.eventDate, inputs.now);
     const weight = decayWeight(catalog.baseWeight, catalog.halfLifeDays, ageDays);
     bucketTotals[catalog.bucket] += weight;
     demandReasons.push({ code, label: hit.label, points: round1(weight) });
@@ -391,7 +401,7 @@ export function computeScore(inputs: ScoreInputs): Explanation {
 export type ScoreResult = Explanation;
 
 export async function scoreSchool(tenantId: string, schoolId: string): Promise<Explanation> {
-  const [[school], [tenant], demandRows, contactRows, dealRows, [lead]] = await Promise.all([
+  const [[school], [tenant], demandRows, contactRows, dealRows, [lead], sponsorEventRows] = await Promise.all([
     db.select().from(schools).where(eq(schools.id, schoolId)),
     db.select().from(tenants).where(eq(tenants.id, tenantId)),
     db
@@ -412,12 +422,27 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       .where(and(eq(contacts.tenantId, tenantId), eq(contacts.schoolId, schoolId))),
     db.select().from(deals).where(and(eq(deals.tenantId, tenantId), eq(deals.schoolId, schoolId))),
     db.select().from(leads).where(and(eq(leads.tenantId, tenantId), eq(leads.schoolId, schoolId))),
+    db
+      .select({
+        sponsorLinkId: eventSponsors.id,
+        eventId: raceEvents.id,
+        eventName: raceEvents.name,
+        eventDate: raceEvents.eventDate,
+        endDate: raceEvents.endDate,
+        eventUrl: raceEvents.url,
+        tier: eventSponsors.tier,
+        linkedAt: eventSponsors.createdAt,
+      })
+      .from(eventSponsors)
+      .innerJoin(raceEvents, eq(eventSponsors.eventId, raceEvents.id))
+      .where(and(eq(eventSponsors.schoolId, schoolId), eq(eventSponsors.tenantId, tenantId))),
   ]);
 
   if (!school) throw new Error(`school ${schoolId} not found`);
   if (!tenant) throw new Error(`tenant ${tenantId} not found`);
 
   const now = new Date();
+  const eventHit = buildEventDemandHit(sponsorEventRows, now);
 
   // ---- Fit inputs ----
   const contactsWithDecisionTitle = contactRows.filter(
@@ -487,14 +512,19 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       contactsTotal: contactRows.length,
       contactsWithDecisionTitle,
     },
-    demandHits: demandRows.map((r) => ({
-      id: r.id,
-      signalKey: r.signalKey,
-      label: r.label,
-      matchedText: r.matchedText,
-      sourceUrl: r.sourceUrl,
-      detectedAt: r.detectedAt,
-    })),
+    demandHits: [
+      ...demandRows.map((r) => ({
+        id: r.id,
+        signalKey: r.signalKey,
+        label: r.label,
+        matchedText: r.matchedText,
+        sourceUrl: r.sourceUrl,
+        detectedAt: r.detectedAt,
+      })),
+      // Derived, not stored: event sponsorship demand from the live
+      // event_sponsors ⋈ race_events join (self-heals on unlink/date edits).
+      ...(eventHit ? [eventHit] : []),
+    ],
     engagement: { replies },
     relationship: {
       wonDeal: wonDealRow ? { id: wonDealRow.id } : null,

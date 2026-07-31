@@ -119,7 +119,15 @@ export async function protectionSweepStep(job: Job): Promise<void> {
 
   const anchor =
     typeof job.payload.slot === "string" ? new Date(job.payload.slot) : (job.runAfter ?? new Date());
-  const nextSlot = nextDailyRun(anchor, timeZone);
+  let nextSlot = nextDailyRun(anchor, timeZone);
+  // A --now bootstrap before 06:00 local leaves this run holding TODAY's
+  // dedupe key while the computed successor ALSO lands today — the successor
+  // must never reuse this run's own key, or onConflictDoNothing silently
+  // drops it and the chain ends on day one. (Found live by event_rescore,
+  // whose first --now bootstrap at 04:59 local did exactly this.)
+  if (job.dedupeKey && protectionSweepDedupeKey(job.tenantId, nextSlot, timeZone) === job.dedupeKey) {
+    nextSlot = nextDailyRun(nextSlot, timeZone);
+  }
 
   let failure: unknown;
   try {
