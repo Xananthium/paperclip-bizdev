@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { leads, contacts } from "@/db/schema";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
+import { meetsDraftThreshold, normalizeThreshold } from "@/scoring/threshold";
 import { ensureLead, getDetectedSignals, getSchool, getTenant, sendableContact } from "./shared";
 
 export async function buildSummaryStep(job: Job): Promise<void> {
@@ -76,12 +77,16 @@ export async function buildSummaryStep(job: Job): Promise<void> {
   });
 
   // Guards: only draft when the lead clears the tenant's score threshold AND
-  // a verbatim-scraped (sendable) contact exists.
-  const threshold = tenant.settings.draftScoreThreshold ?? 30;
+  // a verbatim-scraped (sendable) contact exists. Same setting and same
+  // helper as the draft_email gate — one bar, tuned in Settings → Outreach.
+  const threshold = normalizeThreshold(tenant.settings.minLeadScoreToDraft);
   const contact = await sendableContact(job.tenantId, school.id);
-  if (lead.score >= threshold && contact) {
+  if (meetsDraftThreshold(lead.score, threshold) && contact) {
+    // Run-tagged so a refresh chain can re-reach drafting; draft_email's
+    // own one-active-draft-per-lead guard prevents duplicates.
+    const runTag = typeof job.payload.runTag === "string" && job.payload.runTag ? job.payload.runTag : null;
     await enqueueJob(job.tenantId, "draft_email", { schoolId: school.id }, {
-      dedupeKey: `draft_email:${school.id}`,
+      dedupeKey: `draft_email:${school.id}${runTag ? `:${runTag}` : ""}`,
     });
   } else {
     console.log(

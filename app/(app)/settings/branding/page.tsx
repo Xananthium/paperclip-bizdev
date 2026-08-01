@@ -29,7 +29,6 @@ export default async function BrandingSettingsPage() {
           accentMagenta: auth.tenant.branding.theme?.magenta ?? "#f472b6",
           postalAddress: branding.postalAddress ?? "",
           dailySendCap: auth.tenant.settings.dailySendCap ?? 25,
-          draftScoreThreshold: auth.tenant.settings.draftScoreThreshold ?? 30,
         }}
       />
     </div>

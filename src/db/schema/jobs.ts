@@ -32,7 +32,12 @@ export type JobType =
    * links, so decay-through-event-date actually re-materializes into
    * leads.score. `type` is a plain text column, so a new member here needs
    * no migration. */
-  | "event_rescore";
+  | "event_rescore"
+  /** Self-rescheduling nightly re-research sweep: re-runs the
+   * crawl→detect→score chain (with a per-date runTag threaded through the
+   * dedupe keys) for P3+ accounts whose cached pages have gone stale, so
+   * evidence freshness — and the decay clock — reflect the live site. */
+  | "refresh_research";
 
 export const jobs = pgTable(
   "jobs",

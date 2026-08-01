@@ -55,6 +55,24 @@ export interface ReachDraftInputs extends SlotInputs {
   noteBodies?: string[];
 }
 
+/** Evidence older than this gets an explicit STALE warning in the prompt —
+ * without it, neither the model nor the judge can see that a quote is two
+ * years old (the STALE_RESEARCH failure the rubric names), because
+ * matchedText carries no date. Re-detection refreshes detectedAt, so a
+ * fresh crawl clears the flag. */
+export const STALE_EVIDENCE_DAYS = 180;
+
+function evidenceAgeNote(detectedAt: Date | string | null | undefined): string {
+  if (!detectedAt) return "";
+  const at = detectedAt instanceof Date ? detectedAt : new Date(detectedAt);
+  if (Number.isNaN(at.getTime())) return "";
+  const ageDays = Math.max(0, Math.floor((Date.now() - at.getTime()) / 86_400_000));
+  if (ageDays > STALE_EVIDENCE_DAYS) {
+    return ` (observed ${ageDays} days ago — STALE, may no longer be true; do not present as current)`;
+  }
+  return ` (observed ${ageDays} days ago)`;
+}
+
 /** Discrete, addressable evidence — the model cites these ids back in
  * `evidence_used`, which is what makes the Approvals rationale checkable. */
 export function buildEvidenceObjects(input: ReachDraftInputs): EvidenceObject[] {
@@ -63,7 +81,13 @@ export function buildEvidenceObjects(input: ReachDraftInputs): EvidenceObject[] 
   const seen = new Set<string>();
   let i = 0;
   for (const s of input.detectedSignals) {
-    const sig = s as { key: string; label: string; matchedText: string; sourceUrl?: string };
+    const sig = s as {
+      key: string;
+      label: string;
+      matchedText: string;
+      sourceUrl?: string;
+      detectedAt?: Date | string | null;
+    };
     const dedupe = `${sig.key}:${sig.matchedText}`;
     if (seen.has(dedupe)) continue;
     seen.add(dedupe);
@@ -71,7 +95,7 @@ export function buildEvidenceObjects(input: ReachDraftInputs): EvidenceObject[] 
     out.push({
       id: `signal_${i}`,
       kind: "signal",
-      text: `${sig.label} — their site says: "${sig.matchedText.trim()}"`,
+      text: `${sig.label} — their site says: "${sig.matchedText.trim()}"${evidenceAgeNote(sig.detectedAt)}`,
       sourceUrl: sig.sourceUrl,
     });
   }

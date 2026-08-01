@@ -8,6 +8,7 @@ import { emitActivity } from "@/activity/emit";
 import { validateStageMove, type DealStageCheckInput } from "@/deals/transitions";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
 import { rollProtectionActivity } from "@/deals/roll-protection";
+import { enqueueJob } from "@/worker/queue";
 
 const DEAL_STAGE_VALUES = [
   "target",
@@ -223,6 +224,16 @@ export const PATCH = withAuth(async (req, auth, params) => {
     );
 
     await rollProtectionActivity(auth.tenant.id, updated.schoolId);
+
+    // A closed deal changes the lead itself: won → relationship points +
+    // the duplicate-opportunity gate lifts; lost → the prior-history
+    // relationship path. Without this the score lags until something
+    // unrelated happens to rescore the school.
+    if (toStage === "closed_won" || toStage === "closed_lost") {
+      await enqueueJob(auth.tenant.id, "score_lead", { schoolId: updated.schoolId }, {
+        dedupeKey: `score_lead:${updated.schoolId}:deal:${updated.id}:${toStage}`,
+      });
+    }
 
     return NextResponse.json({ deal: updated });
   }

@@ -22,4 +22,6 @@ export const DEFAULT_NEXT: Partial<Record<JobType, JobType | null>> = {
   // Self-rescheduling, same reasoning as daily_discovery: its only "next"
   // is its own reschedule, computed inside protectionSweepStep itself.
   protection_sweep: null,
+  // Self-rescheduling; fans out crawl_site jobs itself (with a runTag).
+  refresh_research: null,
 };

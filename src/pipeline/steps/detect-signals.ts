@@ -1,7 +1,7 @@
 /** Deterministic signal extraction: run each pack signal's keyword/regex
  * patterns over the school's cached pages; store every match as an
  * evidence row (matched text + source URL). */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { pages, signals } from "@/db/schema";
 import { domainOf } from "@/crawler/fetch";
@@ -42,6 +42,7 @@ export async function detectSignalsStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
   const school = await getSchool(schoolId);
   if (!school.websiteUrl) return;
+  const runTag = typeof job.payload.runTag === "string" && job.payload.runTag ? job.payload.runTag : null;
 
   const pack = await getPack();
   const defs = await getPackSignalDefs(pack.id);
@@ -56,6 +57,28 @@ export async function detectSignalsStep(job: Job): Promise<void> {
     for (const def of defs) {
       const match = findMatch(page.textContent, def.patterns);
       if (match) {
+        // Re-detection on a freshly crawled page means the evidence is
+        // STILL there — refresh detectedAt (and the quote) so decay and the
+        // REACH staleness flag reflect reality, instead of freezing at
+        // first sighting forever. Only a genuinely new (school, def, url)
+        // row counts as "detected" and emits activity.
+        const [existing] = await db
+          .select({ id: signals.id })
+          .from(signals)
+          .where(
+            and(
+              eq(signals.schoolId, school.id),
+              eq(signals.signalDefId, def.id),
+              eq(signals.sourceUrl, page.url),
+            ),
+          );
+        if (existing) {
+          await db
+            .update(signals)
+            .set({ matchedText: match.slice(0, 400), detectedAt: new Date() })
+            .where(eq(signals.id, existing.id));
+          continue;
+        }
         const inserted = await db
           .insert(signals)
           .values({
@@ -84,7 +107,7 @@ export async function detectSignalsStep(job: Job): Promise<void> {
 
   console.log(`[detect_signals] ${school.name}: ${detected} new signal rows`);
 
-  await enqueueJob(job.tenantId, "discover_contacts", { schoolId: school.id }, {
-    dedupeKey: `discover_contacts:${school.id}`,
+  await enqueueJob(job.tenantId, "discover_contacts", { schoolId: school.id, ...(runTag ? { runTag } : {}) }, {
+    dedupeKey: `discover_contacts:${school.id}${runTag ? `:${runTag}` : ""}`,
   });
 }

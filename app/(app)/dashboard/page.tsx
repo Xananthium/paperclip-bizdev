@@ -8,6 +8,7 @@ import { buyerIntentEnabled } from "@/entitlements";
 import { buildCommissionStatement } from "@/deals/statements";
 import { currentPeriod } from "@/deals/period";
 import { formatCents } from "@/lib/format";
+import { normalizeThreshold } from "@/scoring/threshold";
 import { RunPipelineButton } from "../_components/RunPipelineButton";
 import { ActivityFeed } from "../_components/ActivityFeed";
 
@@ -17,6 +18,10 @@ export default async function DashboardPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
   const tenantId = auth.tenant.id;
+  // The tile must agree with the gate that actually stops drafts — the
+  // tenant's configured bar, not a number frozen at whatever the default
+  // was the day this page was written.
+  const draftBar = normalizeThreshold(auth.tenant.settings.minLeadScoreToDraft);
 
   const [
     [schoolCount],
@@ -33,7 +38,7 @@ export default async function DashboardPage() {
     [upcomingRaceEvents],
   ] = await Promise.all([
     db.select({ c: dsql<number>`count(*)::int` }).from(schools).where(eq(schools.tenantId, tenantId)),
-    db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, 30))),
+    db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, draftBar))),
     db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), eq(emails.status, "sent"))),
     db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), isNotNull(emails.openedAt))),
     db.select({ c: dsql<number>`count(*)::int` }).from(emails).where(and(eq(emails.tenantId, tenantId), isNotNull(emails.repliedAt))),
@@ -113,7 +118,7 @@ export default async function DashboardPage() {
   // (last, where the eye lands) rather than from width.
   const tiles: { label: string; value: string | number; href: string; wide?: boolean }[] = [
     { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
-    { label: "Qualified leads", value: qualified?.c ?? 0, href: "/leads?min_score=30" },
+    { label: "Qualified leads", value: qualified?.c ?? 0, href: `/leads?min_score=${draftBar}` },
     { label: "Emails sent", value: sent?.c ?? 0, href: "/leads?stage=sent" },
     { label: "Opened (approx)", value: opened?.c ?? 0, href: "/leads?stage=sent" },
     { label: "Replies", value: replied?.c ?? 0, href: "/leads?stage=replied" },

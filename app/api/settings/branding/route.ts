@@ -16,7 +16,6 @@ const bodySchema = z.object({
   logoUrl: z.string().url().max(500).optional().or(z.literal("")),
   postalAddress: z.string().max(300).optional(),
   dailySendCap: z.number().int().min(1).max(500).optional(),
-  draftScoreThreshold: z.number().int().min(0).max(100).optional(),
 });
 
 /** Lighten a hex color toward white — used for hover states so a single
@@ -38,7 +37,7 @@ export const PATCH = withAuth(async (req, auth) => {
   if (!parsed.success) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
-  const { dailySendCap, draftScoreThreshold, accentTeal, accentAmber, accentMagenta, ...brandingPatch } = parsed.data;
+  const { dailySendCap, accentTeal, accentAmber, accentMagenta, ...brandingPatch } = parsed.data;
 
   const [tenant] = await db
     .select()
@@ -62,7 +61,6 @@ export const PATCH = withAuth(async (req, auth) => {
       settings: {
         ...tenant.settings,
         ...(dailySendCap !== undefined ? { dailySendCap } : {}),
-        ...(draftScoreThreshold !== undefined ? { draftScoreThreshold } : {}),
       },
     })
     .where(eq(tenants.id, auth.tenant.id))

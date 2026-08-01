@@ -7,6 +7,7 @@ import { db } from "@/db/client";
 import { emailConnections, emails, emailEvents, leads, suppressions, contacts } from "@/db/schema";
 import { requireEmailProvider } from "@/adapters/email/registry";
 import { emitActivity } from "@/activity/emit";
+import { enqueueJob } from "@/worker/queue";
 
 const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 7;
 
@@ -86,6 +87,19 @@ export async function pollRepliesOnce(): Promise<void> {
             .where(
               and(eq(leads.id, sent.leadId), ne(leads.stage, "won"), ne(leads.stage, "lost")),
             );
+          // A reply moves the engagement component; without an explicit
+          // rescore the +points only land whenever something unrelated
+          // happens to rescore this school. Keyed per replied email — the
+          // !repliedAt guard above means this fires once per reply.
+          const [leadRow] = await db
+            .select({ schoolId: leads.schoolId })
+            .from(leads)
+            .where(eq(leads.id, sent.leadId));
+          if (leadRow) {
+            await enqueueJob(conn.tenantId, "score_lead", { schoolId: leadRow.schoolId }, {
+              dedupeKey: `score_lead:${leadRow.schoolId}:reply:${sent.id}`,
+            });
+          }
           console.log(`[reply-poller] reply from ${reply.from}`);
           await emitActivity(conn.tenantId, "email_replied", `Reply received from ${reply.from}`, {
             leadId: sent.leadId,

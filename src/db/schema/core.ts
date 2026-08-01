@@ -21,8 +21,6 @@ export interface TenantBranding {
 export interface TenantSettings {
   dailySendCap?: number;
   timezone?: string;
-  /** Minimum lead score before draft_email runs. */
-  draftScoreThreshold?: number;
   /** AI adapter id used for tool routing. Default "needle". */
   routingAdapter?: string;
 

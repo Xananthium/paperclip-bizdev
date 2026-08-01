@@ -42,6 +42,9 @@ export interface DetectedSignal {
   label: string;
   matchedText: string;
   sourceUrl: string;
+  /** When the evidence was last seen on the live site — re-detection
+   * refreshes this, so age here is real staleness, not first-sighting age. */
+  detectedAt: Date;
 }
 
 /** Detected signals for a school, independent of `leads.scoreBreakdown`'s
@@ -56,6 +59,7 @@ export async function getDetectedSignals(schoolId: string): Promise<DetectedSign
       label: signalDefs.label,
       matchedText: signals.matchedText,
       sourceUrl: signals.sourceUrl,
+      detectedAt: signals.detectedAt,
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))

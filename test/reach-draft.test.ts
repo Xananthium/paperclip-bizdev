@@ -111,6 +111,32 @@ describe("buildEvidenceObjects", () => {
     expect(evidence.some((e) => e.id === "account_fact")).toBe(true);
     expect(evidence.some((e) => e.id === "contact_fact")).toBe(true);
   });
+
+  it("annotates signal evidence with its observed age", () => {
+    const input = inputs();
+    input.detectedSignals = [
+      { ...input.detectedSignals[0], detectedAt: new Date(Date.now() - 3 * 86_400_000) },
+    ] as typeof input.detectedSignals;
+    const [signal] = buildEvidenceObjects(input).filter((e) => e.kind === "signal");
+    expect(signal.text).toContain("(observed 3 days ago)");
+    expect(signal.text).not.toContain("STALE");
+  });
+
+  it("flags evidence older than the stale window so the judge can see it", () => {
+    const input = inputs();
+    input.detectedSignals = [
+      { ...input.detectedSignals[0], detectedAt: new Date(Date.now() - 400 * 86_400_000) },
+    ] as typeof input.detectedSignals;
+    const [signal] = buildEvidenceObjects(input).filter((e) => e.kind === "signal");
+    expect(signal.text).toContain("STALE");
+    expect(signal.text).toContain("do not present as current");
+  });
+
+  it("stays silent about age when detectedAt is unknown", () => {
+    const input = inputs();
+    const [signal] = buildEvidenceObjects(input).filter((e) => e.kind === "signal");
+    expect(signal.text).not.toContain("observed");
+  });
 });
 
 describe("produceReachDraft", () => {

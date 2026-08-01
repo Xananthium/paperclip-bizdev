@@ -83,6 +83,7 @@ export const POST = withAuth(async (_req, auth, params) => {
       label: signalDefs.label,
       matchedText: signals.matchedText,
       sourceUrl: signals.sourceUrl,
+      detectedAt: signals.detectedAt,
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))

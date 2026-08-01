@@ -14,7 +14,15 @@ export interface SlotInputs {
   lead: { id: string };
   tenant: { name: string; branding: { productName?: string; postalAddress?: string } };
   connection: { fromName: string | null } | null | undefined;
-  detectedSignals: { key: string; label: string; matchedText: string }[];
+  detectedSignals: {
+    key: string;
+    label: string;
+    matchedText: string;
+    sourceUrl?: string | null;
+    /** Last time the evidence was seen on the live site — REACH uses it to
+     * annotate (and stale-flag) evidence age; templates ignore it. */
+    detectedAt?: Date | string | null;
+  }[];
   trackingToken: string;
   baseUrl: string;
 }

@@ -19,6 +19,11 @@ const CRAWL_RETRY_BASE_MS = 60 * 60 * 1000;
 export async function crawlSiteStep(job: Job): Promise<void> {
   const schoolId = String(job.payload.schoolId ?? "");
   const school = await getSchool(schoolId);
+  // A refresh run (see refresh-research.ts) carries a runTag so the whole
+  // downstream chain gets fresh dedupe keys — without it, the globally
+  // unique done-rows from the FIRST crawl block every re-research forever.
+  const runTag = typeof job.payload.runTag === "string" && job.payload.runTag ? job.payload.runTag : null;
+  const tagSuffix = runTag ? `:${runTag}` : "";
 
   // A disqualified account is not a prospect. Stopping here rather than at
   // the draft gate means we also stop spending crawl budget and hitting
@@ -93,9 +98,9 @@ export async function crawlSiteStep(job: Job): Promise<void> {
     await enqueueJob(
       job.tenantId,
       "crawl_site",
-      { schoolId: school.id, attempt: attempt + 1 },
+      { schoolId: school.id, attempt: attempt + 1, ...(runTag ? { runTag } : {}) },
       {
-        dedupeKey: `crawl_site:${school.id}:retry:${attempt + 1}`,
+        dedupeKey: `crawl_site:${school.id}:retry:${attempt + 1}${tagSuffix}`,
         runAfter: new Date(Date.now() + delayMs),
       },
     );
@@ -133,8 +138,8 @@ export async function crawlSiteStep(job: Job): Promise<void> {
   );
 
   if (status === "crawled") {
-    await enqueueJob(job.tenantId, "detect_signals", { schoolId: school.id }, {
-      dedupeKey: `detect_signals:${school.id}`,
+    await enqueueJob(job.tenantId, "detect_signals", { schoolId: school.id, ...(runTag ? { runTag } : {}) }, {
+      dedupeKey: `detect_signals:${school.id}${tagSuffix}`,
     });
   } else {
     // The chain used to stop dead here, which is the deeper reason blocked
@@ -142,8 +147,8 @@ export async function crawlSiteStep(job: Job): Promise<void> {
     // so its athletics tactic never got a chance. Signal detection is
     // genuinely pointless with zero pages, but enrichment is not — the
     // athletics site is a different host.
-    await enqueueJob(job.tenantId, "discover_contacts", { schoolId: school.id }, {
-      dedupeKey: `discover_contacts:${school.id}:post-${status}`,
+    await enqueueJob(job.tenantId, "discover_contacts", { schoolId: school.id, ...(runTag ? { runTag } : {}) }, {
+      dedupeKey: `discover_contacts:${school.id}:post-${status}${tagSuffix}`,
     });
   }
 }

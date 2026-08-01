@@ -12,6 +12,7 @@ import { sendEmailStep } from "./send-email";
 import { trackFollowupStep } from "./track-followup";
 import { protectionSweepStep } from "./protection-sweep";
 import { eventRescoreStep } from "./event-rescore";
+import { refreshResearchStep } from "./refresh-research";
 
 // Partial: src/worker/index.ts already null-checks the lookup and fails the
 // job with "no handler for job type" when one is missing, so a JobType with
@@ -29,4 +30,5 @@ export const stepHandlers: Partial<Record<JobType, (job: Job) => Promise<void>>>
   track_followup: trackFollowupStep,
   protection_sweep: protectionSweepStep,
   event_rescore: eventRescoreStep,
+  refresh_research: refreshResearchStep,
 };

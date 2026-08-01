@@ -137,7 +137,7 @@ async function main() {
         slug: "dxd-sales",
         name: "DXD Sales",
         branding: { productName: "Paperclip" },
-        settings: { dailySendCap: 25, draftScoreThreshold: 30, routingAdapter: "needle" },
+        settings: { dailySendCap: 25, minLeadScoreToDraft: 30, routingAdapter: "needle" },
       })
       .returning();
     console.log(`[seed] created tenant ${tenant.slug}`);

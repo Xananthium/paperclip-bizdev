@@ -163,19 +163,25 @@ describe("decayWeight", () => {
 });
 
 describe("tierForScore boundaries", () => {
-  it("79 -> P2, 80 -> P1", () => {
-    expect(tierForScore(79)).toBe("P2");
-    expect(tierForScore(80)).toBe("P1");
+  it("54 -> P2, 55 -> P1", () => {
+    expect(tierForScore(54)).toBe("P2");
+    expect(tierForScore(55)).toBe("P1");
   });
 
-  it("59 -> P3, 60 -> P2", () => {
-    expect(tierForScore(59)).toBe("P3");
-    expect(tierForScore(60)).toBe("P2");
+  it("39 -> P3, 40 -> P2", () => {
+    expect(tierForScore(39)).toBe("P3");
+    expect(tierForScore(40)).toBe("P2");
   });
 
-  it("39 -> monitor, 40 -> P3", () => {
-    expect(tierForScore(39)).toBe("monitor");
-    expect(tierForScore(40)).toBe("P3");
+  it("24 -> monitor, 25 -> P3", () => {
+    expect(tierForScore(24)).toBe("monitor");
+    expect(tierForScore(25)).toBe("P3");
+  });
+
+  it("a strong cold lead can actually reach P1", () => {
+    // Cold ceiling ≈ 30 reachable fit + 35 demand = 65 (threshold.ts) —
+    // P1 must sit inside that range or the top tier routes nothing.
+    expect(tierForScore(65)).toBe("P1");
   });
 });
 

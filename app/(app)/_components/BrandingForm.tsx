@@ -12,7 +12,6 @@ interface Props {
     accentMagenta: string;
     postalAddress: string;
     dailySendCap: number;
-    draftScoreThreshold: number;
   };
 }
 
@@ -118,17 +117,6 @@ export function BrandingForm({ initial }: Props) {
           className={input}
           value={form.dailySendCap}
           onChange={(e) => setForm({ ...form, dailySendCap: Number(e.target.value) })}
-        />
-      </label>
-      <label className={field}>
-        Draft score threshold (leads below this never get drafts)
-        <input
-          type="number"
-          className={input}
-          value={form.draftScoreThreshold}
-          onChange={(e) =>
-            setForm({ ...form, draftScoreThreshold: Number(e.target.value) })
-          }
         />
       </label>
       <button

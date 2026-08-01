@@ -69,7 +69,7 @@ async function main() {
       slug,
       name,
       branding: { productName },
-      settings: { dailySendCap: 25, draftScoreThreshold: 30, routingAdapter: "needle" },
+      settings: { dailySendCap: 25, minLeadScoreToDraft: 30, routingAdapter: "needle" },
     })
     .returning();
 

@@ -261,7 +261,8 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   const proceed = async () => {
     const contact = await sendableContact(job.tenantId, school.id);
     if (contact) await setLeadStage(lead.id, "contacts_found");
-    await enqueueJob(job.tenantId, "score_lead", { schoolId: school.id }, {
+    const runTag = typeof job.payload.runTag === "string" && job.payload.runTag ? job.payload.runTag : null;
+    await enqueueJob(job.tenantId, "score_lead", { schoolId: school.id, ...(runTag ? { runTag } : {}) }, {
       dedupeKey: `score_lead:${school.id}:${runId}`,
     });
   };

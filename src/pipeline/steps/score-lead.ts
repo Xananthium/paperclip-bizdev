@@ -26,7 +26,8 @@ export async function scoreLeadStep(job: Job): Promise<void> {
     },
   );
 
-  await enqueueJob(job.tenantId, "build_summary", { schoolId: school.id }, {
-    dedupeKey: `build_summary:${school.id}`,
+  const runTag = typeof job.payload.runTag === "string" && job.payload.runTag ? job.payload.runTag : null;
+  await enqueueJob(job.tenantId, "build_summary", { schoolId: school.id, ...(runTag ? { runTag } : {}) }, {
+    dedupeKey: `build_summary:${school.id}${runTag ? `:${runTag}` : ""}`,
   });
 }

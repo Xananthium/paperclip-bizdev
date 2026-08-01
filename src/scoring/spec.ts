@@ -31,14 +31,21 @@ export const DEMAND_BUCKET_MAX: Record<DemandBucket, number> = {
 
 export type Tier = "P1" | "P2" | "P3" | "monitor";
 
+/** Cutoffs are calibrated to the COLD-lead range, not the theoretical 100:
+ * Engagement (15) and Relationship (10) are zero for any prospect who has
+ * never replied or bought, and 10 fit points (size/budget proxy) have no
+ * data source — so a perfect cold lead lands in the 50s-60s (see
+ * threshold.ts and docs/revenue-os/SCORING-V2-GAP.md test vectors). The old
+ * cutoffs (80/60/40) made P1 unreachable and parked everything real in
+ * P3/monitor, which is why nothing in the product bothered reading the tier. */
 export const TIERS: { name: Tier; min: number; action: string }[] = [
-  { name: "P1", min: 80, action: "human_review_today" },
-  { name: "P2", min: 60, action: "review_within_3_business_days" },
-  { name: "P3", min: 40, action: "research_or_nurture" },
+  { name: "P1", min: 55, action: "human_review_today" },
+  { name: "P2", min: 40, action: "review_within_3_business_days" },
+  { name: "P3", min: 25, action: "research_or_nurture" },
   { name: "monitor", min: 0, action: "no_automated_outbound" },
 ];
 
-/** P1 >= 80, P2 >= 60, P3 >= 40, else "monitor". */
+/** P1 >= 55, P2 >= 40, P3 >= 25, else "monitor". */
 export function tierForScore(score: number): Tier {
   for (const tier of TIERS) {
     if (score >= tier.min) return tier.name;
