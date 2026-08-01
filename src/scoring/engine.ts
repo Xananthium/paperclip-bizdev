@@ -16,6 +16,7 @@ import {
   contacts,
   schools,
   tenants,
+  tenantWeights,
   deals,
   leads,
   emails,
@@ -145,6 +146,12 @@ export interface ScoreInputs {
   relationship: RelationshipInputs;
   risk: RiskInputs;
   eligibility: EligibilityInputs;
+  /** Per-tenant demand base-weight overrides keyed by signalKey (the
+   * `tenant_weights` table — "the tunable IP"). Overrides replace the spec
+   * catalog's baseWeight for that signal only; half-life and bucket always
+   * come from the catalog, and bucket caps still clamp the total, so a
+   * runaway override cannot break the 35-point demand ceiling. */
+  weightOverrides?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------
@@ -269,7 +276,10 @@ export function computeScore(inputs: ScoreInputs): Explanation {
     const code = codeForSignalKey(hit.signalKey);
     const catalog = DEMAND_SIGNAL_CATALOG[code];
     const ageDays = effectiveAgeDays(hit.detectedAt, hit.eventDate, inputs.now);
-    const weight = decayWeight(catalog.baseWeight, catalog.halfLifeDays, ageDays);
+    const override = inputs.weightOverrides?.[hit.signalKey];
+    const baseWeight =
+      override !== undefined && Number.isFinite(override) ? Math.max(0, override) : catalog.baseWeight;
+    const weight = decayWeight(baseWeight, catalog.halfLifeDays, ageDays);
     bucketTotals[catalog.bucket] += weight;
     demandReasons.push({ code, label: hit.label, points: round1(weight) });
     evidenceIds.add(hit.id);
@@ -401,7 +411,7 @@ export function computeScore(inputs: ScoreInputs): Explanation {
 export type ScoreResult = Explanation;
 
 export async function scoreSchool(tenantId: string, schoolId: string): Promise<Explanation> {
-  const [[school], [tenant], demandRows, contactRows, dealRows, [lead], sponsorEventRows] = await Promise.all([
+  const [[school], [tenant], demandRows, contactRows, dealRows, [lead], sponsorEventRows, weightRows] = await Promise.all([
     db.select().from(schools).where(eq(schools.id, schoolId)),
     db.select().from(tenants).where(eq(tenants.id, tenantId)),
     db
@@ -436,7 +446,15 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       .from(eventSponsors)
       .innerJoin(raceEvents, eq(eventSponsors.eventId, raceEvents.id))
       .where(and(eq(eventSponsors.schoolId, schoolId), eq(eventSponsors.tenantId, tenantId))),
+    db
+      .select({ key: signalDefs.key, weight: tenantWeights.weight })
+      .from(tenantWeights)
+      .innerJoin(signalDefs, eq(tenantWeights.signalDefId, signalDefs.id))
+      .where(eq(tenantWeights.tenantId, tenantId)),
   ]);
+
+  const weightOverrides: Record<string, number> = {};
+  for (const row of weightRows) weightOverrides[row.key] = row.weight;
 
   if (!school) throw new Error(`school ${schoolId} not found`);
   if (!tenant) throw new Error(`tenant ${tenantId} not found`);
@@ -542,6 +560,7 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       onlyInvalidEmailContacts: onlyInferredContacts,
       hasActiveDuplicateDeal,
     },
+    ...(weightRows.length > 0 ? { weightOverrides } : {}),
   };
 
   return computeScore(inputs);

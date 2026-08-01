@@ -185,6 +185,41 @@ describe("tierForScore boundaries", () => {
   });
 });
 
+describe("computeScore — tenant weight overrides", () => {
+  // sim_racing maps to EDU_QUOTE_OR_CONSULT (base 15, FIRST_PARTY bucket).
+  const zeroAgeHit = () => [demandHit()];
+
+  it("an override replaces the catalog base weight for that signal", () => {
+    const without = computeScore(baseInputs({ demandHits: zeroAgeHit() }));
+    const withOverride = computeScore(
+      baseInputs({ demandHits: zeroAgeHit(), weightOverrides: { sim_racing: 8 } }),
+    );
+    const demandOf = (e: typeof without) =>
+      e.component_breakdown.demand.reasons.reduce((sum, r) => sum + r.points, 0);
+    expect(demandOf(without)).toBeCloseTo(15, 1);
+    expect(demandOf(withOverride)).toBeCloseTo(8, 1);
+  });
+
+  it("bucket caps still clamp a runaway override", () => {
+    const result = computeScore(
+      baseInputs({ demandHits: zeroAgeHit(), weightOverrides: { sim_racing: 500 } }),
+    );
+    expect(result.component_breakdown.demand.total).toBeLessThanOrEqual(35);
+  });
+
+  it("ignores overrides for signals not present, and clamps negatives to zero", () => {
+    const untouched = computeScore(
+      baseInputs({ demandHits: zeroAgeHit(), weightOverrides: { unrelated_key: 99 } }),
+    );
+    expect(untouched.component_breakdown.demand.reasons[0].points).toBeCloseTo(15, 1);
+
+    const negated = computeScore(
+      baseInputs({ demandHits: zeroAgeHit(), weightOverrides: { sim_racing: -10 } }),
+    );
+    expect(negated.component_breakdown.demand.reasons[0].points).toBe(0);
+  });
+});
+
 describe("computeScore — eligibility short-circuit", () => {
   it("suppressed=true makes eligible false while score is still a real computed number", () => {
     const inputs = baseInputs({
