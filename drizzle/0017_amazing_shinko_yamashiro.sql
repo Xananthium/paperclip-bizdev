@@ -1,0 +1,1 @@
+ALTER TABLE "signals" ADD COLUMN "invalidated_at" timestamp with time zone;

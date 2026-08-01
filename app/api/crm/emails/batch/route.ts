@@ -160,7 +160,7 @@ export const POST = withAuth(async (req, auth) => {
       .select({ key: signalDefs.key, label: signalDefs.label, matchedText: signals.matchedText })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(eq(signals.schoolId, school.id));
+      .where(and(eq(signals.schoolId, school.id), isNull(signals.invalidatedAt)));
 
     const trackingToken = randomBytes(16).toString("base64url");
     const rendered = renderTemplate({

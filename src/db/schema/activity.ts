@@ -31,6 +31,8 @@ export type ActivityType =
   | "contact_verified"
   /** A human ruled an account out (or put it back in play). */
   | "school_disqualified"
+  /** A human vetoed one piece of evidence — excluded from scoring + REACH. */
+  | "signal_invalidated"
   | "draft_created"
   | "email_sent"
   | "email_opened"

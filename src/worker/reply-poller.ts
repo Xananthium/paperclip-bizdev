@@ -4,10 +4,11 @@
  * "replied". Bounce-ish senders (mailer-daemon) create suppressions. */
 import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { emailConnections, emails, emailEvents, leads, suppressions, contacts } from "@/db/schema";
+import { emailConnections, emails, emailEvents, leads, suppressions, contacts, tenants } from "@/db/schema";
 import { requireEmailProvider } from "@/adapters/email/registry";
 import { emitActivity } from "@/activity/emit";
 import { enqueueJob } from "@/worker/queue";
+import { classifyReplySentiment } from "@/engagement/reply-sentiment";
 
 const LOOKBACK_MS = 1000 * 60 * 60 * 24 * 7;
 
@@ -72,15 +73,41 @@ export async function pollRepliesOnce(): Promise<void> {
         }
 
         if (!sent.repliedAt) {
+          // Classify BEFORE recording so the sentiment lands on the same
+          // rescore this reply triggers below. Any provider failure falls
+          // back to keyword rules inside the classifier — never throws.
+          const [tenantRow] = await db.select().from(tenants).where(eq(tenants.id, conn.tenantId));
+          const sentiment = tenantRow
+            ? await classifyReplySentiment(
+                { id: tenantRow.id, settings: tenantRow.settings },
+                reply.snippet,
+              )
+            : "neutral";
           await db
             .update(emails)
-            .set({ repliedAt: reply.receivedAt })
+            .set({ repliedAt: reply.receivedAt, replySentiment: sentiment })
             .where(eq(emails.id, sent.id));
           await db.insert(emailEvents).values({
             emailId: sent.id,
             type: "reply",
-            meta: { from: reply.from, snippet: reply.snippet.slice(0, 500) },
+            meta: { from: reply.from, snippet: reply.snippet.slice(0, 500), sentiment },
           });
+          if (sentiment === "opt_out") {
+            const [contact] = await db
+              .select()
+              .from(contacts)
+              .where(eq(contacts.id, sent.contactId));
+            if (contact?.email) {
+              await db
+                .insert(suppressions)
+                .values({
+                  tenantId: conn.tenantId,
+                  email: contact.email.toLowerCase(),
+                  reason: "unsubscribe",
+                })
+                .onConflictDoNothing();
+            }
+          }
           await db
             .update(leads)
             .set({ stage: "replied", updatedAt: new Date() })

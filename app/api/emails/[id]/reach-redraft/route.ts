@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   contacts,
@@ -87,7 +87,7 @@ export const POST = withAuth(async (_req, auth, params) => {
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(eq(signals.schoolId, row.school.id));
+    .where(and(eq(signals.schoolId, row.school.id), isNull(signals.invalidatedAt)));
 
   const [connection] = await db
     .select()

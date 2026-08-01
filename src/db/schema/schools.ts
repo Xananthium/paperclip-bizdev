@@ -214,6 +214,11 @@ export const signals = pgTable(
     matchedText: text("matched_text").notNull(),
     sourceUrl: text("source_url").notNull(),
     detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Human veto (the bad_evidence feedback made precise): an invalidated
+     * signal is excluded from scoring AND from REACH evidence, and the row
+     * is kept (not deleted) so re-detection can't resurrect it via the
+     * unique index. */
+    invalidatedAt: timestamp("invalidated_at", { withTimezone: true }),
   },
   (t) => [
     index("signals_school_ix").on(t.schoolId),

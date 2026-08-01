@@ -77,6 +77,13 @@ export const emails = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }),
     openedAt: timestamp("opened_at", { withTimezone: true }),
     repliedAt: timestamp("replied_at", { withTimezone: true }),
+    /** Classified when the reply is polled (LLM when the tenant has an AI
+     * provider, keyword rules otherwise; null = pre-classifier reply).
+     * Feeds ENGAGEMENT_WEIGHTS: a "yes let's talk" and a "remove me" must
+     * not score the same 3 points. */
+    replySentiment: text("reply_sentiment", {
+      enum: ["positive", "neutral", "negative", "opt_out"],
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("emails_tenant_status_ix").on(t.tenantId, t.status), index("emails_lead_ix").on(t.leadId)],

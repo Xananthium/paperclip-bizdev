@@ -8,7 +8,7 @@
  * `scoreSchool` is the DB shell that fetches evidence and calls it; its
  * signature is kept stable (`scoreSchool(tenantId, schoolId)`) since
  * src/pipeline/steps/score-lead.ts and dev scripts call it directly. */
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   signalDefs,
@@ -31,6 +31,7 @@ import {
   COMPONENT_MAX,
   DEMAND_BUCKET_MAX,
   DEMAND_SIGNAL_CATALOG,
+  ENGAGEMENT_WEIGHTS,
   codeForSignalKey,
   decayWeight,
   effectiveAgeDays,
@@ -117,7 +118,13 @@ export interface FitInputs {
 }
 
 export interface EngagementInputs {
-  replies: { emailId: string; repliedAt: Date }[];
+  replies: {
+    emailId: string;
+    repliedAt: Date;
+    /** From emails.replySentiment; null/undefined = pre-classifier reply,
+     * scored as neutral. */
+    sentiment?: string | null;
+  }[];
 }
 
 export interface RelationshipInputs {
@@ -292,19 +299,28 @@ export function computeScore(inputs: ScoreInputs): Explanation {
     Math.min(bucketTotals.LICENSED_ACCOUNT_INTENT, DEMAND_BUCKET_MAX.LICENSED_ACCOUNT_INTENT);
 
   // ---- Engagement (max 15) ----
+  // Sentiment-weighted: an explicit "yes let's talk" is worth the
+  // ENGAGEMENT_WEIGHTS it always defined (12), a neutral/unclassified reply
+  // the old 3, and a decline or opt-out moves nothing (opt-out additionally
+  // suppresses the contact at the poller). Cap unchanged at 15.
   const engagementReasons: ComponentReason[] = [];
+  let engagementRaw = 0;
   for (const reply of inputs.engagement.replies) {
-    engagementReasons.push({
-      code: "human_neutral_reply",
-      label: "Email reply (human, sentiment unclassified)",
-      points: 3,
-    });
+    const sentiment = reply.sentiment ?? "neutral";
+    const [code, label, points] =
+      sentiment === "positive"
+        ? (["explicit_positive_reply", "Email reply — explicit interest", ENGAGEMENT_WEIGHTS.explicit_positive_reply] as const)
+        : sentiment === "negative" || sentiment === "opt_out"
+          ? (["declined_reply", sentiment === "opt_out" ? "Email reply — opt-out" : "Email reply — declined", 0] as const)
+          : (["human_neutral_reply", "Email reply (human, neutral)", ENGAGEMENT_WEIGHTS.human_neutral_reply] as const);
+    engagementReasons.push({ code, label, points });
+    engagementRaw += points;
     evidenceIds.add(reply.emailId);
     observedCandidates.push(reply.repliedAt);
   }
-  const engagementTotal = Math.min(COMPONENT_MAX.engagement, inputs.engagement.replies.length * 3);
+  const engagementTotal = Math.min(COMPONENT_MAX.engagement, engagementRaw);
   missingData.push(
-    "no meeting, click, or reply-sentiment data source integrated; engagement reflects reply-count only",
+    "no meeting or click data source integrated; engagement reflects reply sentiment only",
   );
 
   // ---- Relationship (max 10) ----
@@ -331,13 +347,41 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   missingData.push("no referral, in-person-event, or champion-relationship data source available");
 
   // ---- Risk (deductions) ----
+  // Seller feedback verdicts, all of them (previously only wrong_account
+  // did anything — the other four were recorded and inert):
+  //   wrong_account  -25  persistent until superseded by newer feedback
+  //   duplicate      -20  persistent — a duplicate stays a duplicate
+  //   wrong_timing   -15  SNOOZE: expires after 90 days, so the account
+  //                       re-surfaces on its own when "later" arrives
+  //   bad_evidence   -10  60-day trust haircut; the precise fix is
+  //                       invalidating the bad signal on the lead page,
+  //                       which removes it from scoring and REACH entirely
+  //   useful          —   recorded for calibration, no deduction
   const riskReasons: ComponentReason[] = [];
   let riskTotal = 0;
-  if (inputs.risk.latestFeedback?.verdict === "wrong_account") {
-    riskTotal += 25;
-    riskReasons.push({ code: "poor_fit_manual_feedback", label: "Seller feedback: wrong account", points: 25 });
-    evidenceIds.add(inputs.risk.latestFeedback.id);
-    observedCandidates.push(inputs.risk.latestFeedback.createdAt);
+  const feedback = inputs.risk.latestFeedback;
+  if (feedback) {
+    const feedbackAgeDays = (inputs.now.getTime() - feedback.createdAt.getTime()) / 86_400_000;
+    let deduction: { code: string; label: string; points: number } | null = null;
+    if (feedback.verdict === "wrong_account") {
+      deduction = { code: "poor_fit_manual_feedback", label: "Seller feedback: wrong account", points: 25 };
+    } else if (feedback.verdict === "duplicate") {
+      deduction = { code: "duplicate_manual_feedback", label: "Seller feedback: duplicate account — merge or disqualify", points: 20 };
+    } else if (feedback.verdict === "wrong_timing" && feedbackAgeDays <= 90) {
+      deduction = {
+        code: "wrong_timing_snooze",
+        label: `Seller feedback: wrong timing — snoozed (${Math.max(0, Math.ceil(90 - feedbackAgeDays))}d left)`,
+        points: 15,
+      };
+    } else if (feedback.verdict === "bad_evidence" && feedbackAgeDays <= 60) {
+      deduction = { code: "bad_evidence_feedback", label: "Seller feedback: evidence flagged wrong — verify before outreach", points: 10 };
+    }
+    if (deduction) {
+      riskTotal += deduction.points;
+      riskReasons.push(deduction);
+      evidenceIds.add(feedback.id);
+      observedCandidates.push(feedback.createdAt);
+    }
   }
   if (inputs.risk.staleOutreachNoReply) {
     riskTotal += 10;
@@ -425,7 +469,7 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(eq(signals.schoolId, schoolId)),
+      .where(and(eq(signals.schoolId, schoolId), isNull(signals.invalidatedAt))),
     db
       .select()
       .from(contacts)
@@ -500,7 +544,7 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
     const emailRows = await db.select().from(emails).where(eq(emails.leadId, lead.id));
     replies = emailRows
       .filter((e) => e.repliedAt)
-      .map((e) => ({ emailId: e.id, repliedAt: e.repliedAt as Date }));
+      .map((e) => ({ emailId: e.id, repliedAt: e.repliedAt as Date, sentiment: e.replySentiment }));
     const staleCutoff = new Date(now.getTime() - STALE_OUTREACH_DAYS * MS_PER_DAY);
     staleOutreachNoReply = emailRows.some(
       (e) => e.sentAt !== null && e.sentAt <= staleCutoff && e.repliedAt === null,

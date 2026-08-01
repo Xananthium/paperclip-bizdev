@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
@@ -12,6 +12,7 @@ import { ActivityFeed } from "../../_components/ActivityFeed";
 import { ScoreFeedbackButtons } from "../../_components/ScoreFeedbackButtons";
 import { CreateDealButton } from "../../_components/CreateDealButton";
 import { RegisterAccountButton } from "../../_components/RegisterAccountButton";
+import { InvalidateSignalButton } from "../../_components/InvalidateSignalButton";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,7 @@ export default async function LeadDetailPage({
       .where(and(eq(contacts.schoolId, lead.schoolId), eq(contacts.tenantId, auth.tenant.id))),
     db
       .select({
+        id: signals.id,
         label: signalDefs.label,
         matchedText: signals.matchedText,
         sourceUrl: signals.sourceUrl,
@@ -45,7 +47,7 @@ export default async function LeadDetailPage({
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(eq(signals.schoolId, lead.schoolId)),
+      .where(and(eq(signals.schoolId, lead.schoolId), isNull(signals.invalidatedAt))),
     db.select().from(emails).where(eq(emails.leadId, lead.id)).orderBy(desc(emails.createdAt)),
     db.select().from(notes).where(eq(notes.leadId, lead.id)).orderBy(desc(notes.createdAt)),
     db
@@ -299,11 +301,14 @@ export default async function LeadDetailPage({
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-2 text-xs">
-                      {e.sourceUrl && (
-                        <a href={e.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
-                          source
-                        </a>
-                      )}
+                      <span className="inline-flex items-center gap-2">
+                        {e.sourceUrl && (
+                          <a href={e.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
+                            source
+                          </a>
+                        )}
+                        <InvalidateSignalButton signalId={e.id} />
+                      </span>
                     </td>
                   </tr>
                 );

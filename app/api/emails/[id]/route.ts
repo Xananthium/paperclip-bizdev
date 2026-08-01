@@ -112,7 +112,7 @@ export const PATCH = withAuth(async (req, auth, params) => {
     .select({ key: signalDefs.key, label: signalDefs.label, matchedText: signals.matchedText })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(eq(signals.schoolId, row.school.id));
+    .where(and(eq(signals.schoolId, row.school.id), isNull(signals.invalidatedAt)));
 
   const [connection] = await db
     .select()

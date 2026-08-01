@@ -220,6 +220,39 @@ describe("computeScore — tenant weight overrides", () => {
   });
 });
 
+describe("computeScore — feedback verdicts (all live, not just wrong_account)", () => {
+  const NOW = new Date("2026-07-23T00:00:00.000Z");
+  const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
+  const withFeedback = (verdict: string, createdAt: Date) =>
+    computeScore(
+      baseInputs({
+        risk: {
+          latestFeedback: { id: "fb-1", verdict: verdict as never, createdAt },
+          staleOutreachNoReply: false,
+          onlyInferredContacts: false,
+        },
+      }),
+    );
+
+  it("duplicate deducts 20, persistently", () => {
+    expect(withFeedback("duplicate", daysAgo(300)).component_breakdown.risk.total).toBe(20);
+  });
+
+  it("wrong_timing snoozes 15 points and expires after 90 days", () => {
+    expect(withFeedback("wrong_timing", daysAgo(10)).component_breakdown.risk.total).toBe(15);
+    expect(withFeedback("wrong_timing", daysAgo(120)).component_breakdown.risk.total).toBe(0);
+  });
+
+  it("bad_evidence is a 60-day trust haircut of 10", () => {
+    expect(withFeedback("bad_evidence", daysAgo(10)).component_breakdown.risk.total).toBe(10);
+    expect(withFeedback("bad_evidence", daysAgo(90)).component_breakdown.risk.total).toBe(0);
+  });
+
+  it("useful deducts nothing", () => {
+    expect(withFeedback("useful", daysAgo(1)).component_breakdown.risk.total).toBe(0);
+  });
+});
+
 describe("computeScore — eligibility short-circuit", () => {
   it("suppressed=true makes eligible false while score is still a real computed number", () => {
     const inputs = baseInputs({

@@ -68,7 +68,7 @@ export const POST = withAuth(async (req, auth) => {
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(eq(signals.schoolId, row.school.id));
+    .where(and(eq(signals.schoolId, row.school.id), isNull(signals.invalidatedAt)));
 
   const [connection] = await db
     .select()

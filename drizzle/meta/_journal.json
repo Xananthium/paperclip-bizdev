@@ -113,6 +113,20 @@
       "when": 1785394030937,
       "tag": "0015_ambitious_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1785608428902,
+      "tag": "0016_perfect_agent_brand",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1785608556827,
+      "tag": "0017_amazing_shinko_yamashiro",
+      "breakpoints": true
     }
   ]
 }

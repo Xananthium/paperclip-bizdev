@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   schools,
@@ -63,7 +63,7 @@ export async function getDetectedSignals(schoolId: string): Promise<DetectedSign
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(eq(signals.schoolId, schoolId));
+    .where(and(eq(signals.schoolId, schoolId), isNull(signals.invalidatedAt)));
 }
 
 export async function ensureLead(tenantId: string, schoolId: string) {
