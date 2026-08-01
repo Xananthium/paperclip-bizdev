@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, gte, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents, signals } from "@/db/schema";
+import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents, signals, signalDefs } from "@/db/schema";
+import { isExplanation } from "@/scoring/breakdown-compat";
 import { buyerIntentEnabled } from "@/entitlements";
 import { buildCommissionStatement } from "@/deals/statements";
 import { currentPeriod } from "@/deals/period";
@@ -49,6 +50,9 @@ export default async function DashboardPage() {
         id: leads.id,
         score: leads.score,
         stage: leads.stage,
+        tier: leads.scoreTier,
+        breakdown: leads.scoreBreakdown,
+        schoolId: schools.id,
         schoolName: schools.name,
         state: schools.state,
       })
@@ -82,6 +86,48 @@ export default async function DashboardPage() {
   ]);
 
   const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
+
+  // The WHY behind each top opportunity: freshest evidence per signal type
+  // (dedup by label — the engine itself counts each signal type once) and
+  // the last outreach touch. Two small IN-queries over ≤10 accounts beats a
+  // four-way join for a panel this size.
+  const prospectSchoolIds = topProspects.map((p) => p.schoolId);
+  const prospectLeadIds = topProspects.map((p) => p.id);
+  const [evidenceRows, lastTouchRows] = await Promise.all([
+    prospectSchoolIds.length
+      ? db
+          .select({
+            schoolId: signals.schoolId,
+            label: signalDefs.label,
+            newestAt: dsql<Date>`max(${signals.detectedAt})`,
+          })
+          .from(signals)
+          .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
+          .where(inArray(signals.schoolId, prospectSchoolIds))
+          .groupBy(signals.schoolId, signalDefs.label)
+      : Promise.resolve([]),
+    prospectLeadIds.length
+      ? db
+          .select({
+            leadId: emails.leadId,
+            lastSentAt: dsql<Date | null>`max(${emails.sentAt})`,
+          })
+          .from(emails)
+          .where(and(eq(emails.tenantId, tenantId), inArray(emails.leadId, prospectLeadIds)))
+          .groupBy(emails.leadId)
+      : Promise.resolve([]),
+  ]);
+  const evidenceBySchool = new Map<string, { label: string; ageDays: number }[]>();
+  for (const row of evidenceRows) {
+    const ageDays = Math.floor((Date.now() - new Date(row.newestAt).getTime()) / 86_400_000);
+    const list = evidenceBySchool.get(row.schoolId) ?? [];
+    list.push({ label: row.label, ageDays });
+    evidenceBySchool.set(row.schoolId, list);
+  }
+  for (const list of evidenceBySchool.values()) list.sort((a, b) => a.ageDays - b.ageDays);
+  const lastTouchByLead = new Map<string, Date | null>(
+    lastTouchRows.map((r) => [r.leadId as string, r.lastSentAt ? new Date(r.lastSentAt) : null]),
+  );
 
   // Accounts with no address we can send to. Counted here so 32 invisible
   // prospects become a number on the first screen JC sees rather than
@@ -145,7 +191,7 @@ export default async function DashboardPage() {
           score: leads.score,
           schoolName: schools.name,
           state: schools.state,
-          signalCount: dsql<number>`count(${signals.id})::int`,
+          signalCount: dsql<number>`count(DISTINCT ${signals.signalDefId})::int`,
           newestAt: dsql<Date>`max(${signals.detectedAt})`,
         })
         .from(leads)
@@ -241,34 +287,104 @@ export default async function DashboardPage() {
         </div>
       )}
 
-      <h2 className="mb-3 text-lg font-medium">Top prospects</h2>
+      {/* The panel that answers "who are my top opportunities and WHY" —
+          tier routing, the freshest evidence behind the score, the component
+          mix, and whether we've actually touched them. */}
+      <h2 className="mb-3 text-lg font-medium">Top opportunities</h2>
       <div className="overflow-hidden rounded-xl border border-edge bg-surface">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[480px] text-sm">
+          <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-raised/40 text-left text-muted">
               <tr>
                 <th className="px-4 py-2">School</th>
-                <th className="px-4 py-2">State</th>
-                <th className="px-4 py-2">Score</th>
-                <th className="px-4 py-2">Stage</th>
+                <th className="px-4 py-2">Tier</th>
+                <th className="px-4 py-2 text-right">Score</th>
+                <th className="px-4 py-2">Why (freshest evidence)</th>
+                <th className="px-4 py-2">Components</th>
+                <th className="px-4 py-2">Last touch</th>
               </tr>
             </thead>
             <tbody>
-              {topProspects.map((p) => (
-                <tr key={p.id} className="border-t border-edge/60">
-                  <td className="px-4 py-2">
-                    <Link href={`/leads/${p.id}`} className="text-primary-hi hover:underline">
-                      {p.schoolName}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2">{p.state ?? "—"}</td>
-                  <td className="px-4 py-2 font-medium">{p.score}</td>
-                  <td className="px-4 py-2">{p.stage}</td>
-                </tr>
-              ))}
+              {topProspects.map((p) => {
+                const evidence = (evidenceBySchool.get(p.schoolId) ?? []).slice(0, 3);
+                const breakdown = isExplanation(p.breakdown) ? p.breakdown : null;
+                const lastTouch = lastTouchByLead.get(p.id) ?? null;
+                const touchDays = lastTouch
+                  ? Math.floor((Date.now() - lastTouch.getTime()) / 86_400_000)
+                  : null;
+                return (
+                  <tr key={p.id} className="border-t border-edge/60 align-top">
+                    <td className="px-4 py-2">
+                      <Link href={`/leads/${p.id}`} className="text-primary-hi hover:underline">
+                        {p.schoolName}
+                      </Link>
+                      <span className="ml-2 text-xs text-muted">{p.state ?? ""}</span>
+                    </td>
+                    <td className="px-4 py-2">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          p.tier === "P1"
+                            ? "bg-teal/20 text-teal"
+                            : p.tier === "P2"
+                              ? "bg-primary-hi/20 text-primary-hi"
+                              : p.tier === "P3"
+                                ? "bg-amber/20 text-amber"
+                                : "bg-raised text-muted"
+                        }`}
+                      >
+                        {(p.tier ?? "—").toUpperCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-right font-medium">{p.score}</td>
+                    <td className="px-4 py-2">
+                      {evidence.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {evidence.map((e) => (
+                            <span
+                              key={e.label}
+                              className={`rounded-full px-2 py-0.5 text-[11px] ${
+                                e.ageDays <= 7
+                                  ? "bg-teal/15 text-teal"
+                                  : e.ageDays <= 30
+                                    ? "bg-primary-hi/15 text-primary-hi"
+                                    : "bg-raised text-muted"
+                              }`}
+                            >
+                              {e.label} · {e.ageDays === 0 ? "today" : `${e.ageDays}d`}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted/70">no evidence on file</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-muted">
+                      {breakdown ? (
+                        <>
+                          fit {Math.round(breakdown.component_breakdown.fit.total)} · dem{" "}
+                          {Math.round(breakdown.component_breakdown.demand.total)} · eng{" "}
+                          {Math.round(breakdown.component_breakdown.engagement.total)}
+                          {breakdown.component_breakdown.risk.total > 0
+                            ? ` − risk ${Math.round(breakdown.component_breakdown.risk.total)}`
+                            : ""}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-4 py-2 text-xs">
+                      {touchDays === null ? (
+                        <span className="text-amber">never contacted</span>
+                      ) : (
+                        <span className="text-muted">{touchDays === 0 ? "today" : `${touchDays}d ago`}</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
               {topProspects.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-muted/70">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted/70">
                     No leads yet —{" "}
                     <Link href="/activity" className="text-primary-hi hover:underline">
                       open Activity and run Discover

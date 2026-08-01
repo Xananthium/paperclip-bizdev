@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
 import { leads, schools, signals, signalDefs } from "@/db/schema";
 import { buyerIntentEnabled } from "@/entitlements";
+import { isExplanation } from "@/scoring/breakdown-compat";
 
 export const dynamic = "force-dynamic";
 
@@ -27,15 +28,20 @@ export default async function BuyerIntentPage() {
   // page, so an unentitled tenant can't browse into a paid surface.
   if (!buyerIntentEnabled(auth.tenant.settings)) notFound();
 
-  const rows = await db
+  // Distinct signal TYPES, not raw rows — the signals table stores one row
+  // per (school, def, url), so a phrase in the site footer lands once per
+  // crawled page (up to 30). Counting rows made 6 junk footer mentions
+  // outrank one board-budget approval.
+  const fetched = await db
     .select({
       leadId: leads.id,
       score: leads.score,
       stage: leads.stage,
+      breakdown: leads.scoreBreakdown,
       schoolName: schools.name,
       schoolType: schools.type,
       state: schools.state,
-      signalCount: sql<number>`count(${signals.id})::int`,
+      signalCount: sql<number>`count(DISTINCT ${signals.signalDefId})::int`,
       newestAt: sql<Date>`max(${signals.detectedAt})`,
       evidence: sql<string[]>`array_agg(DISTINCT ${signalDefs.label})`,
     })
@@ -44,9 +50,23 @@ export default async function BuyerIntentPage() {
     .innerJoin(signals, eq(signals.schoolId, schools.id))
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
     .where(eq(leads.tenantId, auth.tenant.id))
-    .groupBy(leads.id, leads.score, leads.stage, schools.name, schools.type, schools.state)
-    .orderBy(desc(sql`max(${signals.detectedAt})`), desc(leads.score))
+    .groupBy(leads.id, leads.score, leads.stage, leads.scoreBreakdown, schools.name, schools.type, schools.state)
     .limit(500);
+
+  // Rank by the ENGINE's demand component — weighted by signal value,
+  // decayed by age, bucket-capped, event-sponsorship included — instead of
+  // raw recency/counts. Same number the score breakdown shows, so this page
+  // and the lead page can never disagree about what "demand" means.
+  const rows = fetched
+    .map((r) => ({
+      ...r,
+      demandTotal: isExplanation(r.breakdown) ? r.breakdown.component_breakdown.demand.total : 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.demandTotal - a.demandTotal ||
+        new Date(b.newestAt).getTime() - new Date(a.newestAt).getTime(),
+    );
 
   const [totals] = await db
     .select({ total: sql<number>`count(*)::int` })
@@ -67,9 +87,10 @@ export default async function BuyerIntentPage() {
         </span>
       </div>
       <p className="mb-6 max-w-3xl text-sm text-muted">
-        Accounts showing observable demand evidence, newest first. This is evidence that an account
-        may be entering a buying window — it is not a claim that any named person searched for
-        anything, and it is not a purchase probability.
+        Accounts showing observable demand evidence, ranked by demand strength — the scoring
+        engine&apos;s weighted, freshness-decayed demand component, not a raw signal count. This is
+        evidence that an account may be entering a buying window — it is not a claim that any named
+        person searched for anything, and it is not a purchase probability.
       </p>
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -91,7 +112,7 @@ export default async function BuyerIntentPage() {
           <div className="text-2xl font-bold text-magenta xl:text-3xl">
             {rows.reduce((sum, r) => sum + r.signalCount, 0)}
           </div>
-          <div className="text-xs text-muted">Pieces of evidence</div>
+          <div className="text-xs text-muted">Distinct signals</div>
         </div>
       </div>
 
@@ -120,6 +141,7 @@ export default async function BuyerIntentPage() {
                 <th className="px-4 py-2">Evidence</th>
                 <th className="px-4 py-2 text-right">Signals</th>
                 <th className="px-4 py-2">Newest</th>
+                <th className="px-4 py-2 text-right">Demand</th>
                 <th className="px-4 py-2 text-right">Score</th>
               </tr>
             </thead>
@@ -147,13 +169,16 @@ export default async function BuyerIntentPage() {
                         {band.label}
                       </span>
                     </td>
+                    <td className="px-4 py-2 text-right font-medium text-magenta">
+                      {row.demandTotal.toFixed(1)}
+                    </td>
                     <td className="px-4 py-2 text-right font-semibold">{row.score}</td>
                   </tr>
                 );
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-muted/70">
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted/70">
                     No demand evidence detected yet. Evidence appears here as the pipeline finishes
                     detecting signals on crawled accounts.
                   </td>

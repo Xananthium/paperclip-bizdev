@@ -32,6 +32,7 @@ export default async function LeadsPage({
     min_score?: string;
     territory?: string;
     intent?: string;
+    tier?: string;
   }>;
 }) {
   const auth = await getAuth();
@@ -50,6 +51,9 @@ export default async function LeadsPage({
   if (params.stage) conditions.push(eq(leads.stage, params.stage as never));
   const minScore = Number(params.min_score);
   if (Number.isFinite(minScore) && params.min_score) conditions.push(gte(leads.score, minScore));
+  if (params.tier && ["P1", "P2", "P3", "monitor"].includes(params.tier)) {
+    conditions.push(eq(leads.scoreTier, params.tier));
+  }
 
   // "Has demand evidence" = at least one detected signal on the school.
   const hasSignal = exists(
@@ -64,6 +68,7 @@ export default async function LeadsPage({
       params.stage ||
       params.min_score ||
       params.territory ||
+      params.tier ||
       intentFilter !== "all",
   );
 
@@ -71,6 +76,7 @@ export default async function LeadsPage({
     .select({
       id: leads.id,
       score: leads.score,
+      tier: leads.scoreTier,
       stage: leads.stage,
       summary: leads.summary,
       schoolName: schools.name,
@@ -116,6 +122,17 @@ export default async function LeadsPage({
         <input type="hidden" name="stage" value={params.stage ?? ""} />
         <input type="hidden" name="min_score" value={params.min_score ?? ""} />
         <select
+          name="tier"
+          defaultValue={params.tier ?? ""}
+          className="rounded-md border border-edge px-2 py-1.5 text-sm"
+        >
+          <option value="">All tiers</option>
+          <option value="P1">P1 — review today</option>
+          <option value="P2">P2 — review this week</option>
+          <option value="P3">P3 — research / nurture</option>
+          <option value="monitor">Monitor</option>
+        </select>
+        <select
           name="territory"
           defaultValue={params.territory ?? ""}
           className="rounded-md border border-edge px-2 py-1.5 text-sm"
@@ -160,6 +177,7 @@ export default async function LeadsPage({
                 <th className="px-4 py-2">School</th>
                 <th className="px-4 py-2">Type</th>
                 <th className="px-4 py-2">State</th>
+                <th className="px-4 py-2">Tier</th>
                 <th className="px-4 py-2">Score</th>
                 <th className="px-4 py-2">Stage</th>
                 <th className="px-4 py-2">Crawl</th>
@@ -187,6 +205,21 @@ export default async function LeadsPage({
                     )}
                   </td>
                   <td className="px-4 py-2">{row.state ?? "—"}</td>
+                  <td className="px-4 py-2">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        row.tier === "P1"
+                          ? "bg-teal/20 text-teal"
+                          : row.tier === "P2"
+                            ? "bg-primary-hi/20 text-primary-hi"
+                            : row.tier === "P3"
+                              ? "bg-amber/20 text-amber"
+                              : "bg-raised text-muted"
+                      }`}
+                    >
+                      {(row.tier ?? "—").toUpperCase()}
+                    </span>
+                  </td>
                   <td className="px-4 py-2 font-semibold">{row.score}</td>
                   <td className="px-4 py-2">
                     <span className={`rounded-full px-2 py-0.5 text-xs ${STAGE_COLORS[row.stage] ?? ""}`}>
@@ -198,7 +231,7 @@ export default async function LeadsPage({
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted/70">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted/70">
                     No leads yet.
                   </td>
                 </tr>

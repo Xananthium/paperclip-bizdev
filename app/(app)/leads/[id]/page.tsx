@@ -3,7 +3,7 @@ import { redirect, notFound } from "next/navigation";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users } from "@/db/schema";
+import { leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
 import { NoteForm } from "../../_components/NoteForm";
 import { StageSelect } from "../../_components/StageSelect";
@@ -41,6 +41,7 @@ export default async function LeadDetailPage({
         label: signalDefs.label,
         matchedText: signals.matchedText,
         sourceUrl: signals.sourceUrl,
+        detectedAt: signals.detectedAt,
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
@@ -67,6 +68,33 @@ export default async function LeadDetailPage({
       ),
   ]);
   const activeRegistration = activeRegistrationRows[0] ?? null;
+
+  // The proof behind the score: one row per signal type, freshest sighting
+  // wins (same dedupe rule the engine applies), quote + source + age. Also
+  // event sponsorships — they move the demand score invisibly (derived at
+  // score time, never a signals row), so they must be shown here explicitly
+  // or the breakdown cites evidence the page doesn't display.
+  const freshestEvidence = new Map<string, (typeof signalRows)[number]>();
+  for (const row of signalRows) {
+    const existing = freshestEvidence.get(row.label);
+    if (!existing || row.detectedAt > existing.detectedAt) freshestEvidence.set(row.label, row);
+  }
+  const evidenceList = [...freshestEvidence.values()].sort(
+    (a, b) => b.detectedAt.getTime() - a.detectedAt.getTime(),
+  );
+  const sponsorships = await db
+    .select({
+      eventId: raceEvents.id,
+      eventName: raceEvents.name,
+      eventDate: raceEvents.eventDate,
+      tier: eventSponsors.tier,
+      sourceUrl: eventSponsors.sourceUrl,
+    })
+    .from(eventSponsors)
+    .innerJoin(raceEvents, eq(eventSponsors.eventId, raceEvents.id))
+    .where(
+      and(eq(eventSponsors.schoolId, lead.schoolId), eq(eventSponsors.tenantId, auth.tenant.id)),
+    );
 
   return (
     <div className="max-w-4xl">
@@ -246,6 +274,70 @@ export default async function LeadDetailPage({
       )}
       <div className="mb-6">
         <ScoreFeedbackButtons leadId={lead.id} />
+      </div>
+
+      <h2 className="mb-2 text-lg font-medium">Evidence</h2>
+      <div className="mb-6 overflow-hidden rounded-xl border border-edge bg-surface">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
+            <tbody>
+              {evidenceList.map((e) => {
+                const ageDays = Math.floor((Date.now() - e.detectedAt.getTime()) / 86_400_000);
+                return (
+                  <tr key={e.label} className="border-t border-edge/60 first:border-t-0 align-top">
+                    <td className="whitespace-nowrap px-4 py-2 font-medium">{e.label}</td>
+                    <td className="px-4 py-2 text-muted">“…{e.matchedText.slice(0, 160)}…”</td>
+                    <td className="whitespace-nowrap px-4 py-2 text-xs">
+                      <span
+                        className={
+                          ageDays <= 7 ? "text-teal" : ageDays <= 180 ? "text-muted" : "text-amber"
+                        }
+                        title={e.detectedAt.toLocaleDateString()}
+                      >
+                        {ageDays === 0 ? "seen today" : `seen ${ageDays}d ago`}
+                        {ageDays > 180 ? " — stale" : ""}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2 text-xs">
+                      {e.sourceUrl && (
+                        <a href={e.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
+                          source
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {sponsorships.map((s) => (
+                <tr key={s.eventId} className="border-t border-edge/60 align-top">
+                  <td className="whitespace-nowrap px-4 py-2 font-medium">Event sponsorship</td>
+                  <td className="px-4 py-2 text-muted">
+                    Sponsors{" "}
+                    <Link href={`/events/${s.eventId}`} className="text-primary-hi hover:underline">
+                      {s.eventName}
+                    </Link>
+                    {s.tier ? ` (${s.tier})` : ""}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-xs text-muted">
+                    {s.eventDate ? new Date(s.eventDate).toLocaleDateString() : "date TBD"}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-xs">
+                    {s.sourceUrl && (
+                      <a href={s.sourceUrl} target="_blank" className="text-primary-hi hover:underline">
+                        source
+                      </a>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {evidenceList.length === 0 && sponsorships.length === 0 && (
+                <tr>
+                  <td className="px-4 py-4 text-muted/70">No evidence on file yet.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div className="mb-2 flex items-center justify-between">

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { deals, schools, users, dealCollections } from "@/db/schema";
+import { deals, schools, users, dealCollections, dealStageHistory } from "@/db/schema";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
 import { DEAL_STAGES } from "@/deals/transitions";
 import { formatCents } from "@/lib/format";
@@ -51,6 +51,7 @@ export default async function DealsPage({
       stage: deals.stage,
       dealValueCents: deals.dealValueCents,
       expectedCloseDate: deals.expectedCloseDate,
+      createdAt: deals.createdAt,
       schoolName: schools.name,
       state: schools.state,
       ownerName: users.name,
@@ -59,17 +60,45 @@ export default async function DealsPage({
     .innerJoin(schools, eq(deals.schoolId, schools.id))
     .leftJoin(users, eq(deals.ownerUserId, users.id))
     .where(and(...conditions))
-    .orderBy(desc(deals.updatedAt))
     .limit(500);
 
   // Territory filtering happens in JS, post-fetch, against the same pure
   // `isInTerritory` function tested in test/territory.test.ts — never pushed
   // into the SQL WHERE clause (avoids NOT IN null-handling foot-guns).
-  const rows = allRows.filter((row) => {
+  const territoryRows = allRows.filter((row) => {
     if (params.territory === "in") return isInTerritory(row.state, auth.tenant.settings.territoryStates);
     if (params.territory === "out") return !isInTerritory(row.state, auth.tenant.settings.territoryStates);
     return true;
   });
+
+  // Rank like a pipeline, not a changelog: open deals first — biggest value,
+  // then nearest expected close — with closed deals at the bottom (newest
+  // outcome first). `updatedAt` ordering buried the deals worth working.
+  const CLOSED = new Set(["closed_won", "closed_lost"]);
+  const rows = [...territoryRows].sort((a, b) => {
+    const aClosed = CLOSED.has(a.stage) ? 1 : 0;
+    const bClosed = CLOSED.has(b.stage) ? 1 : 0;
+    if (aClosed !== bClosed) return aClosed - bClosed;
+    if (aClosed) return b.createdAt.getTime() - a.createdAt.getTime();
+    if (b.dealValueCents !== a.dealValueCents) return b.dealValueCents - a.dealValueCents;
+    const aClose = a.expectedCloseDate ? new Date(a.expectedCloseDate).getTime() : Infinity;
+    const bClose = b.expectedCloseDate ? new Date(b.expectedCloseDate).getTime() : Infinity;
+    return aClose - bClose;
+  });
+
+  // Stage age from deal_stage_history (falls back to the deal's creation
+  // date when a deal has never moved) — a deal sitting still is the signal
+  // a rep needs surfaced, and the history table already records every move.
+  const stageAgeIds = rows.filter((r) => !CLOSED.has(r.stage)).map((r) => r.id);
+  const lastMoveRows = stageAgeIds.length
+    ? await db
+        .select({ dealId: dealStageHistory.dealId, lastMove: dsql<Date>`max(${dealStageHistory.createdAt})` })
+        .from(dealStageHistory)
+        .where(and(eq(dealStageHistory.tenantId, auth.tenant.id), inArray(dealStageHistory.dealId, stageAgeIds)))
+        .groupBy(dealStageHistory.dealId)
+    : [];
+  const lastMoveByDeal = new Map(lastMoveRows.map((r) => [r.dealId, new Date(r.lastMove)]));
+  const STALLED_AFTER_DAYS = 14;
 
   const dealIds = rows.map((row) => row.id);
   const collectionRows =
@@ -198,6 +227,20 @@ export default async function DealsPage({
                       <span className={`rounded-full px-2 py-0.5 text-xs ${STAGE_COLORS[row.stage] ?? ""}`}>
                         {row.stage.replace(/_/g, " ")}
                       </span>
+                      {!CLOSED.has(row.stage) &&
+                        (() => {
+                          const since = lastMoveByDeal.get(row.id) ?? row.createdAt;
+                          const days = Math.floor((Date.now() - since.getTime()) / 86_400_000);
+                          if (days < STALLED_AFTER_DAYS) return null;
+                          return (
+                            <span
+                              className="ml-2 rounded-full bg-amber/15 px-2 py-0.5 text-[11px] text-amber"
+                              title={`No stage movement since ${since.toLocaleDateString()}`}
+                            >
+                              stalled {days}d
+                            </span>
+                          );
+                        })()}
                     </td>
                     <td className="px-4 py-2">{formatCents(row.dealValueCents)}</td>
                     <td className="px-4 py-2 text-muted">{row.expectedCloseDate ?? "—"}</td>
