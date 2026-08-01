@@ -43,6 +43,8 @@ export default async function AppLayout({
     ...(buyerIntentEnabled(auth.tenant.settings)
       ? [{ href: "/intent", label: "Buyer intent" }]
       : []),
+    // The calibration loop: which evidence/sources/tiers actually convert.
+    { href: "/insights", label: "Insights" },
     { href: "/settings/branding", label: "Settings" },
   ];
 
