@@ -25,6 +25,32 @@ const REQUEST_TIMEOUT_MS = 600_000;
 const MAX_RESPONSE_BYTES = 16_777_216;
 const DEFAULT_MAX_TOKENS = 1024;
 
+/** A REACH draft is two back-to-back calls (draft + judge) of up to 4k
+ * tokens each — enough to trip Groq's free-tier tokens-per-minute meter,
+ * which answers 429 with a Retry-After of a few seconds. That burst is the
+ * common case, transient 5xxs the rare one; both deserve a short wait, not
+ * an instant fallback to the template path. Retries happen inside the one
+ * budgeted call, so the tenant meter still counts a single request. */
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504, 529]);
+const MAX_ATTEMPTS = 3;
+const RETRY_BACKOFF_MS = [2_000, 10_000];
+/** Groq's TPM window resets within a minute; a Retry-After beyond this is a
+ * quota outage, not a burst — fall back instead of hanging the button. */
+const MAX_RETRY_WAIT_MS = 60_000;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function retryDelayMs(response: Response, attempt: number): number {
+  const header = response.headers.get("retry-after");
+  if (header) {
+    const secs = Number(header);
+    if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1000, MAX_RETRY_WAIT_MS);
+    const at = Date.parse(header); // the other legal form is an HTTP-date
+    if (!Number.isNaN(at)) return Math.min(Math.max(at - Date.now(), 0), MAX_RETRY_WAIT_MS);
+  }
+  return RETRY_BACKOFF_MS[Math.min(attempt, RETRY_BACKOFF_MS.length - 1)];
+}
+
 const DEFAULT_BASE: Record<string, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com/v1",
@@ -187,20 +213,24 @@ export function createTextAdapter(config: AiIntegrationConfig): AIAdapter {
 
       try {
         let response: Response;
-        try {
-          response = await fetch(request.url, {
-            method: "POST",
-            headers: request.headers,
-            body: JSON.stringify(request.body),
-            cache: "no-store",
-            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-          });
-        } catch (err) {
-          return { ok: false, reason: classifyFetchError(err) };
-        }
-
-        if (!response.ok) {
-          return { ok: false, reason: "bad_status", detail: `HTTP ${response.status}` };
+        for (let attempt = 0; ; attempt++) {
+          try {
+            response = await fetch(request.url, {
+              method: "POST",
+              headers: request.headers,
+              body: JSON.stringify(request.body),
+              cache: "no-store",
+              signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+            });
+          } catch (err) {
+            return { ok: false, reason: classifyFetchError(err) };
+          }
+          if (response.ok) break;
+          if (attempt >= MAX_ATTEMPTS - 1 || !RETRYABLE_STATUS.has(response.status)) {
+            return { ok: false, reason: "bad_status", detail: `HTTP ${response.status}` };
+          }
+          void response.body?.cancel().catch(() => {});
+          await sleep(retryDelayMs(response, attempt));
         }
 
         // Read the SSE body incrementally with a size cap; the same abort
