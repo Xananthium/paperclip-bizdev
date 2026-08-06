@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  BODY_MAX_PARAGRAPHS,
+  BODY_MIN_PARAGRAPHS,
   BODY_WORD_MAX,
   BODY_WORD_MIN,
+  PARAGRAPH_WORD_MAX,
   lintDraft,
   STYLE_CONTRACT_PROMPT,
 } from "@/drafting/style";
 
 /** A draft that honors the whole contract — the baseline every negative
- * case below mutates one rule at a time. */
+ * case below mutates one rule at a time. One movement per paragraph:
+ * observation, hypothesis + question, invitation. */
 const GOOD_SUBJECT = "sim racing in the new lab";
 const GOOD_BODY = [
-  "Your athletics page announced an esports lab opening this fall, and the write-up mentions sim racing twice. I may be connecting the wrong dots, but it made me wonder whether racing seats made the lab plan or are still waiting on the spring budget?",
+  "Your athletics page announced an esports lab opening this fall, and the write-up mentions sim racing twice.",
+  "I may be connecting the wrong dots, but it made me wonder whether racing seats made the lab plan or are still waiting on the spring budget?",
   "We build full-motion simulator bundles for schools. If it would help, I can send the one-page spec other athletic directors have used for grant applications — and if this is off target for you, happy to be corrected.",
 ].join("\n\n");
 
@@ -37,6 +42,22 @@ describe("lintDraft", () => {
     const padding = Array(BODY_WORD_MAX + 20).fill("word").join(" ");
     const result = lintDraft(GOOD_SUBJECT, `${padding} I may be wrong, but is this interesting?`);
     expect(result.violations.some((v) => v.startsWith("body_word_count"))).toBe(true);
+  });
+
+  it("rejects a single-paragraph wall of text even inside the word budget", () => {
+    // The runaway-paragraph failure seen in production: observation,
+    // hypothesis, and question all crammed into one block.
+    const wall = GOOD_BODY.split(/\n\s*\n/).join(" ");
+    const result = lintDraft(GOOD_SUBJECT, wall);
+    expect(result.ok).toBe(false);
+    expect(result.violations.some((v) => v.startsWith("body_paragraphs_min"))).toBe(true);
+  });
+
+  it("rejects any individual paragraph over the per-paragraph cap", () => {
+    const long = Array(PARAGRAPH_WORD_MAX + 5).fill("word").join(" ");
+    const body = `${long}\n\nI may be wrong, but is a shorter note welcome?`;
+    const result = lintDraft(GOOD_SUBJECT, body);
+    expect(result.violations.some((v) => v.startsWith("paragraph_word_count: paragraph 1"))).toBe(true);
   });
 
   it("rejects zero questions and multiple questions", () => {
@@ -94,5 +115,9 @@ describe("lintDraft", () => {
 describe("STYLE_CONTRACT_PROMPT", () => {
   it("quotes the same bounds the lint enforces", () => {
     expect(STYLE_CONTRACT_PROMPT).toContain(`${BODY_WORD_MIN}-${BODY_WORD_MAX} words`);
+    expect(STYLE_CONTRACT_PROMPT).toContain(
+      `${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} short paragraphs`,
+    );
+    expect(STYLE_CONTRACT_PROMPT).toContain(`under ${PARAGRAPH_WORD_MAX} words`);
   });
 });

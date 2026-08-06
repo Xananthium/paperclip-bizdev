@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { PARAGRAPH_WORD_MAX } from "@/drafting/style";
 
 export interface DraftTemplateOption {
   id: string;
@@ -102,6 +103,11 @@ export function DraftActions({
             aria-label="Message"
           />
           <p className="text-xs text-muted/80">
+            {(() => {
+              const w = draftBody.split(/\s+/).filter(Boolean).length;
+              const paras = draftBody.split(/\n\s*\n/).filter((p) => p.trim()).length;
+              return `${w} words · ${paras} paragraph${paras === 1 ? "" : "s"} — REACH aims for short paragraphs (≤${PARAGRAPH_WORD_MAX} words each). `;
+            })()}
             Keep the unsubscribe link and postal address — they are what makes this legal to send.
           </p>
           <div className="flex gap-2">
@@ -144,11 +150,19 @@ export function DraftActions({
             </select>
           )}
           <button
-            onClick={() => setMode("editing")}
+            onClick={() => {
+              // Seed from the CURRENT props, not mount-time state — after a
+              // REACH redraft or template swap the refresh updates props but
+              // this component is not remounted, so mount-time values are the
+              // pre-redraft text.
+              setDraftSubject(subject);
+              setDraftBody(bodyText);
+              setMode("editing");
+            }}
             disabled={busy}
             className="rounded-md border border-edge px-3 py-1.5 text-sm text-ink/85 hover:bg-raised disabled:opacity-50"
           >
-            Write my own
+            Edit draft
           </button>
           {reachAvailable && (
             <button

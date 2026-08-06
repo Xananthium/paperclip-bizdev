@@ -18,7 +18,8 @@ import { evaluateScores, JUDGE_DIMENSIONS, type JudgeDimension } from "@/draftin
 const generateMock = vi.mocked(generateForTenant);
 
 const GOOD_BODY = [
-  "Your athletics page announced an esports lab opening this fall, and the write-up mentions sim racing twice. I may be connecting the wrong dots, but it made me wonder whether racing seats made the lab plan or are still waiting on the spring budget?",
+  "Your athletics page announced an esports lab opening this fall, and the write-up mentions sim racing twice.",
+  "I may be connecting the wrong dots, but it made me wonder whether racing seats made the lab plan or are still waiting on the spring budget?",
   "We build full-motion simulator bundles for schools. If it would help, I can send the one-page spec other athletic directors have used for grant applications — and if this is off target for you, happy to be corrected.",
 ].join("\n\n");
 

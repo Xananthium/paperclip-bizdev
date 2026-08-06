@@ -15,7 +15,9 @@
 
 export const BODY_WORD_MIN = 45;
 export const BODY_WORD_MAX = 110;
+export const BODY_MIN_PARAGRAPHS = 2;
 export const BODY_MAX_PARAGRAPHS = 3;
+export const PARAGRAPH_WORD_MAX = 40;
 export const SUBJECT_WORD_MIN = 3;
 export const SUBJECT_WORD_MAX = 7;
 
@@ -130,6 +132,17 @@ export function lintDraft(subject: string, body: string): LintResult {
   if (paragraphs.length > BODY_MAX_PARAGRAPHS) {
     violations.push(`body_paragraphs: ${paragraphs.length} (max ${BODY_MAX_PARAGRAPHS})`);
   }
+  if (paragraphs.length < BODY_MIN_PARAGRAPHS) {
+    violations.push(
+      `body_paragraphs_min: ${paragraphs.length} (want ${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} — one block is a wall of text)`,
+    );
+  }
+  for (const [idx, p] of paragraphs.entries()) {
+    const n = words(p).length;
+    if (n > PARAGRAPH_WORD_MAX) {
+      violations.push(`paragraph_word_count: paragraph ${idx + 1} is ${n} words (max ${PARAGRAPH_WORD_MAX})`);
+    }
+  }
 
   // --- one real question, nothing else question-shaped ---
   const questionMarks = (body.match(/\?/g) ?? []).length;
@@ -166,8 +179,8 @@ export function lintDraft(subject: string, body: string): LintResult {
 /** The contract as shown to the model — one source of numbers (the
  * constants above) so prompt and lint can never drift apart. */
 export const STYLE_CONTRACT_PROMPT = `WRITING CONTRACT (deterministically enforced after you write — a violation discards the draft):
-- Body: ${BODY_WORD_MIN}-${BODY_WORD_MAX} words, at most ${BODY_MAX_PARAGRAPHS} short paragraphs.
-- Structure: (1) one specific, sourced observation about them; (2) a visibly tentative hypothesis (e.g. "I may be connecting the wrong dots, but…"); (3) exactly ONE open question worth answering; (4) a low-pressure invitation they can decline comfortably.
+- Body: ${BODY_WORD_MIN}-${BODY_WORD_MAX} words total. Split it into ${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} short paragraphs with a blank line between them — never one single block. Keep each paragraph under ${PARAGRAPH_WORD_MAX} words.
+- Structure, one movement per paragraph: (1) one specific, sourced observation about them; (2) a visibly tentative hypothesis (e.g. "I may be connecting the wrong dots, but…") ending in exactly ONE open question worth answering; (3) optionally, a low-pressure invitation they can decline comfortably.
 - Use exactly one question mark. No exclamation marks. No emoji.
 - Quote or closely paraphrase ONE piece of the supplied evidence — never several, never invented.
 - Subject: lowercase, ${SUBJECT_WORD_MIN}-${SUBJECT_WORD_MAX} words, plainly names the issue. No question marks, no bait, no company name.

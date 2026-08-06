@@ -165,7 +165,7 @@ Write the email core for this prospect now.
 Respond with ONLY a JSON object, no prose around it:
 {
   "subject": "…",
-  "body": "…",                      // greeting-free, footer-free core; \\n\\n between paragraphs
+  "body": "observation paragraph\\n\\ntentative hypothesis ending in the one question\\n\\nshort optional invitation",  // greeting-free, footer-free core; \\n\\n between paragraphs
   "evidence_used": ["signal_1"],    // ids of evidence objects you actually used
   "claim_flags": [],                // any claim a human should verify before approving
   "rationale": "one or two sentences on why this angle for this prospect",
