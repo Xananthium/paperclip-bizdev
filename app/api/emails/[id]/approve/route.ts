@@ -4,10 +4,10 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, leads } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { enqueueJob } from "@/worker/queue";
 
-export const POST = withAuth(async (_req, auth, params) => {
+export const POST = withOwner(async (_req, auth, params) => {
   const [email] = await db
     .select()
     .from(emails)

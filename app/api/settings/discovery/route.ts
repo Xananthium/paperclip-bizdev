@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { jobs, tenants } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { enqueueJob } from "@/worker/queue";
 import {
   enqueueDailyDiscovery,
@@ -44,7 +44,7 @@ async function clearPendingRuns(tenantId: string): Promise<void> {
  * link (so "next run" honestly reads as none, and the handler's own guard
  * is a second line of defence); enabling bootstraps a fresh link the way
  * scripts/dev/start-daily-discovery.ts does. */
-export const PATCH = withAuth(async (req, auth) => {
+export const PATCH = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
@@ -122,7 +122,7 @@ export const PATCH = withAuth(async (req, auth) => {
  * scheduled slot, and reusing it would make "Run now" a silent no-op on any
  * day the scheduled run is still pending, which is exactly the day someone
  * clicks it. */
-export const POST = withAuth(async (_req, auth) => {
+export const POST = withOwner(async (_req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

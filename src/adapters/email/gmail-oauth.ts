@@ -19,6 +19,12 @@ export const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
 ];
 
+/** CSRF/PKCE cookies for the OAuth authorization flow (set by /start,
+ * consumed + cleared by /callback). Short-lived, httpOnly. */
+export const OAUTH_STATE_COOKIE = "pc_oauth_state";
+export const OAUTH_VERIFIER_COOKIE = "pc_oauth_verifier";
+export const OAUTH_FLOW_TTL_MS = 1000 * 60 * 10;
+
 export function oauthClient() {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;

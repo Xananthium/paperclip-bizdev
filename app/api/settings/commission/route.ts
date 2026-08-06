@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { isValidUsStateCode } from "@/territory";
 
 const saveSchema = z
@@ -18,7 +18,7 @@ const saveSchema = z
     message: "at least one field required",
   });
 
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

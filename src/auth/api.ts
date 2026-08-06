@@ -9,6 +9,18 @@ type Handler = (
   params: Record<string, string>,
 ) => Promise<Response>;
 
+/** Like withAuth, but only the tenant owner may proceed. Members get 403.
+ * Use on every mutation that changes tenant-wide state: outbound approval,
+ * email connections, settings, integrations, OAuth flows. */
+export function withOwner(handler: Handler) {
+  return withAuth(async (req, auth, params) => {
+    if (auth.role !== "owner") {
+      return NextResponse.json({ error: "owner_required" }, { status: 403 });
+    }
+    return handler(req, auth, params);
+  });
+}
+
 export function withAuth(handler: Handler) {
   return async (
     req: Request,

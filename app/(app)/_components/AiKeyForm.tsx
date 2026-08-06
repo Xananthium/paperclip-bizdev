@@ -9,7 +9,7 @@ interface Props {
   status: string | null;
   lastError: string | null;
   initial: {
-    provider: "openai" | "anthropic" | "custom";
+    provider: "openai" | "anthropic" | "openrouter" | "custom";
     baseUrl: string;
     model: string;
     spendCapUsd: number;
@@ -93,6 +93,7 @@ export function AiKeyForm({
           >
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
+            <option value="openrouter">OpenRouter</option>
             <option value="custom">Other (OpenAI-compatible)</option>
           </select>
         </label>

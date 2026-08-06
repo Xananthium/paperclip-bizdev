@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -29,7 +29,7 @@ function lighten(hex: string, amount = 0.25): string {
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
 }
 
-export const PATCH = withAuth(async (req, auth) => {
+export const PATCH = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

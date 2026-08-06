@@ -10,6 +10,7 @@
  * template path and log why.
  */
 import type { AiIntegrationConfig } from "@/db/schema";
+import { assertPublicUrl } from "@/lib/net-guard";
 import type { AIAdapter, GenerateReason, GenerateResult } from "./types";
 
 /** Free-tier providers can queue under load, and a local reasoning model
@@ -54,6 +55,7 @@ function retryDelayMs(response: Response, attempt: number): number {
 const DEFAULT_BASE: Record<string, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com/v1",
+  openrouter: "https://openrouter.ai/api/v1",
 };
 
 function classifyFetchError(err: unknown): GenerateReason {
@@ -107,8 +109,9 @@ function buildRequest(
     };
   }
 
-  // openai + custom share the chat-completions shape.
+  // openai + openrouter + custom share the chat-completions shape.
   if (!config.model && config.provider === "custom") return null;
+  const defaultModel = config.provider === "openrouter" ? "openrouter/auto" : "gpt-4o-mini";
   return {
     url: `${base}/chat/completions`,
     headers: {
@@ -116,7 +119,7 @@ function buildRequest(
       Authorization: `Bearer ${config.apiKey}`,
     },
     body: {
-      model: config.model ?? "gpt-4o-mini",
+      model: config.model ?? defaultModel,
       max_tokens: maxTokens,
       stream: true,
       // OpenAI/Groq only send token counts on streams when asked; providers
@@ -210,6 +213,21 @@ export function createTextAdapter(config: AiIntegrationConfig): AIAdapter {
     async generateText(input): Promise<GenerateResult> {
       const request = buildRequest(config, input);
       if (!request) return { ok: false, reason: "not_configured", detail: "missing base URL or model" };
+
+      // Call-time SSRF guard (once, before the retry loop): the base URL is
+      // tenant-configured and the save-time check is TOCTOU-vulnerable — a
+      // hostname can be re-pointed after saving. Self-hosters running a
+      // local Ollama/GLM endpoint set ALLOW_PRIVATE_EGRESS=1 (documented in
+      // Settings → AI).
+      try {
+        await assertPublicUrl(request.url);
+      } catch (err) {
+        return {
+          ok: false,
+          reason: "unreachable",
+          detail: err instanceof Error ? err.message : String(err),
+        };
+      }
 
       try {
         let response: Response;

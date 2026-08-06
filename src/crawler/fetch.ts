@@ -8,6 +8,7 @@ import { getDomainState, isAllowed, USER_AGENT } from "./robots";
 import { acquireDomainSlot } from "./rate-limit";
 import { extractPage, type ExtractedPage } from "./extract";
 import { isSafeOutboundUrl } from "@/lib/outbound-url";
+import { fetchPublic } from "@/lib/net-guard";
 
 const PAGE_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 const MAX_HTML_BYTES = 2_000_000;
@@ -139,10 +140,9 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
   let extracted: ExtractedPage | null = null;
   let html: string | undefined;
   try {
-    const res = await fetch(url, {
+    const res = await fetchPublic(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*;q=0.8" },
       signal: AbortSignal.timeout(20_000),
-      redirect: "follow",
     });
     statusCode = res.status;
     const type = res.headers.get("content-type") ?? "";
@@ -200,10 +200,9 @@ export async function fetchRaw(
   }
   await acquireDomainSlot(domain, domainState.crawlDelayMs);
   try {
-    const res = await fetch(url, {
+    const res = await fetchPublic(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/xml,text/xml,*/*;q=0.8" },
       signal: AbortSignal.timeout(20_000),
-      redirect: "follow",
     });
     if (!res.ok) {
       return { body: null, statusCode: res.status, failure: failureForStatus(res.status) };

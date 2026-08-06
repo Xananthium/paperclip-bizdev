@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { emailConnections } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withAuth, withOwner } from "@/auth/api";
 import { encryptCredentials } from "@/adapters/email/crypto";
 import { requireEmailProvider } from "@/adapters/email/registry";
 
@@ -44,7 +44,7 @@ const smtpSchema = z.object({
 
 /** Create an SMTP connection (Gmail OAuth connections are created via the
  * /api/oauth/google flow instead). Verifies the connection before saving. */
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   const parsed = smtpSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

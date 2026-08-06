@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { tenants } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { isBetaTenant } from "@/entitlements";
 
 const saveSchema = z.object({
@@ -16,7 +16,7 @@ const saveSchema = z.object({
  * where billing would sit — the flag is written here today, but the check
  * that the tenant is entitled to write it belongs upstream of this handler
  * once there is a billing system to ask. */
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

@@ -3,12 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { integrations, tenants, type AiIntegrationConfig } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { encryptCredentials } from "@/lib/crypto";
 import { assertSafeOutboundUrl } from "@/lib/outbound-url";
 
 const saveSchema = z.object({
-  provider: z.enum(["openai", "anthropic", "custom"]),
+  provider: z.enum(["openai", "anthropic", "openrouter", "custom"]),
   apiKey: z.string().min(8).max(500),
   baseUrl: z.string().url().max(300).optional().or(z.literal("")),
   model: z.string().max(120).optional(),
@@ -19,6 +19,7 @@ const saveSchema = z.object({
 const DEFAULT_BASE: Record<string, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com/v1",
+  openrouter: "https://openrouter.ai/api/v1",
 };
 
 /** Liveness probe.
@@ -38,8 +39,11 @@ async function probe(
       ? { "x-api-key": config.apiKey, "anthropic-version": "2023-06-01" }
       : { Authorization: `Bearer ${config.apiKey}` };
 
+  // OpenRouter's /models is unauthenticated, so it can't verify a key; /key
+  // returns the key's own metadata and authenticates it for free.
+  const probePath = config.provider === "openrouter" ? "/key" : "/models";
   try {
-    const res = await fetch(`${base}/models`, {
+    const res = await fetch(`${base}${probePath}`, {
       headers,
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
@@ -47,7 +51,7 @@ async function probe(
     if (res.status === 401 || res.status === 403) {
       return { ok: false, error: "the provider rejected that key (401/403)" };
     }
-    if (!res.ok) return { ok: false, error: `HTTP ${res.status} from ${base}/models` };
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status} from ${base}${probePath}` };
 
     const body = (await res.json().catch(() => null)) as { data?: unknown[] } | null;
     const count = Array.isArray(body?.data) ? body.data.length : null;
@@ -71,7 +75,7 @@ async function probe(
  * cap must be enforced at that call site — before the request, against a
  * persisted per-period usage total — at the same time. The UI says this in
  * plain words rather than implying a guarantee that does not exist. */
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
@@ -136,7 +140,7 @@ export const POST = withAuth(async (req, auth) => {
 
 /** Remove the key. The product is fully functional without one, so this is
  * a first-class action, not a hidden one. */
-export const DELETE = withAuth(async (_req, auth) => {
+export const DELETE = withOwner(async (_req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

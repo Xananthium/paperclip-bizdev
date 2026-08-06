@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { integrations, type PaperclipIntegrationConfig } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withAuth, withOwner } from "@/auth/api";
 import { encryptCredentials } from "@/lib/crypto";
 
 export const GET = withAuth(async (_req, auth) => {
@@ -47,7 +47,7 @@ async function testPaperclip(config: PaperclipIntegrationConfig): Promise<{ ok: 
 }
 
 /** Save (upsert) + verify the Paperclip Agents connection. */
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

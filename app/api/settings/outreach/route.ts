@@ -3,7 +3,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { tenants, leads } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withAuth, withOwner } from "@/auth/api";
 import {
   MIN_LEAD_SCORE_CEILING,
   MIN_LEAD_SCORE_FLOOR,
@@ -45,7 +45,7 @@ export const GET = withAuth(async (req, auth) => {
   });
 });
 
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   if (auth.role !== "owner") {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }

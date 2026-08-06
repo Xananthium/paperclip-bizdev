@@ -73,7 +73,7 @@ export interface PaperclipIntegrationConfig {
  * one. Only the secret lives here; the non-secret provider/model/base-URL
  * choices live in `tenants.settings` so no page load has to decrypt. */
 export interface AiIntegrationConfig {
-  provider: "openai" | "anthropic" | "custom";
+  provider: "openai" | "anthropic" | "openrouter" | "custom";
   apiKey: string;
   /** Required for `custom`; an override for the others. */
   baseUrl?: string;

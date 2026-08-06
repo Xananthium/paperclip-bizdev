@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 
-export const POST = withAuth(async (_req, auth, params) => {
+export const POST = withOwner(async (_req, auth, params) => {
   const [updated] = await db
     .update(emails)
     .set({ status: "cancelled" })

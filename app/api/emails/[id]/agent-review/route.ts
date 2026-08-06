@@ -5,10 +5,10 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { emails, leads, schools } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { fileAgentTicket } from "@/lib/paperclip-agents";
 
-export const POST = withAuth(async (_req, auth, params) => {
+export const POST = withOwner(async (_req, auth, params) => {
   const [row] = await db
     .select({
       id: emails.id,

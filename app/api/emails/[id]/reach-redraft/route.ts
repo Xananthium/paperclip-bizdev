@@ -12,7 +12,7 @@ import {
   signals,
   tenants,
 } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { produceReachDraft } from "@/drafting/reach-draft";
 
 /** Redraft a pending email with REACH, on explicit human request.
@@ -26,7 +26,7 @@ import { produceReachDraft } from "@/drafting/reach-draft";
  *
  * A failed redraft leaves the existing draft byte-for-byte untouched and
  * reports why — never a half-replaced email. */
-export const POST = withAuth(async (_req, auth, params) => {
+export const POST = withOwner(async (_req, auth, params) => {
   const [email] = await db
     .select()
     .from(emails)

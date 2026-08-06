@@ -37,7 +37,7 @@ export interface TenantSettings {
 
   /** Non-secret half of the AI config. The key itself lives AES-GCM
    * encrypted in `integrations` — never here, and never sent to a client. */
-  aiProvider?: "openai" | "anthropic" | "custom";
+  aiProvider?: "openai" | "anthropic" | "openrouter" | "custom";
   aiModel?: string;
   aiBaseUrl?: string;
   /** Customer-declared monthly ceiling, in whole US dollars. Enforced

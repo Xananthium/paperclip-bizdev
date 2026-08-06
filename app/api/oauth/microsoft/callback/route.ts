@@ -1,14 +1,30 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { emailConnections } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { encryptCredentials } from "@/adapters/email/crypto";
 import { exchangeToken } from "@/adapters/email/microsoft-oauth";
 
-/** Complete the Microsoft consent flow: verify state, swap the code for
- * tokens, derive the mailbox address from Graph, store only the (encrypted)
- * refresh token. Mirrors the Google callback, plus the state check. */
-export const GET = withAuth(async (req, auth) => {
+function safeEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
+function cookieValue(req: Request, name: string): string | undefined {
+  return req.headers
+    .get("cookie")
+    ?.split(/;\s*/)
+    .find((c) => c.startsWith(`${name}=`))
+    ?.split("=")[1];
+}
+
+/** Complete the Microsoft consent flow: verify state (timing-safe), swap
+ * the code + PKCE verifier for tokens, derive the mailbox address from
+ * Graph, store only the (encrypted) refresh token. Mirrors the Google
+ * callback. */
+export const GET = withOwner(async (req, auth) => {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   if (!code) {
@@ -19,16 +35,16 @@ export const GET = withAuth(async (req, auth) => {
   }
 
   const state = url.searchParams.get("state");
-  const cookieState = req.headers
-    .get("cookie")
-    ?.split(/;\s*/)
-    .find((c) => c.startsWith("ms_oauth_state="))
-    ?.split("=")[1];
-  if (!state || !cookieState || state !== cookieState) {
+  const cookieState = cookieValue(req, "ms_oauth_state");
+  if (!state || !cookieState || !safeEqual(state, cookieState)) {
     return NextResponse.json({ error: "state_mismatch" }, { status: 400 });
   }
+  const codeVerifier = cookieValue(req, "ms_oauth_verifier");
+  if (!codeVerifier) {
+    return NextResponse.json({ error: "oauth_flow_expired" }, { status: 403 });
+  }
 
-  const tokens = await exchangeToken({ code }).catch((err: Error) => err);
+  const tokens = await exchangeToken({ code, codeVerifier }).catch((err: Error) => err);
   if (tokens instanceof Error) {
     return NextResponse.json({ error: "token_exchange_failed", detail: tokens.message }, { status: 422 });
   }
@@ -65,5 +81,6 @@ export const GET = withAuth(async (req, auth) => {
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
   const res = NextResponse.redirect(`${baseUrl}/settings/email?connected=1`);
   res.cookies.set("ms_oauth_state", "", { path: "/api/oauth/microsoft", maxAge: 0 });
+  res.cookies.set("ms_oauth_verifier", "", { path: "/api/oauth/microsoft", maxAge: 0 });
   return res;
 });

@@ -3,7 +3,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import { emailTemplates } from "@/db/schema";
-import { withAuth } from "@/auth/api";
+import { withAuth, withOwner } from "@/auth/api";
 import { renderTemplate } from "@/templates/render";
 import { SAMPLE_SLOTS } from "@/templates/sample";
 
@@ -34,7 +34,7 @@ const createSchema = z.object({
 
 /** Create a tenant-scoped template/greeting. Stock (global) rows are
  * read-only — tenant rows with the same key win at draft time. */
-export const POST = withAuth(async (req, auth) => {
+export const POST = withOwner(async (req, auth) => {
   const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

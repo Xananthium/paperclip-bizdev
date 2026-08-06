@@ -27,6 +27,7 @@ import { schools, type EvaluationVerdict } from "@/db/schema";
 import { enqueueJob } from "@/worker/queue";
 import { USER_AGENT } from "@/crawler/robots";
 import { acquireDomainSlot } from "@/crawler/rate-limit";
+import { fetchPublic } from "@/lib/net-guard";
 import { loadIpedsRows, type IpedsRecord } from "./nces";
 import {
   normalizeInstitutionName,
@@ -221,13 +222,13 @@ export async function fetchFeed(
   const file = cachePath(key, ext);
 
   try {
-    const res = await fetch(url, {
-      ...init,
+    // The Sheet redirects to a signed googleusercontent.com URL whose token
+    // expires; fetchPublic follows redirects itself, re-checking every hop.
+    const { redirect: _redirect, ...restInit } = init;
+    const res = await fetchPublic(url, {
+      ...restInit,
       headers: { "User-Agent": USER_AGENT, ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      // The Sheet redirects to a signed googleusercontent.com URL whose
-      // token expires; the redirect must be followed, not cached.
-      redirect: "follow",
     });
     // Status alone is never the verdict — the CIL proxy returns 500 with a
     // leaked internal error and 200 with null data — but a non-2xx body is

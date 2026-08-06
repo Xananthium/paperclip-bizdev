@@ -66,7 +66,7 @@ interface TokenResponse {
 }
 
 export async function exchangeToken(
-  grant: { code: string } | { refreshToken: string },
+  grant: { code: string; codeVerifier?: string } | { refreshToken: string },
 ): Promise<TokenResponse> {
   const cfg = microsoftOauthConfig();
   const params = new URLSearchParams({
@@ -74,7 +74,12 @@ export async function exchangeToken(
     client_secret: cfg.clientSecret,
     scope: MICROSOFT_SCOPES.join(" "),
     ...("code" in grant
-      ? { grant_type: "authorization_code", code: grant.code, redirect_uri: cfg.redirectUri }
+      ? {
+          grant_type: "authorization_code",
+          code: grant.code,
+          redirect_uri: cfg.redirectUri,
+          ...(grant.codeVerifier ? { code_verifier: grant.codeVerifier } : {}),
+        }
       : { grant_type: "refresh_token", refresh_token: grant.refreshToken }),
   });
   const res = await fetch(cfg.tokenUrl, {

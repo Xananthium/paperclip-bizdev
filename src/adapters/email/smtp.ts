@@ -12,6 +12,7 @@ import type {
   SmtpCredentials,
 } from "./types";
 import { decryptCredentials } from "./crypto";
+import { assertPublicHost } from "@/lib/net-guard";
 
 function transportFor(creds: SmtpCredentials) {
   return nodemailer.createTransport({
@@ -27,6 +28,7 @@ async function testConnection(
 ): Promise<{ ok: boolean; error?: string }> {
   try {
     const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
+    await assertPublicHost(creds.host);
     await transportFor(creds).verify();
     return { ok: true };
   } catch (err) {
@@ -39,6 +41,7 @@ async function send(
   msg: OutboundMessage,
 ): Promise<SendResult> {
   const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
+  await assertPublicHost(creds.host);
   const transport = transportFor(creds);
   const info = await transport.sendMail({
     from: conn.fromName
@@ -65,6 +68,7 @@ async function pollReplies(
   const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
   if (!creds.imap) return [];
 
+  await assertPublicHost(creds.imap.host);
   const client = new ImapFlow({
     host: creds.imap.host,
     port: creds.imap.port,

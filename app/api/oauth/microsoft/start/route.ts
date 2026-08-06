@@ -1,13 +1,13 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { withAuth } from "@/auth/api";
+import { withOwner } from "@/auth/api";
 import { microsoftOauthConfig, MICROSOFT_SCOPES } from "@/adapters/email/microsoft-oauth";
 
 /** Kick off the Microsoft 365 / Outlook consent flow. Mirrors the Google
- * start route, plus a `state` value pinned in an httpOnly cookie — the
- * callback refuses a code that doesn't carry it back (CSRF guard the Google
- * pair predates). */
-export const GET = withAuth(async () => {
+ * start route: owner-only, `state` CSRF cookie, and PKCE S256 — the
+ * callback refuses a code that doesn't carry the state back and the token
+ * exchange proves possession of the verifier. */
+export const GET = withOwner(async () => {
   let cfg;
   try {
     cfg = microsoftOauthConfig();
@@ -15,7 +15,10 @@ export const GET = withAuth(async () => {
     return NextResponse.json({ error: "microsoft_oauth_not_configured" }, { status: 501 });
   }
 
-  const state = randomBytes(16).toString("base64url");
+  const state = randomBytes(32).toString("base64url");
+  const codeVerifier = randomBytes(48).toString("base64url");
+  const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
+
   const url = new URL(cfg.authorizeUrl);
   url.searchParams.set("client_id", cfg.clientId);
   url.searchParams.set("response_type", "code");
@@ -23,16 +26,20 @@ export const GET = withAuth(async () => {
   url.searchParams.set("response_mode", "query");
   url.searchParams.set("scope", MICROSOFT_SCOPES.join(" "));
   url.searchParams.set("state", state);
+  url.searchParams.set("code_challenge", codeChallenge);
+  url.searchParams.set("code_challenge_method", "S256");
   // Force the consent screen so a refresh token is always issued.
   url.searchParams.set("prompt", "consent");
 
   const res = NextResponse.redirect(url.toString());
-  res.cookies.set("ms_oauth_state", state, {
+  const cookieOpts = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/api/oauth/microsoft",
     maxAge: 600,
-  });
+  };
+  res.cookies.set("ms_oauth_state", state, cookieOpts);
+  res.cookies.set("ms_oauth_verifier", codeVerifier, cookieOpts);
   return res;
 });
