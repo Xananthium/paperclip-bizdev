@@ -39,11 +39,13 @@ interface PackFile {
 }
 
 async function main() {
+  // Each instance runs one vertical: PACK_KEY selects the pack (default stays
+  // esports-simracing so the live deployment needs no env change). PACKS_DIR
+  // lets a bundle mount a custom pack without rebuilding the image.
+  const PACK_KEY = process.env.PACK_KEY ?? "esports-simracing";
+  const PACKS_DIR = process.env.PACKS_DIR ?? path.join(process.cwd(), "src/db/seed/packs");
   const packFile = JSON.parse(
-    readFileSync(
-      path.join(process.cwd(), "src/db/seed/packs/esports-simracing.json"),
-      "utf8",
-    ),
+    readFileSync(path.join(PACKS_DIR, `${PACK_KEY}.json`), "utf8"),
   ) as PackFile;
 
   // --- global pack ---

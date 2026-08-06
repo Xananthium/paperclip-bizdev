@@ -25,11 +25,16 @@ export async function getTenant(tenantId: string) {
 
 /** Phase 1: one global pack. Tenant-specific packs override by key later. */
 export async function getPack() {
+  // Each instance runs one vertical; PACK_KEY selects it (default stays
+  // esports-simracing so the live deployment needs no env change), the same
+  // env the seed uses — so a custom vertical pack becomes the active hunter
+  // with no code change.
+  const packKey = process.env.PACK_KEY ?? "esports-simracing";
   const [pack] = await db
     .select()
     .from(industryPacks)
-    .where(eq(industryPacks.key, "esports-simracing"));
-  if (!pack) throw new Error("esports-simracing pack not seeded");
+    .where(eq(industryPacks.key, packKey));
+  if (!pack) throw new Error(`${packKey} pack not seeded`);
   return pack;
 }
 
