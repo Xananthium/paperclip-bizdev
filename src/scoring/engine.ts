@@ -38,6 +38,7 @@ import {
   clampScore,
   tierForScore,
   ELIGIBILITY_GATE_RESULTS,
+  type DemandBucket,
   type ComponentReason,
   type ComponentBreakdown,
   type Explanation,
@@ -106,6 +107,14 @@ export interface DemandSignalHit {
    * decay clock starts at max(detectedAt, eventDate) — no decay while the
    * event is upcoming. */
   eventDate?: Date | null;
+  /** Pack-driven scoring (custom customer verticals). When `bucket` is set
+   * (with weight + halfLifeDays) the demand model uses these directly; when
+   * null it falls back to the hardcoded SIGNAL_KEY_TO_CODE→catalog lookup,
+   * so the built-in esports pack scores exactly as before. */
+  bucket?: DemandBucket | null;
+  weight?: number | null;
+  halfLifeDays?: number | null;
+  readiness?: "full" | "partial" | null;
 }
 
 export interface FitInputs {
@@ -222,11 +231,13 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   const FULL_READINESS_CODES = ["EDU_BOARD_BUDGET_PROCUREMENT", "CRM_SWITCH_INTENT"];
   const PARTIAL_READINESS_CODES = ["EDU_PROGRAM_LAUNCH_OR_JOB", "CRM_REVOPS_HIRING"];
   let readinessPoints = 0;
+  // A signal evidences readiness via its own pack flag (custom verticals) OR
+  // by mapping to a known readiness code (built-in packs, unchanged).
   const hasProcurementHit = inputs.demandHits.some(
-    (h) => FULL_READINESS_CODES.includes(codeForSignalKey(h.signalKey)),
+    (h) => h.readiness === "full" || FULL_READINESS_CODES.includes(codeForSignalKey(h.signalKey)),
   );
   const hasProgramHit = inputs.demandHits.some(
-    (h) => PARTIAL_READINESS_CODES.includes(codeForSignalKey(h.signalKey)),
+    (h) => h.readiness === "partial" || PARTIAL_READINESS_CODES.includes(codeForSignalKey(h.signalKey)),
   );
   if (hasProcurementHit) {
     readinessPoints = 10;
@@ -280,14 +291,33 @@ export function computeScore(inputs: ScoreInputs): Explanation {
   }
 
   for (const hit of freshestByKey.values()) {
-    const code = codeForSignalKey(hit.signalKey);
-    const catalog = DEMAND_SIGNAL_CATALOG[code];
+    // Pack-driven scoring wins (custom verticals define bucket + weight +
+    // half-life on their signal defs); otherwise fall back to the hardcoded
+    // catalog so the built-in packs score exactly as before.
+    let code: string;
+    let catalogWeight: number;
+    let halfLifeDays: number;
+    let bucket: DemandBucket;
+    if (hit.bucket && hit.weight != null && hit.halfLifeDays != null) {
+      code = hit.signalKey.toUpperCase();
+      catalogWeight = hit.weight;
+      halfLifeDays = hit.halfLifeDays;
+      bucket = hit.bucket;
+    } else {
+      code = codeForSignalKey(hit.signalKey);
+      const catalog = DEMAND_SIGNAL_CATALOG[code];
+      catalogWeight = catalog.baseWeight;
+      halfLifeDays = catalog.halfLifeDays;
+      bucket = catalog.bucket;
+    }
+    // Tenant override applies AFTER both branches — a custom-vertical pack
+    // must be as tunable as the built-in catalog.
     const ageDays = effectiveAgeDays(hit.detectedAt, hit.eventDate, inputs.now);
     const override = inputs.weightOverrides?.[hit.signalKey];
     const baseWeight =
-      override !== undefined && Number.isFinite(override) ? Math.max(0, override) : catalog.baseWeight;
-    const weight = decayWeight(baseWeight, catalog.halfLifeDays, ageDays);
-    bucketTotals[catalog.bucket] += weight;
+      override !== undefined && Number.isFinite(override) ? Math.max(0, override) : catalogWeight;
+    const weight = decayWeight(baseWeight, halfLifeDays, ageDays);
+    bucketTotals[bucket] += weight;
     demandReasons.push({ code, label: hit.label, points: round1(weight) });
     evidenceIds.add(hit.id);
     observedCandidates.push(hit.detectedAt);
@@ -466,6 +496,12 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
         matchedText: signals.matchedText,
         sourceUrl: signals.sourceUrl,
         detectedAt: signals.detectedAt,
+        // Pack-driven scoring columns — null on built-in packs (catalog
+        // fallback), set by custom customer packs.
+        bucket: signalDefs.bucket,
+        weight: signalDefs.defaultWeight,
+        halfLifeDays: signalDefs.halfLifeDays,
+        readiness: signalDefs.readiness,
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
@@ -507,8 +543,14 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
   const eventHit = buildEventDemandHit(sponsorEventRows, now);
 
   // ---- Fit inputs ----
+  // Tenant-configurable decision titles (seeded from the pack's
+  // config.decisionTitleKeywords) so business verticals recognize their own
+  // buyer map; unset = the built-in defaults, unchanged.
+  const titleKeywords = tenant.settings?.decisionTitleKeywords?.length
+    ? tenant.settings.decisionTitleKeywords.map((kw: string) => kw.toLowerCase())
+    : DECISION_TITLE_KEYWORDS;
   const contactsWithDecisionTitle = contactRows.filter(
-    (c) => c.title && DECISION_TITLE_KEYWORDS.some((kw) => c.title!.toLowerCase().includes(kw)),
+    (c) => c.title && titleKeywords.some((kw) => c.title!.toLowerCase().includes(kw)),
   ).length;
 
   const territoryStates = tenant.settings?.territoryStates;
@@ -582,6 +624,10 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
         matchedText: r.matchedText,
         sourceUrl: r.sourceUrl,
         detectedAt: r.detectedAt,
+        bucket: r.bucket,
+        weight: r.weight,
+        halfLifeDays: r.halfLifeDays,
+        readiness: r.readiness,
       })),
       // Derived, not stored: event sponsorship demand from the live
       // event_sponsors ⋈ race_events join (self-heals on unlink/date edits).

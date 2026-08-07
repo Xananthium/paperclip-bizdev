@@ -63,6 +63,11 @@ vi.mock("@/pipeline/steps/shared", () => ({
   sendableContact: async () => ({ id: "c1", email: "coach@example.edu", name: "Pat" }),
   setLeadStage: async () => {},
   getDetectedSignals: async () => [],
+  // Esports-shaped pack: no lanes, no sequence — lane matching returns null
+  // and the draft path behaves exactly as before the sequence port.
+  packLanes: () => [],
+  matchLane: () => null,
+  sequenceShouldStop: async () => null,
   resolveGreetingName: () => "Pat",
 }));
 

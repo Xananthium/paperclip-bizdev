@@ -6,7 +6,8 @@
  * no preview at all. Everything that turns a school + contact into template
  * values lives here.
  */
-import { buildEvidenceSentence } from "./render";
+import { buildEvidenceSentence, type EvidenceSignal } from "./render";
+import { productTruthOf, proofPointFor } from "./product-truth";
 
 export interface SlotInputs {
   school: { name: string };
@@ -14,15 +15,13 @@ export interface SlotInputs {
   lead: { id: string };
   tenant: { name: string; branding: { productName?: string; postalAddress?: string } };
   connection: { fromName: string | null } | null | undefined;
-  detectedSignals: {
-    key: string;
-    label: string;
-    matchedText: string;
-    sourceUrl?: string | null;
-    /** Last time the evidence was seen on the live site — REACH uses it to
-     * annotate (and stale-flag) evidence age; templates ignore it. */
-    detectedAt?: Date | string | null;
-  }[];
+  /** Active pack (for product truth) + matched lane (for the proof point).
+   * Optional/null when unknown (the live esports pack has neither lanes nor
+   * productTruth) — the proof-point slots are simply absent and a template
+   * requiring them fails render visibly. */
+  pack?: { config: unknown } | null;
+  lane?: { key: string } | null;
+  detectedSignals: EvidenceSignal[];
   trackingToken: string;
   baseUrl: string;
 }
@@ -157,19 +156,29 @@ export function buildSlots(input: SlotInputs): Record<string, string> {
   const greetingName = resolveGreetingName(input.contact.name, input.contact.email) ?? "there";
   const senderName = input.connection?.fromName ?? input.tenant.name;
   const senderCompany = input.tenant.branding.productName ?? input.tenant.name;
+
+  // Product-truth-gated proof point for the matched lane: only exists when
+  // the lane's backing claim survives the pack's own catalog rules.
+  const proof = input.lane
+    ? proofPointFor(productTruthOf(input.pack?.config ?? null), input.lane.key, "follow_up")
+    : null;
+
   return {
     contact_greeting: `Hi ${greetingName}`,
     contact_title: input.contact.title ?? "",
     school_name: input.school.name,
+    client_name: input.school.name, // friendlier white-label alias
     signal_evidence_sentence: buildEvidenceSentence(
       input.school.name,
       input.detectedSignals,
       input.lead.id,
+      input.pack?.config ?? null,
     ),
     sender_signoff: buildSenderSignoff(senderName, senderCompany),
     sender_postal_address:
       input.tenant.branding.postalAddress ??
       "(set your postal address in Settings → Branding)",
     unsubscribe_url: `${input.baseUrl}/api/u/${input.trackingToken}`,
+    ...(proof ? { approved_proof_point: proof.text, proof_point_limit: proof.limit } : {}),
   };
 }

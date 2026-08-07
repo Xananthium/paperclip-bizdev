@@ -6,6 +6,7 @@ import {
   BODY_WORD_MIN,
   PARAGRAPH_WORD_MAX,
   lintDraft,
+  packBannedPhrases,
   STYLE_CONTRACT_PROMPT,
 } from "@/drafting/style";
 
@@ -109,6 +110,37 @@ describe("lintDraft", () => {
     expect(lintDraft(GOOD_SUBJECT, `${GOOD_BODY} You can unsubscribe anytime.`).violations).toContain(
       "body_contains_unsubscribe",
     );
+  });
+});
+
+describe("pack-appended banned phrases", () => {
+  it("a pack phrase flags a draft that the global list allows", () => {
+    const body = GOOD_BODY.replace("racing seats", "synergy platforms");
+    expect(lintDraft(GOOD_SUBJECT, body).ok).toBe(true);
+    const result = lintDraft(GOOD_SUBJECT, body, ["synergy platforms"]);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContain("banned_phrase: synergy platforms");
+  });
+
+  it("the global list stays the floor — a pack can only append, never remove", () => {
+    const hyped = `${GOOD_BODY.replace("racing seats", "exciting seats")}`;
+    // "exciting" is globally banned; passing pack phrases must not unban it.
+    expect(lintDraft(GOOD_SUBJECT, hyped, ["something else"]).violations).toContain(
+      "banned_phrase: exciting",
+    );
+  });
+
+  it("packBannedPhrases reads config.bannedPhrases and normalizes casing", () => {
+    expect(packBannedPhrases({ bannedPhrases: ["Synergy", "  Circle The Wagons "] })).toEqual([
+      "synergy",
+      "circle the wagons",
+    ]);
+  });
+
+  it("is empty for packs without the key (the live esports pack)", () => {
+    expect(packBannedPhrases({})).toEqual([]);
+    expect(packBannedPhrases(null)).toEqual([]);
+    expect(packBannedPhrases({ bannedPhrases: "not-an-array" })).toEqual([]);
   });
 });
 

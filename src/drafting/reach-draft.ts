@@ -18,15 +18,16 @@
 import { z } from "zod";
 import type { ReachMeta, TenantSettings } from "@/db/schema";
 import { generateForTenant } from "@/adapters/ai/tenant";
-import { REACH_SYSTEM_PROMPT } from "@/agent/reach-system-prompt";
+import { buildReachSystemPrompt, type ReachBrief } from "@/agent/reach-system-prompt";
+import { allowedClaims, productTruthOf } from "@/templates/product-truth";
 import { textToHtml } from "@/templates/render";
 import { buildSlots, type SlotInputs } from "@/templates/slots";
-import { lintDraft, STYLE_CONTRACT_PROMPT } from "./style";
+import { lintDraft, packBannedPhrases, STYLE_CONTRACT_PROMPT } from "./style";
 import { judgeReachDraft } from "./reach-judge";
 
 export interface EvidenceObject {
   id: string;
-  kind: "signal" | "research_summary" | "note" | "account_fact" | "contact_fact";
+  kind: "signal" | "research_summary" | "note" | "account_fact" | "contact_fact" | "product_fact";
   text: string;
   sourceUrl?: string;
 }
@@ -123,6 +124,16 @@ export function buildEvidenceObjects(input: ReachDraftInputs): EvidenceObject[] 
     });
   }
 
+  // Approved product facts, injected as first-class evidence objects — the
+  // prompt's "make no claim not in the supplied evidence or the approved
+  // product facts" becomes literally checkable: only claims that survive the
+  // pack's own product-truth gate (status + expiry + task) ever reach the
+  // model, and everything else simply does not exist as far as it knows.
+  // Packs without config.productTruth (the live esports pack) inject nothing.
+  for (const claim of allowedClaims(productTruthOf(input.pack?.config ?? null), "outreach")) {
+    out.push({ id: `claim_${claim.id}`, kind: "product_fact", text: claim.text });
+  }
+
   return out;
 }
 
@@ -174,6 +185,10 @@ Respond with ONLY a JSON object, no prose around it:
 }
 
 export async function produceReachDraft(input: ReachDraftInputs): Promise<ReachDraftResult> {
+  // Pack-authored vertical brief. When absent (the live esports pack), the
+  // system prompt — including the "**our team**" seller identity — stays
+  // byte-identical to the pre-pack REACH_SYSTEM_PROMPT.
+  const reachBrief = ((input.pack?.config ?? {}) as { reachBrief?: Partial<ReachBrief> }).reachBrief;
   const evidence = buildEvidenceObjects(input);
   // An email with nothing real to observe cannot pass the contract's
   // "one sourced observation" rule — don't spend a model call finding out.
@@ -194,7 +209,10 @@ export async function produceReachDraft(input: ReachDraftInputs): Promise<ReachD
         ? `\n\nYour previous attempt was rejected by the deterministic checker: ${lastFailure.detail ?? lastFailure.reason}. Fix exactly those problems and answer again with ONLY the JSON object.`
         : "";
     const generated = await generateForTenant(input.tenant, {
-      system: REACH_SYSTEM_PROMPT,
+      system: buildReachSystemPrompt(
+        reachBrief,
+        reachBrief ? input.tenant.branding.productName : undefined,
+      ),
       prompt: buildPrompt(input, evidence) + retryNote,
       // Generous on purpose: reasoning models (local GLM, R1-style free-tier
       // models) spend tokens thinking before the JSON appears in `content`.
@@ -225,7 +243,11 @@ export async function produceReachDraft(input: ReachDraftInputs): Promise<ReachD
       body: parsed.data.body.trim(),
     };
 
-    const lint = lintDraft(candidate.subject, candidate.body);
+    const lint = lintDraft(
+      candidate.subject,
+      candidate.body,
+      packBannedPhrases(input.pack?.config ?? null),
+    );
     if (!lint.ok) {
       lastFailure = { reason: "lint_failed", detail: lint.violations.join("; ") };
       continue;
@@ -234,11 +256,12 @@ export async function produceReachDraft(input: ReachDraftInputs): Promise<ReachD
   }
   if (!draft) return { ok: false, ...lastFailure };
 
+  const judgeAudience = (reachBrief as { judgeAudience?: string } | undefined)?.judgeAudience;
   const judge = await judgeReachDraft(input.tenant, {
     subject: draft.subject,
     body: draft.body,
     evidence,
-  });
+  }, judgeAudience);
   if (!judge.ok) {
     return { ok: false, reason: "judge_unavailable", detail: judge.detail };
   }

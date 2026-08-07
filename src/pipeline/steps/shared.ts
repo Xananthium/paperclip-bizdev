@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   schools,
@@ -8,6 +8,8 @@ import {
   signalDefs,
   signals,
   contacts,
+  emails,
+  suppressions,
   type LeadStage,
 } from "@/db/schema";
 
@@ -47,9 +49,92 @@ export interface DetectedSignal {
   label: string;
   matchedText: string;
   sourceUrl: string;
+  /** Pack-authored outreach observation (signal_defs.evidence_phrase). */
+  evidencePhrase: string | null;
+  /** Interchangeable wordings (signal_defs.evidence_phrases). */
+  evidencePhrases: string[] | null;
+  /** Scoring weight — lets drafting pick the strongest signal, not DB order. */
+  weight: number;
   /** When the evidence was last seen on the live site — re-detection
    * refreshes this, so age here is real staleness, not first-sighting age. */
   detectedAt: Date;
+}
+
+/** Should a multi-step sequence stop instead of drafting/sending its next
+ * touch? Returns the stop reason, or null to proceed. Checked at DRAFT time
+ * (the next step runs days after the last send — a reply may have landed)
+ * and again at SEND time (the spec's "recheck authoritative events
+ * immediately before sending"). Deterministic code, not the model, enforces
+ * this. */
+export async function sequenceShouldStop(
+  tenantId: string,
+  leadId: string,
+  schoolId: string,
+): Promise<string | null> {
+  const [lead] = await db.select().from(leads).where(eq(leads.id, leadId));
+  if (!lead) return "lead_missing";
+  if (lead.stage === "replied" || lead.stage === "won" || lead.stage === "lost") {
+    return `lead_stage_${lead.stage}`;
+  }
+
+  const [replied] = await db
+    .select({ id: emails.id })
+    .from(emails)
+    .where(and(eq(emails.leadId, leadId), isNotNull(emails.repliedAt)))
+    .limit(1);
+  if (replied) return "reply_received";
+
+  const contactEmails = (
+    await db
+      .select({ email: contacts.email })
+      .from(contacts)
+      .where(and(eq(contacts.tenantId, tenantId), eq(contacts.schoolId, schoolId)))
+  )
+    .map((c) => c.email?.toLowerCase())
+    .filter((e): e is string => !!e);
+  if (contactEmails.length > 0) {
+    const [suppressed] = await db
+      .select({ id: suppressions.id })
+      .from(suppressions)
+      .where(
+        and(eq(suppressions.tenantId, tenantId), inArray(suppressions.email, contactEmails)),
+      )
+      .limit(1);
+    if (suppressed) return "suppressed";
+  }
+
+  return null;
+}
+
+/** Pack-authored targeting lane (config.lanes). One matching source of truth
+ * for summaries AND template routing so a lead is never summarized as one
+ * lane and drafted as another. */
+export interface PackLane {
+  key: string;
+  label: string;
+  priority?: number;
+  hypothesis?: string;
+  reasonsWrong?: string;
+  unknowns?: string;
+  signalKeys?: string[];
+}
+
+export function packLanes(packConfig: unknown): PackLane[] {
+  return ((packConfig ?? {}) as { lanes?: PackLane[] }).lanes ?? [];
+}
+
+/** The lane owning the STRONGEST detected signal (by weight); ties between
+ * lanes claiming the same signal break toward the higher-priority lane.
+ * Null when no detected signal belongs to any lane. */
+export function matchLane(lanes: PackLane[], detected: DetectedSignal[]): PackLane | null {
+  const strongestFirst = [...detected].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0));
+  for (const sig of strongestFirst) {
+    const claiming = lanes.filter((l) => l.signalKeys?.includes(sig.key));
+    if (claiming.length > 0) {
+      return claiming.sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))[0];
+    }
+  }
+  return null;
 }
 
 /** Detected signals for a school, independent of `leads.scoreBreakdown`'s
@@ -64,10 +149,15 @@ export async function getDetectedSignals(schoolId: string): Promise<DetectedSign
       label: signalDefs.label,
       matchedText: signals.matchedText,
       sourceUrl: signals.sourceUrl,
+      evidencePhrase: signalDefs.evidencePhrase,
+      evidencePhrases: signalDefs.evidencePhrases,
+      weight: signalDefs.defaultWeight,
       detectedAt: signals.detectedAt,
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
+    // Vetoed evidence is invisible everywhere: summaries and drafts must
+    // agree with scoring about what evidence exists.
     .where(and(eq(signals.schoolId, schoolId), isNull(signals.invalidatedAt)));
 }
 

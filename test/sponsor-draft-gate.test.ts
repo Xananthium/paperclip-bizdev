@@ -28,7 +28,7 @@ describe("sponsor draft gate", () => {
     const gate = SOURCE.indexOf('school.type === "company"');
     // The code, not the comment above the gate that names the same
     // template — the first search matched the explanation, not the branch.
-    const templatePick = SOURCE.indexOf("const templateKey = hasEsports");
+    const templatePick = SOURCE.indexOf("templateKey = hasEsports");
     expect(gate).toBeGreaterThan(-1);
     expect(templatePick).toBeGreaterThan(-1);
     expect(gate).toBeLessThan(templatePick);

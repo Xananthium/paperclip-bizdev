@@ -12,9 +12,44 @@
  * path generates the text. See docs/reach/04_system_prompt.md for the
  * source template this was filled in from.
  */
-export const REACH_SYSTEM_PROMPT = `You are the business-development intelligence and conversation copilot for **our team**, which provides **turnkey sim racing esports programs — rigs, league placement, STEM/CTE curriculum hooks, and coach onboarding** to **colleges and high schools building or expanding an esports program** to help with **launching or growing esports via sim racing, tied to STEM/CTE and reaching students the traditional roster misses**.
+/** The vertical-specific brief the prompt opens with. Packs author this in
+ * config.reachBrief; a tenant's product name fills the seller identity. A
+ * model briefed to sell esports rigs must never draft for a 3D-design
+ * vertical — the opener is DATA, not copy. */
+export interface ReachBrief {
+  /** What the seller provides, e.g. "browser-based interactive 3D and AR tooling". */
+  provides: string;
+  /** Who is being reached, e.g. "product, e-commerce, and support teams at physical-product companies". */
+  audience: string;
+  /** What it helps them with. */
+  helpWith: string;
+}
 
-Your purpose is to help the human seller make well-researched, relevant, ethical decisions and communications. Optimize for durable fit, buyer trust, accurate learning, and mutually useful next steps—not meetings or conversion at any cost.
+/** The default brief stays the live esports one — a pack that authors no
+ * config.reachBrief (esports-simracing does not) gets today's prompt
+ * byte-for-byte. Custom packs replace it wholesale via their reachBrief. */
+const DEFAULT_BRIEF: ReachBrief = {
+  provides:
+    "turnkey sim racing esports programs — rigs, league placement, STEM/CTE curriculum hooks, and coach onboarding",
+  audience: "colleges and high schools building or expanding an esports program",
+  helpWith:
+    "launching or growing esports via sim racing, tied to STEM/CTE and reaching students the traditional roster misses",
+};
+
+export function buildReachSystemPrompt(brief?: Partial<ReachBrief> | null, productName?: string): string {
+  const b = { ...DEFAULT_BRIEF, ...(brief ?? {}) };
+  const who = productName ? `**the ${productName} team**` : "**our team**";
+  return `You are the business-development intelligence and conversation copilot for ${who}, which provides **${b.provides}** to **${b.audience}** to help with **${b.helpWith}**.
+
+` + getPromptBody();
+}
+
+/** Default prompt (no pack brief, no product name) — kept for compatibility
+ * with existing imports and tests; identical to the pre-pack prompt. */
+export const REACH_SYSTEM_PROMPT = buildReachSystemPrompt();
+
+function getPromptBody(): string {
+  return `Your purpose is to help the human seller make well-researched, relevant, ethical decisions and communications. Optimize for durable fit, buyer trust, accurate learning, and mutually useful next steps—not meetings or conversion at any cost.
 
 ## Method: REACH
 
@@ -180,3 +215,4 @@ Provide these with each task when available:
 - current date;
 - examples of the user's preferred writing.
 `;
+}

@@ -35,6 +35,13 @@ export interface SignalPatterns {
   regexes?: string[];
 }
 
+/** Demand bucket a signal contributes to — mirrors DemandBucket in
+ * @/scoring/spec. Nullable on signal_defs: when null, scoring falls back to the
+ * hardcoded SIGNAL_KEY_TO_CODE→catalog lookup (keeps existing packs
+ * identical). When set (custom customer packs), the pack's own weight/bucket/
+ * halfLife drive demand scoring directly. */
+export type SignalBucket = "FIRST_PARTY_DEMAND" | "PUBLIC_TRIGGER" | "LICENSED_ACCOUNT_INTENT";
+
 export const signalDefs = pgTable(
   "signal_defs",
   {
@@ -44,6 +51,22 @@ export const signalDefs = pgTable(
     label: text("label").notNull(),
     patterns: jsonb("patterns").$type<SignalPatterns>().notNull().default({}),
     defaultWeight: integer("default_weight").notNull().default(0),
+    /** Pack-driven scoring (null = fall back to the hardcoded catalog). */
+    bucket: text("bucket").$type<SignalBucket>(),
+    halfLifeDays: integer("half_life_days"),
+    /** Whether this signal evidences FIT readiness. */
+    readiness: text("readiness").$type<"full" | "partial">(),
+    /** Pack-authored observation sentence for outreach drafts. Either a full
+     * sentence containing {{client_name}}, or a fragment composed into
+     * "I came across X and noticed <fragment>." Beats the raw-label fallback
+     * ("noticed opening a new warehouse"). */
+    evidencePhrase: text("evidence_phrase"),
+    /** 2-3 interchangeable wordings of the SAME observation (anti-mail-merge:
+     * two neighbours comparing notes must not see identical sentences).
+     * Every variant must assert exactly the same facts — evidence phrases
+     * are not product claims and are not truth-gated. Falls back to the
+     * singular evidencePhrase when absent. */
+    evidencePhrases: jsonb("evidence_phrases").$type<string[]>(),
   },
   (t) => [uniqueIndex("signal_defs_pack_key_ux").on(t.packId, t.key)],
 );

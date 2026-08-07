@@ -13,7 +13,7 @@
  * constructed and never called. A gate that blocks the DB write but still
  * dials out would be worse than no gate at all. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emails, contacts, suppressions, emailConnections } from "@/db/schema";
+import { emails, contacts, suppressions, emailConnections, leads } from "@/db/schema";
 
 const spies = vi.hoisted(() => ({
   update: vi.fn(),
@@ -38,6 +38,7 @@ const queues = vi.hoisted(() => ({
   contacts: [] as unknown[][],
   suppressions: [] as unknown[][],
   emailConnections: [] as unknown[][],
+  leads: [] as unknown[][],
 }));
 
 function nextFor(table: unknown, name: string): unknown[] {
@@ -50,7 +51,9 @@ function nextFor(table: unknown, name: string): unknown[] {
           ? queues.suppressions
           : table === emailConnections
             ? queues.emailConnections
-            : undefined;
+            : table === leads
+              ? queues.leads
+              : undefined;
   if (!queue || queue.length === 0) {
     throw new Error(`test db stub: no queued ${name} result for this select`);
   }
@@ -88,6 +91,10 @@ vi.mock("@/activity/emit", () => ({ emitActivity: spies.emitActivity }));
 
 vi.mock("@/pipeline/steps/shared", () => ({
   getTenant: vi.fn(async () => ({ settings: { dailySendCap: 25 } })),
+  // No config.sequence on the pack → the post-send chain is a no-op, and the
+  // pre-send stop recheck finds nothing to stop on.
+  getPack: vi.fn(async () => ({ id: "pack-1", key: "esports-simracing", config: {} })),
+  sequenceShouldStop: vi.fn(async () => null),
   setLeadStage: spies.setLeadStage,
 }));
 
@@ -145,13 +152,15 @@ function makeJob(): Job {
 }
 
 /** Seeds the FULL happy-path queue (email, contact, sent-today count,
- * connection) — enough for the step to sail all the way through to the
- * provider, used only by the "proceeds on exactly 'true'" case. */
+ * connection, lead row for the pre-send sequence recheck) — enough for the
+ * step to sail all the way through to the provider, used only by the
+ * "proceeds on exactly 'true'" case. */
 function seedHappyPath(): void {
   queues.emails.push([baseEmail], [{ count: 0 }]);
   queues.contacts.push([baseContact]);
   queues.suppressions.push([]);
   queues.emailConnections.push([baseConnection]);
+  queues.leads.push([{ id: "lead-1", schoolId: "school-1" }]);
 }
 
 /** Seeds just enough for the gate to fire: the initial lookup of the email
@@ -167,6 +176,7 @@ beforeEach(() => {
   queues.contacts = [];
   queues.suppressions = [];
   queues.emailConnections = [];
+  queues.leads = [];
   spies.requireEmailProvider.mockReturnValue({ type: "smtp", send: spies.send });
   delete process.env.SENDING_ENABLED;
 });

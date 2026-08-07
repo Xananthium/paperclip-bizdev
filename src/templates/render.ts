@@ -62,6 +62,22 @@ export function textToHtml(text: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${paragraphs.join("")}</div>`;
 }
 
+/** Post-fill punctuation cleanup. Slot values ending in punctuation meeting
+ * template punctuation produce artifacts a human writer never would —
+ * "teams like Vertex Freight Co.." being the live-caught case. Horizontal
+ * whitespace only: paragraph breaks are layout, not prose. Ellipses ("...")
+ * are left alone. */
+export function normalizeSentence(s: string): string {
+  return s
+    .replace(/[ \t]+([.,!?;:])/g, "$1") // no space before punctuation
+    .replace(/\.{4,}/g, "...") // runaway dots → ellipsis
+    .replace(/(?<!\.)\.\.(?!\.)/g, ".") // exactly two dots → one ("Co..")
+    .replace(/([!?])\./g, "$1") // "?." → "?"
+    .replace(/,+\./g, ".") // ",." → "."
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
 export function renderTemplate(input: RenderInput): RenderResult {
   const subjectFill = fill(input.subjectTemplate, input.slots);
   const bodyFill = fill(input.bodyTemplate, input.slots);
@@ -73,11 +89,17 @@ export function renderTemplate(input: RenderInput): RenderResult {
     }
   }
 
+  const subject = normalizeSentence(subjectFill.out);
+  const text = bodyFill.out
+    .split("\n")
+    .map((line) => normalizeSentence(line))
+    .join("\n");
+
   return {
     ok: missing.size === 0,
-    subject: subjectFill.out,
-    text: bodyFill.out,
-    html: textToHtml(bodyFill.out),
+    subject,
+    text,
+    html: textToHtml(text),
     missingSlots: Array.from(missing),
   };
 }
@@ -189,6 +211,34 @@ export const EVIDENCE_RULES: EvidenceRule[] = [
   },
 ];
 
+/** A detected signal as the evidence ladder sees it. `evidencePhrase(s)` and
+ * `weight` come from signal_defs — the live esports pack authors none of
+ * them, so its leads never enter the pack-authored ladder. */
+export interface EvidenceSignal {
+  key: string;
+  label: string;
+  matchedText: string;
+  /** Pack-authored observation sentence/fragment (signal_defs.evidence_phrase). */
+  evidencePhrase?: string | null;
+  /** 2-3 interchangeable wordings of the same observation; the seed picks one
+   * stably per lead (anti-mail-merge). Falls back to evidencePhrase. */
+  evidencePhrases?: string[] | null;
+  /** Scoring weight — used to pick the STRONGEST signal, not DB order. */
+  weight?: number | null;
+  /** Last sighting — REACH annotates evidence age from it. */
+  detectedAt?: Date | string | null;
+}
+
+/** Clip scraped text for quoting: collapse whitespace, cut at a word
+ * boundary, drop trailing punctuation so the quote composes cleanly. */
+function clipQuote(text: string, max = 90): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat.replace(/[.,;:!?]+$/, "");
+  const cut = flat.slice(0, max);
+  const atWord = cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : max);
+  return `${atWord.replace(/[.,;:!?]+$/, "")}…`;
+}
+
 /** Said when nothing was detected. Deliberately admits the limits of what we
  * looked at — claiming to have researched a school we could barely read is
  * the fastest way to get caught out in a reply. */
@@ -209,15 +259,69 @@ const NO_EVIDENCE: ((school: string) => string)[] = [
  * `seed` (the lead id) picks between interchangeable phrasings so a hundred
  * emails do not share one sentence verbatim. Same seed, same sentence —
  * always.
+ *
+ * Ladder: curated rule sentence → pack-authored evidencePhrase on the
+ * strongest (weight-sorted) signal → quoted clipped matchedText → neutral.
+ * The phrase tier keys off signal_defs.evidence_phrase(s), which only new
+ * packs author; the quote/neutral tiers key off the pack-config opt-in
+ * markers (lanes/sequence/productTruth). The live esports pack sets none of
+ * these, so its leads keep today's rule/NO_EVIDENCE output verbatim.
  */
 export function buildEvidenceSentence(
   schoolName: string,
-  breakdown: { key: string; label: string; matchedText: string }[],
+  breakdown: EvidenceSignal[],
   seed = "",
+  packConfig?: unknown,
 ): string {
   const present = new Set(breakdown.map((b) => b.key));
   const rule = EVIDENCE_RULES.find((r) => r.needs.every((k) => present.has(k)));
-  const options = rule ? rule.say : NO_EVIDENCE;
-  const chosen = pickFor(seed, options, "evidence") ?? options[0];
+  if (rule) {
+    const chosen = pickFor(seed, rule.say, "evidence") ?? rule.say[0];
+    return chosen(schoolName);
+  }
+
+  // --- generic ladder: any custom vertical. STRONGEST signal first (by
+  // scoring weight, not DB order), then the best available phrasing:
+  //   1. pack-authored evidencePhrase (full sentence with {{client_name}},
+  //      or a fragment composed into a sentence)
+  //   2. quote of the stored matchedText, clipped at a word boundary
+  //   3. neutral opener — never the raw lowercased label ("I noticed
+  //      opening a new warehouse"). ---
+  const strongest = [...breakdown].sort(
+    (a, b) => (b.weight ?? 0) - (a.weight ?? 0),
+  );
+  for (const sig of strongest) {
+    const options = (sig.evidencePhrases ?? []).map((p) => p.trim()).filter(Boolean);
+    if (sig.evidencePhrase?.trim()) options.push(sig.evidencePhrase.trim());
+    const phrase = seed ? pickFor(seed, options, "evidence") : options[0];
+    if (!phrase) continue;
+    const sentence = phrase.includes("{{client_name}}")
+      ? phrase.replaceAll("{{client_name}}", schoolName)
+      : `I came across ${schoolName} and noticed ${phrase}`;
+    return normalizeSentence(/[.!?]$/.test(sentence) ? sentence : `${sentence}.`);
+  }
+  if (packUsesEvidenceLadder(packConfig)) {
+    const quotable = strongest.find((s) => s.matchedText && s.matchedText.trim().length >= 12);
+    if (quotable) {
+      return normalizeSentence(
+        `I came across ${schoolName} and noticed the mention of "${clipQuote(quotable.matchedText)}" on your site.`,
+      );
+    }
+    return `I came across ${schoolName} recently and wanted to reach out.`;
+  }
+
+  const chosen = pickFor(seed, NO_EVIDENCE, "evidence") ?? NO_EVIDENCE[0];
   return chosen(schoolName);
+}
+
+/** Has this pack opted into the pack-driven outreach features? Keys off
+ * config fields only new packs set (the live esports pack sets none), so the
+ * quote/neutral evidence tiers can never change a legacy pack's drafts. */
+export function packUsesEvidenceLadder(packConfig: unknown): boolean {
+  const c = (packConfig ?? {}) as {
+    lanes?: unknown[];
+    sequence?: unknown;
+    productTruth?: unknown;
+  };
+  return Boolean((c.lanes?.length ?? 0) > 0 || c.sequence || c.productTruth);
 }

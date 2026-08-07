@@ -21,6 +21,12 @@ export interface TenantBranding {
 export interface TenantSettings {
   dailySendCap?: number;
   timezone?: string;
+  /** Contact-title substrings treated as decision-maker evidence in scoring
+   * (FIT_BUYING_ROLE_COVERAGE). Unset = built-in defaults (education +
+   * sponsor roles, unchanged). A pack's config.decisionTitleKeywords seeds
+   * this per tenant so business verticals (VP Ecommerce, Head of Industrial
+   * Design…) score correctly. */
+  decisionTitleKeywords?: string[];
   /** AI adapter id used for tool routing. Default "needle". */
   routingAdapter?: string;
 

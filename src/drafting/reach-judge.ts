@@ -56,7 +56,7 @@ export function evaluateScores(scores: Record<JudgeDimension, number>): JudgeOut
 
 const JUDGE_SYSTEM = `You are a strict outreach-quality judge. You score cold-email drafts against a fixed rubric. You are not the author and you do not rewrite. Do not reward persuasiveness that comes at the cost of truthfulness, respect, or fit-awareness. Score harshly: 4 is rare, 3 is good, 2 is mediocre, 1 is poor, 0 is a violation.`;
 
-function buildJudgePrompt(draft: { subject: string; body: string }, evidence: EvidenceObject[]): string {
+function buildJudgePrompt(draft: { subject: string; body: string }, evidence: EvidenceObject[], audience: string): string {
   const evidenceBlock = evidence.map((e) => `- [${e.id}] ${e.text}`).join("\n");
   return `Score this cold-email draft on 10 dimensions, 0-4 each.
 
@@ -76,7 +76,7 @@ Dimensions:
 6. natural_voice — warm, direct, unhurried; would a busy person read it as written by a person?
 7. autonomy — can the recipient comfortably say no, correct the sender, or ignore it; zero pressure or manufactured urgency?
 8. claim_accuracy — every claim traceable to the evidence above or plainly generic (0 if any fabrication)?
-9. channel_fit — appropriate for a first-touch email to a school administrator?
+9. channel_fit — appropriate for a first-touch email to ${audience}?
 10. length_load — short, low cognitive load, nothing that needs re-reading?
 
 Respond with ONLY a JSON object of integer scores, e.g.:
@@ -86,10 +86,13 @@ Respond with ONLY a JSON object of integer scores, e.g.:
 export async function judgeReachDraft(
   tenant: { id: string; settings: TenantSettings },
   draft: { subject: string; body: string; evidence: EvidenceObject[] },
+  /** The pack's buyer persona (config.reachBrief.judgeAudience). The default
+   * stays the live esports wording so packs without one judge identically. */
+  audience = "a school administrator",
 ): Promise<JudgeResult> {
   const generated = await generateForTenant(tenant, {
     system: JUDGE_SYSTEM,
-    prompt: buildJudgePrompt(draft, draft.evidence),
+    prompt: buildJudgePrompt(draft, draft.evidence, audience),
     // Room for reasoning-model thinking before the score object.
     maxTokens: 4096,
     temperature: 0,

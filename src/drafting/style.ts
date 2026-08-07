@@ -105,9 +105,27 @@ function containsEmoji(text: string): boolean {
   return /\p{Extended_Pictographic}/u.test(text);
 }
 
+/** Pack-appended banned phrases (config.bannedPhrases). The global
+ * BANNED_PHRASES list stays the floor for every vertical — a pack can only
+ * ADD phrases (its own vertical's spam tells), never remove or weaken the
+ * global set. Packs without the key (the live esports pack) contribute
+ * nothing, so linting is byte-identical for them. */
+export function packBannedPhrases(packConfig: unknown): string[] {
+  const raw = (packConfig as { bannedPhrases?: unknown } | null)?.bannedPhrases;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((p): p is string => typeof p === "string" && p.trim() !== "")
+    .map((p) => p.trim().toLowerCase());
+}
+
 /** Lint the model-authored parts of a draft against the humanity contract.
- * `body` must be greeting-free and footer-free. */
-export function lintDraft(subject: string, body: string): LintResult {
+ * `body` must be greeting-free and footer-free. `extraBannedPhrases` lets the
+ * active pack append (never replace) banned phrases — see packBannedPhrases. */
+export function lintDraft(
+  subject: string,
+  body: string,
+  extraBannedPhrases: readonly string[] = [],
+): LintResult {
   const violations: string[] = [];
   const lowerBody = body.toLowerCase();
   const lowerSubject = subject.toLowerCase();
@@ -154,8 +172,8 @@ export function lintDraft(subject: string, body: string): LintResult {
   if (body.includes("!")) violations.push("body_exclamation");
   if (containsEmoji(body)) violations.push("body_emoji");
 
-  // --- banned phrases (subject + body) ---
-  for (const phrase of BANNED_PHRASES) {
+  // --- banned phrases (subject + body): global floor + pack appends ---
+  for (const phrase of [...BANNED_PHRASES, ...extraBannedPhrases]) {
     if (lowerBody.includes(phrase) || lowerSubject.includes(phrase)) {
       violations.push(`banned_phrase: ${phrase}`);
     }

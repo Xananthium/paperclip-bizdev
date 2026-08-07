@@ -138,6 +138,36 @@ describe("buildEvidenceObjects", () => {
     const [signal] = buildEvidenceObjects(input).filter((e) => e.kind === "signal");
     expect(signal.text).not.toContain("observed");
   });
+
+  it("injects only product-truth-approved claims as product_fact evidence", () => {
+    const pack = {
+      config: {
+        productTruth: {
+          claims: [
+            { id: "pt_001", status: "approved_public_fact", text: "Runs in any modern browser." },
+            { id: "pt_002", status: "needs_substantiation", text: "10x ROI for every customer." },
+            {
+              id: "pt_003",
+              status: "approved_public_fact",
+              text: "Discovery-only fact.",
+              safeFor: ["discovery"],
+            },
+          ],
+        },
+      },
+    };
+    const evidence = buildEvidenceObjects(inputs({ pack }));
+    const claims = evidence.filter((e) => e.kind === "product_fact");
+    expect(claims.map((c) => c.id)).toEqual(["claim_pt_001"]);
+    expect(claims[0].text).toBe("Runs in any modern browser.");
+  });
+
+  it("injects no product facts when the pack has no productTruth (the live esports pack)", () => {
+    const noPack = buildEvidenceObjects(inputs());
+    const emptyConfig = buildEvidenceObjects(inputs({ pack: { config: {} } }));
+    expect(noPack.some((e) => e.kind === "product_fact")).toBe(false);
+    expect(emptyConfig.some((e) => e.kind === "product_fact")).toBe(false);
+  });
 });
 
 describe("produceReachDraft", () => {
@@ -283,7 +313,7 @@ describe("draft-email REACH integration (structural)", () => {
   });
 
   it("keeps the template path and records the fallback reason", () => {
-    expect(SOURCE).toContain("const templateKey = hasEsports");
+    expect(SOURCE).toContain("templateKey = hasEsports");
     expect(SOURCE).toContain("reachFallback");
   });
 });

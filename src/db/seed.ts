@@ -139,7 +139,21 @@ async function main() {
         slug: "dxd-sales",
         name: "DXD Sales",
         branding: { productName: "Paperclip" },
-        settings: { dailySendCap: 25, minLeadScoreToDraft: 30, routingAdapter: "needle" },
+        settings: {
+          dailySendCap: 25,
+          minLeadScoreToDraft: 30,
+          routingAdapter: "needle",
+          // Pack-authored buyer map → scoring recognizes the vertical's own
+          // decision-maker titles (unset = the built-in defaults).
+          ...((packFile.config as { decisionTitleKeywords?: string[] })
+            .decisionTitleKeywords?.length
+            ? {
+                decisionTitleKeywords: (
+                  packFile.config as { decisionTitleKeywords: string[] }
+                ).decisionTitleKeywords,
+              }
+            : {}),
+        },
       })
       .returning();
     console.log(`[seed] created tenant ${tenant.slug}`);

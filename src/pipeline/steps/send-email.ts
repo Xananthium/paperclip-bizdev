@@ -15,7 +15,9 @@ import { requireEmailProvider } from "@/adapters/email/registry";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { isSendingEnabled } from "@/env";
-import { getTenant, setLeadStage } from "./shared";
+import { nextEmailStep, nextStepRunAfter, packSequence, sequenceStepDef } from "@/pipeline/sequence";
+import { getPack, getTenant, sequenceShouldStop, setLeadStage } from "./shared";
+import { leads } from "@/db/schema";
 
 export async function sendEmailStep(job: Job): Promise<void> {
   const emailId = String(job.payload.emailId ?? "");
@@ -104,6 +106,30 @@ export async function sendEmailStep(job: Job): Promise<void> {
     return;
   }
 
+  // Recheck authoritative events immediately before sending (the spec's
+  // pre-touch rule): a reply or stage change since approval cancels the
+  // send instead of talking over the prospect. Runs AFTER every existing
+  // gate (kill switch → approved → confidence → suppression → cap →
+  // connection) so nothing above it changes behavior.
+  const [leadRow] = await db.select().from(leads).where(eq(leads.id, email.leadId));
+  if (leadRow) {
+    const stopReason = await sequenceShouldStop(job.tenantId, email.leadId, leadRow.schoolId);
+    if (stopReason) {
+      await db
+        .update(emails)
+        .set({ status: "cancelled", lastError: `sequence stopped (${stopReason})` })
+        .where(eq(emails.id, email.id));
+      console.log(`[send_email] ${emailId}: sequence stopped (${stopReason}), cancelled`);
+      await emitActivity(
+        job.tenantId,
+        "email_sent",
+        `Send to ${contact.name ?? contact.email} cancelled — ${stopReason.replaceAll("_", " ")}`,
+        { leadId: email.leadId, meta: { cancelled: true, stopReason, step: email.sequenceStep } },
+      );
+      return;
+    }
+  }
+
   const baseUrl = process.env.APP_BASE_URL ?? "http://localhost:3200";
   const pixel = `<img src="${baseUrl}/api/t/open/${email.trackingToken}" width="1" height="1" alt="" style="display:none"/>`;
   const htmlWithPixel = email.bodyHtml.includes("</div>")
@@ -146,4 +172,46 @@ export async function sendEmailStep(job: Job): Promise<void> {
     leadId: email.leadId,
     meta: { subject: email.subject },
   });
+
+  // Chain the next sequence step (packs with config.sequence only — the
+  // live esports pack has none, so this whole block is a no-op there). The
+  // next draft job is scheduled at the sequence's day offset, weekend-
+  // rolled; it re-checks stops at draft time and lands in pending_approval
+  // like any other draft — the chain never sends anything on its own.
+  const pack = await getPack();
+  const seq = packSequence(pack.config);
+  // Only pipeline drafts (template/reach) advance the cadence — a one-off
+  // composed or hand-written email must never kick off the 13-day chain.
+  if (seq && leadRow && email.draftSource !== "manual") {
+    const sentStepDef = sequenceStepDef(seq, email.sequenceStep);
+    const upcoming = nextEmailStep(seq, email.sequenceStep);
+    if (sentStepDef && upcoming) {
+      const runAfter = nextStepRunAfter(
+        new Date(),
+        sentStepDef.day,
+        upcoming.next.day,
+        seq.businessDaysOnly ?? true,
+      );
+      await enqueueJob(
+        job.tenantId,
+        "draft_email",
+        { schoolId: leadRow.schoolId, step: upcoming.next.step },
+        { dedupeKey: `draft_email:${leadRow.schoolId}:step${upcoming.next.step}`, runAfter },
+      );
+      // Surface the manual (LinkedIn) steps between the two emails as
+      // activity-feed tasks — done by a human or not at all, never automated.
+      for (const manual of upcoming.manualBetween) {
+        if (!manual.note) continue;
+        await emitActivity(
+          job.tenantId,
+          "pipeline_kicked",
+          `Manual step ${manual.step} (day ${manual.day}) for ${contact.name ?? contact.email}: ${manual.note}`,
+          { leadId: email.leadId, meta: { step: manual.step, channel: manual.channel } },
+        );
+      }
+      console.log(
+        `[send_email] next sequence step ${upcoming.next.step} queued for ${runAfter.toISOString()}`,
+      );
+    }
+  }
 }

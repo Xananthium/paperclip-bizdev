@@ -5,6 +5,7 @@ import {
   timestamp,
   jsonb,
   index,
+  integer,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { tenants } from "./core";
@@ -73,6 +74,9 @@ export const emails = pgTable(
     providerThreadId: text("provider_thread_id"),
     messageIdHeader: text("message_id_header"),
     trackingToken: text("tracking_token").notNull().unique(),
+    /** Which sequence step (1-indexed, email steps only run through here)
+     * this draft belongs to. Packs without a config.sequence stay at 1. */
+    sequenceStep: integer("sequence_step").notNull().default(1),
     lastError: text("last_error"),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     openedAt: timestamp("opened_at", { withTimezone: true }),
