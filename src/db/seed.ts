@@ -16,6 +16,7 @@ import {
   industryPacks,
   signalDefs,
   emailTemplates,
+  type SignalBucket,
 } from "./schema";
 import { hashPassword } from "../auth/password";
 
@@ -29,13 +30,56 @@ interface PackFile {
     label: string;
     defaultWeight: number;
     patterns: Record<string, unknown>;
+    /** Optional pack-driven scoring. `strength` is a shorthand hand-authors
+     * can use; explicit bucket/halfLifeDays/readiness override it. When none
+     * are present the signal falls back to the hardcoded catalog (so the
+     * esports pack is unchanged). */
+    strength?: SignalStrength;
+    bucket?: SignalBucket;
+    halfLifeDays?: number;
+    readiness?: "full" | "partial";
+    evidencePhrase?: string;
+    evidencePhrases?: string[];
   }[];
   templates: {
     key: string;
+    /** Interchangeable wording of the same key; routing picks per lead. */
+    variant?: number;
     requiredSlots: string[];
     subjectTemplate: string;
     bodyTemplate: string;
   }[];
+}
+
+type SignalStrength = "strong" | "trigger" | "weak";
+
+/** Maps a simple strength choice onto the existing bucket model (caps
+ * unchanged). Single source of truth for hand-authored packs. */
+const STRENGTH_TO_SCORING: Record<
+  SignalStrength,
+  { bucket: SignalBucket; weight: number; halfLifeDays: number; readiness: "full" | "partial" | null }
+> = {
+  strong: { bucket: "FIRST_PARTY_DEMAND", weight: 15, halfLifeDays: 30, readiness: "full" },
+  trigger: { bucket: "PUBLIC_TRIGGER", weight: 12, halfLifeDays: 45, readiness: "partial" },
+  weak: { bucket: "LICENSED_ACCOUNT_INTENT", weight: 5, halfLifeDays: 21, readiness: null },
+};
+
+/** Resolve a signal's scoring fields: explicit > strength shorthand > null
+ * (null bucket = catalog fallback in the scoring engine). */
+function resolveScoring(s: PackFile["signals"][number]): {
+  bucket: SignalBucket | null;
+  weight: number;
+  halfLifeDays: number | null;
+  readiness: "full" | "partial" | null;
+} {
+  const base = s.strength ? STRENGTH_TO_SCORING[s.strength] : null;
+  const bucket = s.bucket ?? base?.bucket ?? null;
+  return {
+    bucket,
+    weight: bucket ? (s.defaultWeight || base?.weight || 0) : s.defaultWeight,
+    halfLifeDays: s.halfLifeDays ?? base?.halfLifeDays ?? null,
+    readiness: s.readiness ?? base?.readiness ?? null,
+  };
 }
 
 async function main() {
@@ -64,6 +108,16 @@ async function main() {
       })
       .returning();
     console.log(`[seed] created pack ${pack.key}`);
+  } else if (pack.version !== packFile.version) {
+    // A version bump in the pack file is the author saying "existing installs
+    // must pick this up" — config is replaced wholesale (it is pack-authored
+    // truth; tenant overrides live in tenants.settings, never in here).
+    [pack] = await db
+      .update(industryPacks)
+      .set({ name: packFile.name, version: packFile.version, config: packFile.config })
+      .where(eq(industryPacks.id, pack.id))
+      .returning();
+    console.log(`[seed] updated pack ${pack.key} to version ${pack.version}`);
   }
 
   for (const s of packFile.signals) {
@@ -72,13 +126,29 @@ async function main() {
       .from(signalDefs)
       .where(and(eq(signalDefs.packId, pack.id), eq(signalDefs.key, s.key)));
     if (existing.length === 0) {
+      const scoring = resolveScoring(s);
       await db.insert(signalDefs).values({
         packId: pack.id,
         key: s.key,
         label: s.label,
         patterns: s.patterns,
-        defaultWeight: s.defaultWeight,
+        defaultWeight: scoring.weight,
+        bucket: scoring.bucket,
+        halfLifeDays: scoring.halfLifeDays,
+        readiness: scoring.readiness,
+        evidencePhrase: s.evidencePhrase ?? null,
+        evidencePhrases: s.evidencePhrases ?? null,
       });
+    } else if (s.evidencePhrase || s.evidencePhrases) {
+      // Existing installs pick up newly authored phrases on re-seed
+      // (additive, never clears a phrase already in the DB).
+      await db
+        .update(signalDefs)
+        .set({
+          ...(s.evidencePhrase ? { evidencePhrase: s.evidencePhrase } : {}),
+          ...(s.evidencePhrases ? { evidencePhrases: s.evidencePhrases } : {}),
+        })
+        .where(eq(signalDefs.id, existing[0].id));
     }
   }
 
@@ -95,6 +165,7 @@ async function main() {
         and(
           eq(emailTemplates.packId, pack.id),
           eq(emailTemplates.key, t.key),
+          eq(emailTemplates.variant, t.variant ?? 0),
           isNull(emailTemplates.tenantId),
         ),
       );
@@ -102,6 +173,7 @@ async function main() {
       await db.insert(emailTemplates).values({
         packId: pack.id,
         key: t.key,
+        variant: t.variant ?? 0,
         subjectTemplate: t.subjectTemplate,
         bodyTemplate: t.bodyTemplate,
         requiredSlots: t.requiredSlots,

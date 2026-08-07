@@ -22,7 +22,11 @@ export type ProductKind =
   | "service"
   | "championship"
   | "accessory"
-  | "discount";
+  | "discount"
+  // Discnxt merchant SKUs (blueprint §4)
+  | "website"
+  | "store"
+  | "addendum";
 
 export const PRODUCT_KINDS: ProductKind[] = [
   "sim_bundle",
@@ -31,6 +35,9 @@ export const PRODUCT_KINDS: ProductKind[] = [
   "championship",
   "accessory",
   "discount",
+  "website",
+  "store",
+  "addendum",
 ];
 
 /** The tenant's sellable catalog — for crm-demo, the Init Esports school &
@@ -57,6 +64,9 @@ export const products = pgTable(
         "championship",
         "accessory",
         "discount",
+        "website",
+        "store",
+        "addendum",
       ],
     }).notNull(),
     /** List price in cents. 0 means "quoted case by case" — pair it with a
@@ -103,6 +113,9 @@ export const dealLineItems = pgTable(
         "championship",
         "accessory",
         "discount",
+        "website",
+        "store",
+        "addendum",
       ],
     }).notNull(),
     quantity: integer("quantity").notNull().default(1),
