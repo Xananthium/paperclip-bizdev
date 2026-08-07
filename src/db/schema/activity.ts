@@ -33,6 +33,9 @@ export type ActivityType =
   | "school_disqualified"
   /** A human vetoed one piece of evidence — excluded from scoring + REACH. */
   | "signal_invalidated"
+  /** A public inbound form created or refreshed an account (teardown/contact
+   * request) — carries the 24h due target in meta. */
+  | "inbound_received"
   | "draft_created"
   | "email_sent"
   | "email_opened"
