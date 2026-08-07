@@ -11,6 +11,7 @@ import {
   signalDefs,
   signals,
   tenants,
+  signalVisible,
 } from "@/db/schema";
 import { withOwner } from "@/auth/api";
 import { produceReachDraft } from "@/drafting/reach-draft";
@@ -87,7 +88,7 @@ export const POST = withOwner(async (_req, auth, params) => {
     })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(and(eq(signals.schoolId, row.school.id), isNull(signals.invalidatedAt)));
+    .where(and(eq(signals.schoolId, row.school.id), signalVisible()));
 
   const [connection] = await db
     .select()

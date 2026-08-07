@@ -3,7 +3,7 @@ import { redirect, notFound } from "next/navigation";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
+import {   signalVisible, leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
 import { NoteForm } from "../../_components/NoteForm";
 import { StageSelect } from "../../_components/StageSelect";
@@ -47,7 +47,7 @@ export default async function LeadDetailPage({
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(and(eq(signals.schoolId, lead.schoolId), isNull(signals.invalidatedAt))),
+      .where(and(eq(signals.schoolId, lead.schoolId), signalVisible())),
     db.select().from(emails).where(eq(emails.leadId, lead.id)).orderBy(desc(emails.createdAt)),
     db.select().from(notes).where(eq(notes.leadId, lead.id)).orderBy(desc(notes.createdAt)),
     db

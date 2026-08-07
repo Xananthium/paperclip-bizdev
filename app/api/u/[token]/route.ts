@@ -2,8 +2,9 @@
  * the suppression; POST (RFC 8058 List-Unsubscribe-Post) records silently. */
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { emails, contacts, suppressions } from "@/db/schema";
+import { emails, contacts } from "@/db/schema";
 import { emitActivity } from "@/activity/emit";
+import { suppressAndCancel } from "@/email/suppress";
 
 async function suppress(token: string): Promise<boolean> {
   const [email] = await db
@@ -16,16 +17,17 @@ async function suppress(token: string): Promise<boolean> {
     .from(contacts)
     .where(eq(contacts.id, email.contactId));
   if (!contact?.email) return false;
-  await db
-    .insert(suppressions)
-    .values({
-      tenantId: email.tenantId,
-      email: contact.email.toLowerCase(),
-      reason: "unsubscribe",
-    })
-    .onConflictDoNothing();
+  // Immediate semantics: records the suppression AND cancels every
+  // not-yet-sent email to this address, audited.
+  const cancelled = await suppressAndCancel({
+    tenantId: email.tenantId,
+    email: contact.email,
+    reason: "unsubscribe",
+    source: "unsubscribe_link",
+  });
   await emitActivity(email.tenantId, "unsubscribed", `Unsubscribed: ${contact.email}`, {
     leadId: email.leadId,
+    meta: cancelled > 0 ? { cancelledPending: cancelled } : {},
   });
   return true;
 }

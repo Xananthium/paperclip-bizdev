@@ -24,6 +24,7 @@ import {
   suppressions,
   eventSponsors,
   raceEvents,
+  signalVisible,
 } from "@/db/schema";
 import type { AccountType } from "@/db/schema/schools";
 import {
@@ -505,7 +506,7 @@ export async function scoreSchool(tenantId: string, schoolId: string): Promise<E
       })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(and(eq(signals.schoolId, schoolId), isNull(signals.invalidatedAt))),
+      .where(and(eq(signals.schoolId, schoolId), signalVisible())),
     db
       .select()
       .from(contacts)

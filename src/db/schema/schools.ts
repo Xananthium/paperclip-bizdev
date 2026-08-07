@@ -9,6 +9,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { and, gt, isNull, or } from "drizzle-orm";
 import { tenants, users } from "./core";
 import { signalDefs } from "./packs";
 import type { Explanation } from "@/scoring/spec";
@@ -219,12 +220,37 @@ export const signals = pgTable(
      * is kept (not deleted) so re-detection can't resurrect it via the
      * unique index. */
     invalidatedAt: timestamp("invalidated_at", { withTimezone: true }),
+    /** Evidence provenance (blueprint §6.3): what kind of statement this is.
+     * Crawler-detected signals are `fact` (observed on the live site);
+     * inbound-form claims are `reported_claim` (the submitter said so — never
+     * upgraded to fact without verification); `inference` is a derived
+     * hypothesis; `unknown` is a placeholder awaiting classification. */
+    evidenceType: text("evidence_type", {
+      enum: ["fact", "reported_claim", "inference", "unknown"],
+    })
+      .notNull()
+      .default("fact"),
+    /** Hard expiry: past this instant the evidence is invisible to scoring,
+     * summaries, and drafts (same consumers that honor invalidatedAt) until
+     * re-verified by a fresh crawl. Null = ages by decay only. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
   },
   (t) => [
     index("signals_school_ix").on(t.schoolId),
     uniqueIndex("signals_school_def_url_ux").on(t.schoolId, t.signalDefId, t.sourceUrl),
   ],
 );
+
+/** The ONE visibility rule for evidence: not human-vetoed AND not past its
+ * hard expiry. Every consumer (scoring, summaries, REACH, previews, batch
+ * composer, insights) must use this instead of a bare invalidatedAt check so
+ * score and drafts can never disagree about what evidence exists. */
+export function signalVisible(now: Date = new Date()) {
+  return and(
+    isNull(signals.invalidatedAt),
+    or(isNull(signals.expiresAt), gt(signals.expiresAt, now)),
+  );
+}
 
 export const contacts = pgTable(
   "contacts",

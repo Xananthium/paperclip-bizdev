@@ -112,6 +112,16 @@ export const suppressions = pgTable(
     tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
     email: text("email").notNull(),
     reason: text("reason", { enum: ["unsubscribe", "bounce", "manual"] }).notNull(),
+    /** Suppression scope (blueprint §6.4): what the entry silences. `email`
+     * (default, today's behavior) blocks the one address; `domain` blocks
+     * every address at it. Channel scopes arrive with those channels. */
+    scope: text("scope", { enum: ["email", "domain"] }).notNull().default("email"),
+    /** Where the suppression came from (free text: "unsubscribe_link",
+     * "reply_opt_out", "hard_bounce", "manual", "inbound_form"). */
+    source: text("source"),
+    /** Optional end of a timed restriction (e.g. wrong_timing snooze). Null =
+     * permanent — the default, and the only value CAN-SPAM opt-outs may use. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("suppressions_tenant_email_ux").on(t.tenantId, t.email)],

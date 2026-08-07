@@ -4,9 +4,10 @@
  * "replied". Bounce-ish senders (mailer-daemon) create suppressions. */
 import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db/client";
-import { emailConnections, emails, emailEvents, leads, suppressions, contacts, tenants } from "@/db/schema";
+import { emailConnections, emails, emailEvents, leads, contacts, tenants } from "@/db/schema";
 import { requireEmailProvider } from "@/adapters/email/registry";
 import { emitActivity } from "@/activity/emit";
+import { suppressAndCancel } from "@/email/suppress";
 import { enqueueJob } from "@/worker/queue";
 import { classifyReplySentiment } from "@/engagement/reply-sentiment";
 
@@ -55,14 +56,12 @@ export async function pollRepliesOnce(): Promise<void> {
             .from(contacts)
             .where(eq(contacts.id, sent.contactId));
           if (contact?.email) {
-            await db
-              .insert(suppressions)
-              .values({
-                tenantId: conn.tenantId,
-                email: contact.email.toLowerCase(),
-                reason: "bounce",
-              })
-              .onConflictDoNothing();
+            await suppressAndCancel({
+              tenantId: conn.tenantId,
+              email: contact.email,
+              reason: "bounce",
+              source: "hard_bounce",
+            });
           }
           await db.insert(emailEvents).values({
             emailId: sent.id,
@@ -98,14 +97,12 @@ export async function pollRepliesOnce(): Promise<void> {
               .from(contacts)
               .where(eq(contacts.id, sent.contactId));
             if (contact?.email) {
-              await db
-                .insert(suppressions)
-                .values({
-                  tenantId: conn.tenantId,
-                  email: contact.email.toLowerCase(),
-                  reason: "unsubscribe",
-                })
-                .onConflictDoNothing();
+              await suppressAndCancel({
+                tenantId: conn.tenantId,
+                email: contact.email,
+                reason: "unsubscribe",
+                source: "reply_opt_out",
+              });
             }
           }
           await db

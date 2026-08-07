@@ -14,6 +14,7 @@ import {
   signals,
   signalDefs,
   tenants,
+  signalVisible,
 } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { renderTemplate } from "@/templates/render";
@@ -160,7 +161,7 @@ export const POST = withAuth(async (req, auth) => {
       .select({ key: signalDefs.key, label: signalDefs.label, matchedText: signals.matchedText })
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-      .where(and(eq(signals.schoolId, school.id), isNull(signals.invalidatedAt)));
+      .where(and(eq(signals.schoolId, school.id), signalVisible()));
 
     const trackingToken = randomBytes(16).toString("base64url");
     const rendered = renderTemplate({

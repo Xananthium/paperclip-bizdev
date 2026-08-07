@@ -12,6 +12,7 @@ import {
   signals,
   signalDefs,
   tenants,
+  signalVisible,
 } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { renderTemplate } from "@/templates/render";
@@ -112,7 +113,7 @@ export const PATCH = withAuth(async (req, auth, params) => {
     .select({ key: signalDefs.key, label: signalDefs.label, matchedText: signals.matchedText })
     .from(signals)
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
-    .where(and(eq(signals.schoolId, row.school.id), isNull(signals.invalidatedAt)));
+    .where(and(eq(signals.schoolId, row.school.id), signalVisible()));
 
   const [connection] = await db
     .select()

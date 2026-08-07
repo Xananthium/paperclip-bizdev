@@ -11,6 +11,7 @@ import {
   emails,
   suppressions,
   type LeadStage,
+  signalVisible,
 } from "@/db/schema";
 
 export async function getSchool(schoolId: string) {
@@ -158,7 +159,7 @@ export async function getDetectedSignals(schoolId: string): Promise<DetectedSign
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
     // Vetoed evidence is invisible everywhere: summaries and drafts must
     // agree with scoring about what evidence exists.
-    .where(and(eq(signals.schoolId, schoolId), isNull(signals.invalidatedAt)));
+    .where(and(eq(signals.schoolId, schoolId), signalVisible()));
 }
 
 export async function ensureLead(tenantId: string, schoolId: string) {

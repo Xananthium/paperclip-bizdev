@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { deals, emails, leads, schools, signalDefs, signals } from "@/db/schema";
+import {   signalVisible, deals, emails, leads, schools, signalDefs, signals } from "@/db/schema";
 import { tierForScore } from "@/scoring/spec";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +63,7 @@ export default async function InsightsPage() {
       .from(signals)
       .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
       .innerJoin(schools, eq(signals.schoolId, schools.id))
-      .where(and(eq(schools.tenantId, tenantId), isNull(signals.invalidatedAt))),
+      .where(and(eq(schools.tenantId, tenantId), signalVisible())),
     db
       .select({
         leadId: emails.leadId,
