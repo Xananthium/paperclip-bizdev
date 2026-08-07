@@ -19,6 +19,9 @@ import { buildSlots } from "@/templates/slots";
 import { pickFor } from "@/templates/variants";
 import { emitActivity } from "@/activity/emit";
 import { meetsDraftThreshold, normalizeThreshold } from "@/scoring/threshold";
+import { computePriority, governanceOf, researchGateMissing, routeFor } from "@/scoring/priority";
+import { isExplanation } from "@/scoring/breakdown-compat";
+import { productTruthOf } from "@/templates/product-truth";
 import { packSequence, sequenceStepDef } from "@/pipeline/sequence";
 import type { Job } from "@/worker/queue";
 import {
@@ -169,6 +172,56 @@ export async function draftEmailStep(job: Job): Promise<void> {
         { schoolId: school.id, leadId: lead.id, meta: { score: lead.score, threshold } },
       );
       return;
+    }
+  }
+
+  // Governance routing + minimum research gate (blueprint §7.3/§7.4) — both
+  // OPT-IN via pack config.governance, so lane-less packs (the live esports
+  // vertical) skip this block entirely. Step 1 only: mid-sequence leads are
+  // governed by sequenceShouldStop, not re-triage.
+  const governance = governanceOf(pack.config);
+  if (step === 1 && governance) {
+    const explanation = isExplanation(lead.scoreBreakdown) ? lead.scoreBreakdown : null;
+    const roleVerified = Boolean(contact.title?.trim());
+    const priority = computePriority({
+      explanation,
+      detected: detectedSignals,
+      lane,
+      roleVerified,
+      disqualified: Boolean(school.disqualifiedAt),
+    });
+    const route = routeFor(governance, priority.total);
+    if (route === "no_outbound" || route === "nurture_trigger_only") {
+      console.log(
+        `[draft_email] ${school.name}: priority ${priority.total} routed ${route}, not drafting`,
+      );
+      await emitActivity(
+        job.tenantId,
+        "lead_scored",
+        `${school.name} routed ${route.replaceAll("_", " ")} (priority ${priority.total}/32) — not drafted`,
+        { schoolId: school.id, leadId: lead.id, meta: { priority: priority.total, route, axes: priority.axes } },
+      );
+      return;
+    }
+    if (governance.minResearchGate) {
+      const missing = researchGateMissing({
+        detected: detectedSignals,
+        roleVerified,
+        lane,
+        hasProductTruth: Boolean(productTruthOf(pack.config)),
+      });
+      if (missing.length > 0) {
+        console.log(
+          `[draft_email] ${school.name}: research gate missing ${missing.join(",")}, not drafting`,
+        );
+        await emitActivity(
+          job.tenantId,
+          "lead_scored",
+          `${school.name} failed the minimum-research gate (${missing.join(", ").replaceAll("_", " ")}) — not drafted`,
+          { schoolId: school.id, leadId: lead.id, meta: { researchGateMissing: missing } },
+        );
+        return;
+      }
     }
   }
 
