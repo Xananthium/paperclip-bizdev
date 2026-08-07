@@ -1,0 +1,94 @@
+# Pursenda self-host bundle. An operator runs `docker compose up -d` and gets
+# their own always-on instance. Everything instance-specific lives in .env —
+# the image is identical for every customer (white-label by env, not rebuild).
+#
+# A generated per-customer bundle is a copy of this folder: this file
+# (unchanged), a filled-in .env, and packs/<PACK_KEY>.json.
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pursenda}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pursenda}
+      POSTGRES_DB: ${POSTGRES_DB:-pursenda}
+    volumes:
+      # PG 18+ convention: mount one level up; data lives in a versioned subdir.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pursenda}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    image: ${PURSENDA_IMAGE:-pursenda:local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      RUN_ROLE: web
+      DATABASE_URL: postgres://${POSTGRES_USER:-pursenda}:${POSTGRES_PASSWORD:-pursenda}@db:5432/${POSTGRES_DB:-pursenda}
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY}
+      # Optional needle tool-router (empty = deterministic fallback).
+      NEEDLE_SERVICE_URL: ${NEEDLE_SERVICE_URL:-}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3200}
+      NEXT_PUBLIC_PRODUCT_NAME: ${PRODUCT_NAME:-CRM}
+      TENANT_SLUG: ${TENANT_SLUG:-pursenda}
+      TENANT_NAME: ${TENANT_NAME:-Pursenda}
+      BRAND_PRIMARY_COLOR: ${BRAND_PRIMARY_COLOR:-}
+      BRAND_SECONDARY_COLOR: ${BRAND_SECONDARY_COLOR:-}
+      BRAND_LOGO: ${BRAND_LOGO:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      OWNER_NAME: ${OWNER_NAME:-}
+      PACK_KEY: ${PACK_KEY:-esports-simracing}
+      PACKS_DIR: /app/packs
+      # Kill switch: sends leave the box only when literally "true".
+      SENDING_ENABLED: ${SENDING_ENABLED:-false}
+      # OAuth mailbox providers (optional; SMTP works without them).
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+      # Self-hosters pointing at an internal relay/model set this to 1.
+      ALLOW_PRIVATE_EGRESS: ${ALLOW_PRIVATE_EGRESS:-}
+      # SECURITY: unauthenticated auto-login is OFF unless the operator
+      # explicitly sets DEMO_AUTO_LOGIN_EMAIL for a short-lived demo.
+      DEMO_AUTO_LOGIN_EMAIL: ${DEMO_AUTO_LOGIN_EMAIL:-}
+    volumes:
+      # Customer's custom pack(s) mounted in — no image rebuild needed.
+      - ./packs:/app/packs:ro
+    ports:
+      - "${WEB_PORT:-3200}:3200"
+
+  worker:
+    image: ${PURSENDA_IMAGE:-pursenda:local}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      RUN_ROLE: worker
+      DATABASE_URL: postgres://${POSTGRES_USER:-pursenda}:${POSTGRES_PASSWORD:-pursenda}@db:5432/${POSTGRES_DB:-pursenda}
+      CREDENTIALS_KEY: ${CREDENTIALS_KEY}
+      NEEDLE_SERVICE_URL: ${NEEDLE_SERVICE_URL:-}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3200}
+      PACK_KEY: ${PACK_KEY:-esports-simracing}
+      PACKS_DIR: /app/packs
+      SENDING_ENABLED: ${SENDING_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+      ALLOW_PRIVATE_EGRESS: ${ALLOW_PRIVATE_EGRESS:-}
+    volumes:
+      - ./packs:/app/packs:ro
+    command: ["pnpm", "worker"]
+
+volumes:
+  db-data:

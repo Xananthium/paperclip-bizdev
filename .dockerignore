@@ -1,0 +1,10 @@
+node_modules
+.next
+.pgdata
+.data
+.git
+*.log
+.env
+deploy/docker/.env
+tsconfig.tsbuildinfo
+.DS_Store

@@ -127,18 +127,38 @@ async function main() {
     }
   }
 
-  // --- first tenant + owner ---
+  // --- first tenant + owner (env-driven for white-label bundles) ---
+  // Unset env = today's dxd-sales defaults exactly; a Docker bundle sets
+  // these per customer so the SAME image is every instance.
+  const TENANT_SLUG = process.env.TENANT_SLUG ?? "dxd-sales";
+  const TENANT_NAME = process.env.TENANT_NAME ?? "DXD Sales";
+  const PRODUCT_NAME = process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Paperclip";
+  const PRIMARY_COLOR = process.env.BRAND_PRIMARY_COLOR;
+  const SECONDARY_COLOR = process.env.BRAND_SECONDARY_COLOR;
+  const LOGO = process.env.BRAND_LOGO; // data: URI or URL; optional
   let [tenant] = await db
     .select()
     .from(tenants)
-    .where(eq(tenants.slug, "dxd-sales"));
+    .where(eq(tenants.slug, TENANT_SLUG));
   if (!tenant) {
     [tenant] = await db
       .insert(tenants)
       .values({
-        slug: "dxd-sales",
-        name: "DXD Sales",
-        branding: { productName: "Paperclip" },
+        slug: TENANT_SLUG,
+        name: TENANT_NAME,
+        branding: {
+          productName: PRODUCT_NAME,
+          ...(PRIMARY_COLOR ? { primaryColor: PRIMARY_COLOR } : {}),
+          ...(LOGO ? { logoUrl: LOGO } : {}),
+          ...(PRIMARY_COLOR || SECONDARY_COLOR
+            ? {
+                theme: {
+                  ...(PRIMARY_COLOR ? { primary: PRIMARY_COLOR } : {}),
+                  ...(SECONDARY_COLOR ? { secondary: SECONDARY_COLOR } : {}),
+                },
+              }
+            : {}),
+        },
         settings: {
           dailySendCap: 25,
           minLeadScoreToDraft: 30,
@@ -159,15 +179,18 @@ async function main() {
     console.log(`[seed] created tenant ${tenant.slug}`);
   }
 
-  const ownerEmail = "owner@dxd-sales.local";
+  const ownerEmail = process.env.OWNER_EMAIL ?? "owner@dxd-sales.local";
   let [owner] = await db.select().from(users).where(eq(users.email, ownerEmail));
   if (!owner) {
-    const password = randomBytes(9).toString("base64url");
+    // OWNER_PASSWORD lets a generated bundle set a known credential (written
+    // into the customer's .env + RUN-ME) instead of burying a random one in
+    // docker logs. Absent → random, printed once.
+    const password = process.env.OWNER_PASSWORD || randomBytes(9).toString("base64url");
     [owner] = await db
       .insert(users)
       .values({
         email: ownerEmail,
-        name: "Mal",
+        name: process.env.OWNER_NAME || "Mal",
         passwordHash: await hashPassword(password),
       })
       .returning();
@@ -176,7 +199,11 @@ async function main() {
       .values({ userId: owner.id, tenantId: tenant.id, role: "owner" });
     console.log(`[seed] created owner user:`);
     console.log(`  email:    ${ownerEmail}`);
-    console.log(`  password: ${password}`);
+    if (process.env.OWNER_PASSWORD) {
+      console.log(`  password: (from OWNER_PASSWORD env)`);
+    } else {
+      console.log(`  password: ${password}`);
+    }
   }
 
   console.log("[seed] done");
