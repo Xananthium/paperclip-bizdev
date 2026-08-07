@@ -17,6 +17,11 @@ RUN pnpm install --frozen-lockfile=false
 # ---- build ----
 FROM deps AS build
 COPY . .
+# The Next build's static-generation workers each take V8's default heap and
+# together OOM-abort (SIGABRT) inside the ~8GB Docker VM — cap the heap so
+# the sum stays inside the cgroup limit.
+ENV NODE_OPTIONS=--max-old-space-size=6144
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
 # ---- runtime ----

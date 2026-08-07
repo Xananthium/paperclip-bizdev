@@ -56,6 +56,9 @@ services:
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
       # Self-hosters pointing at an internal relay/model set this to 1.
       ALLOW_PRIVATE_EGRESS: ${ALLOW_PRIVATE_EGRESS:-}
+      # Public inbound teardown form — set to the tenant slug that owns
+      # inbound leads (single-tenant bundles: same as TENANT_SLUG).
+      CONTACT_FORM_TENANT_SLUG: ${CONTACT_FORM_TENANT_SLUG:-}
       # SECURITY: unauthenticated auto-login is OFF unless the operator
       # explicitly sets DEMO_AUTO_LOGIN_EMAIL for a short-lived demo.
       DEMO_AUTO_LOGIN_EMAIL: ${DEMO_AUTO_LOGIN_EMAIL:-}

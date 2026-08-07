@@ -1,5 +1,9 @@
 allowBuilds:
   '@embedded-postgres/darwin-arm64': true
+  # linux-arm64 is what the Docker image (node:24-slim on Apple Silicon)
+  # resolves; the dep is dev-only but installs in the image build.
+  '@embedded-postgres/linux-arm64': true
+  '@embedded-postgres/linux-x64': true
   embedded-postgres: true
   esbuild: true
   sharp: true
