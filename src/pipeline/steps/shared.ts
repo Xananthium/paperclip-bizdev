@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
   schools,
@@ -9,6 +9,7 @@ import {
   signals,
   contacts,
   emails,
+  emailEvents,
   suppressions,
   type LeadStage,
   signalVisible,
@@ -104,7 +105,43 @@ export async function sequenceShouldStop(
     if (suppressed) return "suppressed";
   }
 
+  const health = await sendingHealthDegraded(tenantId);
+  if (health) return "sending_health_degraded";
+
   return null;
+}
+
+/** Trailing bounce-rate window per tenant (blueprint §8.2's "sending/
+ * authentication/compliance health is degraded" stop). Deliberately simple
+ * and deterministic: over the last HEALTH_WINDOW sent emails, a bounce rate
+ * at/above HEALTH_MAX_BOUNCE_RATE pauses all sequence progression until the
+ * rate recovers (older sends age out of the window). Small samples don't
+ * trip it — a 1-bounce/10-send morning is noise, not degradation. */
+const HEALTH_WINDOW = 50;
+const HEALTH_MIN_SAMPLE = 10;
+const HEALTH_MAX_BOUNCE_RATE = 0.05;
+
+export async function sendingHealthDegraded(tenantId: string): Promise<boolean> {
+  const recent = await db
+    .select({ id: emails.id })
+    .from(emails)
+    .where(and(eq(emails.tenantId, tenantId), eq(emails.status, "sent")))
+    .orderBy(desc(emails.sentAt))
+    .limit(HEALTH_WINDOW);
+  if (recent.length < HEALTH_MIN_SAMPLE) return false;
+  const [bounced] = await db
+    .select({ n: count() })
+    .from(emailEvents)
+    .where(
+      and(
+        inArray(
+          emailEvents.emailId,
+          recent.map((e) => e.id),
+        ),
+        eq(emailEvents.type, "bounce"),
+      ),
+    );
+  return Number(bounced?.n ?? 0) / recent.length >= HEALTH_MAX_BOUNCE_RATE;
 }
 
 /** Pack-authored targeting lane (config.lanes). One matching source of truth

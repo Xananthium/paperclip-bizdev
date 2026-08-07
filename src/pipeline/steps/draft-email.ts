@@ -83,6 +83,28 @@ export async function draftEmailStep(job: Job): Promise<void> {
   // esports pack) always get null.
   const lane = matchLane(packLanes(pack.config), detectedSignals);
 
+  // No-new-value stop (blueprint §8.2, acceptance test 5): a follow-up must
+  // carry a DISTINCT evidence angle. Deterministic proxy: each email step
+  // consumes one distinct signal angle, so step N needs at least N distinct
+  // visible signal keys; day-7 without a fresh angle is skipped, not padded.
+  if (step > 1) {
+    const distinctAngles = new Set(detectedSignals.map((s) => s.key)).size;
+    const [sentCount] = await db
+      .select({ n: count() })
+      .from(emails)
+      .where(and(eq(emails.leadId, lead.id), eq(emails.status, "sent")));
+    if (distinctAngles <= Number(sentCount?.n ?? 0)) {
+      console.log(`[draft_email] ${school.name}: no distinct evidence angle for step ${step}, skipping`);
+      await emitActivity(
+        job.tenantId,
+        "draft_created",
+        `Step ${step} for ${school.name} skipped — no distinct evidence angle left (no new value)`,
+        { schoolId: school.id, leadId: lead.id, meta: { step, stopReason: "no_new_value" } },
+      );
+      return;
+    }
+  }
+
   // Sponsor companies stop here UNLESS the active pack routes them through
   // a matched lane (a lanes-bearing pack authors company-shaped templates).
   //

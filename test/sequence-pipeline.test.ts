@@ -179,7 +179,10 @@ beforeEach(() => {
   state.inserts = [];
   state.activity = [];
   state.queues = new Map<unknown, unknown[][]>([
-    [emails, [[]]], // one-active-draft check
+    // Step>1 paths consume TWO emails selects in order: the no-new-value
+    // sent-count, then the one-active-draft check. Step-1 paths consume only
+    // the latter; a leftover queue entry is harmless.
+    [emails, [[], []]],
     [emailConnections, [[]]],
     [emailTemplates, []],
   ]);
@@ -230,6 +233,7 @@ describe("sequence pack (config.sequence + config.lanes)", () => {
   });
 
   it("step 3 resolves the fixed templateKey and stamps sequenceStep", async () => {
+    state.detectedSignals = [sig("cad_or_3d_evidence", 10)];
     state.queues.get(emailTemplates)!.push([template("seq3_followup1")]);
     await draftEmailStep(job(3));
     expect(state.inserts[0]).toMatchObject({
@@ -242,6 +246,7 @@ describe("sequence pack (config.sequence + config.lanes)", () => {
   it("follow-up steps bypass the score gate (sequenceShouldStop governs them)", async () => {
     state.tenantSettings = { minLeadScoreToDraft: 100 };
     state.lead = { id: "lead-1", score: 0 };
+    state.detectedSignals = [sig("cad_or_3d_evidence", 10)];
     state.queues.get(emailTemplates)!.push([template("seq3_followup1")]);
     await draftEmailStep(job(3));
     expect(state.inserts).toHaveLength(1);
@@ -265,9 +270,19 @@ describe("sequence pack (config.sequence + config.lanes)", () => {
   });
 
   it("never falls back to a step-1 template when a sequence step cannot resolve", async () => {
+    state.detectedSignals = [sig("cad_or_3d_evidence", 10)];
     state.queues.get(emailTemplates)!.push([]); // seq3_followup1 missing
     await draftEmailStep(job(3));
     expect(state.inserts).toEqual([]);
+  });
+
+  it("skips a follow-up with no distinct evidence angle left (no new value)", async () => {
+    // One distinct angle already consumed by one sent email → step 3 skips.
+    state.detectedSignals = [sig("cad_or_3d_evidence", 10)];
+    state.queues.set(emails, [[{ n: 1 }], []]);
+    await draftEmailStep(job(3));
+    expect(state.inserts).toEqual([]);
+    expect(state.activity.at(-1)?.meta.stopReason).toBe("no_new_value");
   });
 
   it("drafts a company account when a lane claims it", async () => {
