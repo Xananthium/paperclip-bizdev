@@ -22,7 +22,7 @@ import { buildReachSystemPrompt, type ReachBrief } from "@/agent/reach-system-pr
 import { allowedClaims, productTruthOf } from "@/templates/product-truth";
 import { textToHtml } from "@/templates/render";
 import { buildSlots, type SlotInputs } from "@/templates/slots";
-import { lintDraft, packBannedPhrases, STYLE_CONTRACT_PROMPT } from "./style";
+import { lintDraft, packBannedPhrases, repairBodyShape, STYLE_CONTRACT_PROMPT } from "./style";
 import { judgeReachDraft } from "./reach-judge";
 
 export interface EvidenceObject {
@@ -175,8 +175,8 @@ Write the email core for this prospect now.
 
 Respond with ONLY a JSON object, no prose around it:
 {
-  "subject": "…",
-  "body": "observation paragraph\\n\\ntentative hypothesis ending in the one question\\n\\nshort optional invitation",  // greeting-free, footer-free core; \\n\\n between paragraphs
+  "subject": "…",                     // 3-7 lowercase words
+  "body": "observation paragraph, two full sentences\\n\\ntentative hypothesis, two sentences, ending in the one question\\n\\noptional invitation they can decline comfortably",  // greeting-free, footer-free core; \\n\\n between paragraphs; 45-110 words total
   "evidence_used": ["signal_1"],    // ids of evidence objects you actually used
   "claim_flags": [],                // any claim a human should verify before approving
   "rationale": "one or two sentences on why this angle for this prospect",
@@ -240,7 +240,7 @@ export async function produceReachDraft(input: ReachDraftInputs): Promise<ReachD
     const candidate = {
       ...parsed.data,
       subject: parsed.data.subject.trim().toLowerCase(),
-      body: parsed.data.body.trim(),
+      body: repairBodyShape(parsed.data.body.trim()),
     };
 
     const lint = lintDraft(

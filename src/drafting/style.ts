@@ -105,6 +105,56 @@ function containsEmoji(text: string): boolean {
   return /\p{Extended_Pictographic}/u.test(text);
 }
 
+/** Repair paragraph SHAPE without touching a single word.
+ *
+ * A 42-word paragraph or a wall-of-text single block is a formatting
+ * problem, not a writing problem — bouncing the whole draft back to the
+ * model over it burns a budgeted call to learn where blank lines go. Code
+ * knows where blank lines go: re-flow the sentences (order and content
+ * unchanged) into ${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} paragraphs
+ * of <= ${PARAGRAPH_WORD_MAX} words.
+ *
+ * Returns the original body untouched when its shape is already fine, and
+ * when re-flowing cannot fix it (a single sentence longer than a paragraph
+ * is allowed to be — that IS a writing problem, so it stays with the
+ * model). Word-count, tone, and content rules are never repaired here. */
+export function repairBodyShape(body: string): string {
+  const paragraphs = body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const shapeOk =
+    paragraphs.length >= BODY_MIN_PARAGRAPHS &&
+    paragraphs.length <= BODY_MAX_PARAGRAPHS &&
+    paragraphs.every((p) => words(p).length <= PARAGRAPH_WORD_MAX);
+  if (shapeOk) return body;
+
+  const sentences = paragraphs
+    .join(" ")
+    .split(/(?<=[.!?])\s+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const counts = sentences.map((s) => words(s).length);
+  if (sentences.length < BODY_MIN_PARAGRAPHS) return body; // nothing to split on
+  if (counts.some((n) => n > PARAGRAPH_WORD_MAX)) return body; // model's problem
+
+  // Greedy pack, but never let the tail collapse to nothing: leave one
+  // sentence per still-unfilled paragraph so the result has at least
+  // BODY_MIN_PARAGRAPHS. Greedy also minimizes paragraph count, so if THIS
+  // packing needs more than BODY_MAX_PARAGRAPHS, no packing does.
+  const packed: string[][] = [[]];
+  for (let i = 0; i < sentences.length; i++) {
+    const current = packed[packed.length - 1];
+    const currentWords = current.reduce((n, s) => n + words(s).length, 0);
+    const remainingSentences = sentences.length - i;
+    const mustReserve = Math.max(0, BODY_MIN_PARAGRAPHS - packed.length);
+    const fits = currentWords + counts[i] <= PARAGRAPH_WORD_MAX;
+    if (current.length > 0 && (!fits || remainingSentences <= mustReserve)) {
+      packed.push([]);
+    }
+    packed[packed.length - 1].push(sentences[i]);
+  }
+  if (packed.length > BODY_MAX_PARAGRAPHS) return body;
+  return packed.map((p) => p.join(" ")).join("\n\n");
+}
+
 /** Pack-appended banned phrases (config.bannedPhrases). The global
  * BANNED_PHRASES list stays the floor for every vertical — a pack can only
  * ADD phrases (its own vertical's spam tells), never remove or weaken the
@@ -197,7 +247,7 @@ export function lintDraft(
 /** The contract as shown to the model — one source of numbers (the
  * constants above) so prompt and lint can never drift apart. */
 export const STYLE_CONTRACT_PROMPT = `WRITING CONTRACT (deterministically enforced after you write — a violation discards the draft):
-- Body: ${BODY_WORD_MIN}-${BODY_WORD_MAX} words total. Split it into ${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} short paragraphs with a blank line between them — never one single block. Keep each paragraph under ${PARAGRAPH_WORD_MAX} words.
+- Body: ${BODY_WORD_MIN}-${BODY_WORD_MAX} words total — aim for about 75 words; a body under ${BODY_WORD_MIN} words is discarded, so write full sentences, not fragments. Split it into ${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} paragraphs with a blank line between them — never one single block, and no paragraph over ${PARAGRAPH_WORD_MAX} words.
 - Structure, one movement per paragraph: (1) one specific, sourced observation about them; (2) a visibly tentative hypothesis (e.g. "I may be connecting the wrong dots, but…") ending in exactly ONE open question worth answering; (3) optionally, a low-pressure invitation they can decline comfortably.
 - Use exactly one question mark. No exclamation marks. No emoji.
 - Quote or closely paraphrase ONE piece of the supplied evidence — never several, never invented.

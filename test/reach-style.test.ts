@@ -7,6 +7,7 @@ import {
   PARAGRAPH_WORD_MAX,
   lintDraft,
   packBannedPhrases,
+  repairBodyShape,
   STYLE_CONTRACT_PROMPT,
 } from "@/drafting/style";
 
@@ -144,12 +145,64 @@ describe("pack-appended banned phrases", () => {
   });
 });
 
+describe("repairBodyShape", () => {
+  const wordsOf = (t: string) => t.split(/\s+/).filter(Boolean);
+
+  it("leaves a compliant body byte-for-byte untouched", () => {
+    expect(repairBodyShape(GOOD_BODY)).toBe(GOOD_BODY);
+  });
+
+  it("splits an over-long paragraph at a sentence boundary without changing a word", () => {
+    // Two sentences totalling 42 words in ONE paragraph — the exact
+    // "42 when the max is 40" failure seen in Approvals.
+    const longPara = [
+      "Your athletics page announced a brand new esports lab opening this fall and the write-up mentions sim racing twice which caught my attention when I read through it.",
+      "It seems the racing seats may still be waiting on the spring budget cycle?",
+    ].join(" ");
+    expect(wordsOf(longPara).length).toBe(42);
+    const body = `${longPara}\n\nWe build simulator bundles for schools and colleges across the region, so if it would help I can send the short spec sheet other athletic directors have used, and if not just say so.`;
+    const repaired = repairBodyShape(body);
+    expect(repaired).not.toBe(body);
+    const paragraphs = repaired.split(/\n\s*\n/);
+    for (const p of paragraphs) {
+      expect(wordsOf(p).length).toBeLessThanOrEqual(PARAGRAPH_WORD_MAX);
+    }
+    // Same words in the same order — only blank lines moved.
+    expect(wordsOf(repaired)).toEqual(wordsOf(body));
+    expect(lintDraft(GOOD_SUBJECT, repaired).violations).not.toContainEqual(
+      expect.stringContaining("paragraph_word_count"),
+    );
+  });
+
+  it("re-flows a wall-of-text single block into the paragraph range", () => {
+    const wall = GOOD_BODY.replace(/\n\s*\n/g, " ");
+    const repaired = repairBodyShape(wall);
+    const paragraphs = repaired.split(/\n\s*\n/);
+    expect(paragraphs.length).toBeGreaterThanOrEqual(BODY_MIN_PARAGRAPHS);
+    expect(paragraphs.length).toBeLessThanOrEqual(BODY_MAX_PARAGRAPHS);
+    expect(wordsOf(repaired)).toEqual(wordsOf(wall));
+  });
+
+  it("does not touch a single sentence longer than a paragraph may be", () => {
+    const oneLongSentence = Array.from({ length: PARAGRAPH_WORD_MAX + 5 }, (_, i) => `word${i}`).join(" ") + ".";
+    expect(repairBodyShape(oneLongSentence)).toBe(oneLongSentence);
+  });
+
+  it("never repairs word-count or tone rules — only shape", () => {
+    // 42-word paragraph that ALSO has an exclamation mark: shape gets
+    // fixed, the tone violation must survive for the lint to catch.
+    const body = `${"word ".repeat(41).trim()} end! It seems worth asking?\n\nSecond paragraph here with a handful of words.`;
+    const repaired = repairBodyShape(body);
+    expect(lintDraft(GOOD_SUBJECT, repaired).violations).toContain("body_exclamation");
+  });
+});
+
 describe("STYLE_CONTRACT_PROMPT", () => {
   it("quotes the same bounds the lint enforces", () => {
     expect(STYLE_CONTRACT_PROMPT).toContain(`${BODY_WORD_MIN}-${BODY_WORD_MAX} words`);
     expect(STYLE_CONTRACT_PROMPT).toContain(
-      `${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} short paragraphs`,
+      `${BODY_MIN_PARAGRAPHS}-${BODY_MAX_PARAGRAPHS} paragraphs`,
     );
-    expect(STYLE_CONTRACT_PROMPT).toContain(`under ${PARAGRAPH_WORD_MAX} words`);
+    expect(STYLE_CONTRACT_PROMPT).toContain(`over ${PARAGRAPH_WORD_MAX} words`);
   });
 });
