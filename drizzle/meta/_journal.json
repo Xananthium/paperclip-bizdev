@@ -141,6 +141,20 @@
       "when": 1786066392170,
       "tag": "0019_audit_evidence_suppression",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1786067829470,
+      "tag": "0020_quote_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1786067896491,
+      "tag": "0021_integration_registry",
+      "breakpoints": true
     }
   ]
 }

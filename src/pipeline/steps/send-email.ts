@@ -87,6 +87,28 @@ export async function sendEmailStep(job: Job): Promise<void> {
     throw new Error(`daily send cap (${cap}) reached — retrying later`);
   }
 
+  // NEW-contact cap (blueprint §14.1's pilot rule: ≤N first-touch contacts
+  // per sender per day; follow-ups exempt). OPT-IN via settings — absent =
+  // off, so existing tenants are governed by dailySendCap alone.
+  const newContactCap = tenant.settings.dailyNewContactCap;
+  if (newContactCap !== undefined && (email.sequenceStep ?? 1) === 1) {
+    const [firstTouchesToday] = await db
+      .select({ count: dsql<number>`count(distinct ${emails.contactId})::int` })
+      .from(emails)
+      .where(
+        and(
+          eq(emails.tenantId, job.tenantId),
+          eq(emails.status, "sent"),
+          eq(emails.sequenceStep, 1),
+          gte(emails.sentAt, new Date(Date.now() - 24 * 60 * 60 * 1000)),
+        ),
+      );
+    if ((firstTouchesToday?.count ?? 0) >= newContactCap) {
+      // Stay approved; retry tomorrow — same semantics as the send cap.
+      throw new Error(`daily new-contact cap (${newContactCap}) reached — retrying later`);
+    }
+  }
+
   if (!email.connectionId) {
     await db
       .update(emails)

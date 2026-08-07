@@ -114,6 +114,33 @@ describe("class-default expiries (blueprint §19)", () => {
   });
 });
 
+describe("system-naming claims (integration registry rule, §10)", () => {
+  const sysCatalog = {
+    claims: [
+      {
+        id: "claim_printful",
+        status: "approved_public_fact",
+        system: "printful",
+        text: "Printful-linked products.",
+      },
+      { id: "claim_plain", status: "approved_public_fact", text: "Portable files." },
+    ],
+  };
+
+  it("fails closed: a system-naming claim is invisible without a passing registry row", () => {
+    const ids = allowedClaims(sysCatalog, "outreach", NOW).map((c) => c.id);
+    expect(ids).not.toContain("claim_printful");
+    expect(ids).toContain("claim_plain");
+  });
+
+  it("renders when the system's registry row is passing", () => {
+    const ids = allowedClaims(sysCatalog, "outreach", NOW, {
+      passingSystems: new Set(["printful"]),
+    }).map((c) => c.id);
+    expect(ids).toContain("claim_printful");
+  });
+});
+
 describe("proofPointFor", () => {
   it("returns the lane proof point when its backing claim survives", () => {
     expect(proofPointFor(catalog, "small_maker", "follow_up", NOW)).toEqual({

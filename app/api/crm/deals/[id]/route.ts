@@ -5,6 +5,7 @@ import { db } from "@/db/client";
 import { deals, dealStageHistory, dealCollections, schools, contacts, memberships } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { emitActivity } from "@/activity/emit";
+import { emitAudit } from "@/audit/emit";
 import { validateStageMove, type DealStageCheckInput } from "@/deals/transitions";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
 import { rollProtectionActivity } from "@/deals/roll-protection";
@@ -210,6 +211,15 @@ export const PATCH = withAuth(async (req, auth, params) => {
       fromStage: current.stage,
       toStage: updated.stage,
       changedByUserId: auth.user.id,
+    });
+
+    await emitAudit({
+      tenantId: auth.tenant.id,
+      eventType: "deal.stage_changed",
+      entityType: "deal",
+      entityId: updated.id,
+      actorUserId: auth.user.id,
+      payload: { fromStage: current.stage, toStage: updated.stage },
     });
 
     await emitActivity(

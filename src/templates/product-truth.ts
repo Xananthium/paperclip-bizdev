@@ -16,6 +16,11 @@ export interface ProductTruthClaim {
    * stale on a published schedule even when the pack author forgot to set
    * reverifyAfter. Requires verifiedAt to anchor the clock. */
   class?: "competitor_price" | "research_fact" | "product_fact";
+  /** Integration-registry key this claim names (blueprint §10/§1.3: a
+   * system may be called supported only while its registry row is
+   * passing). FAIL CLOSED: a system-naming claim renders only when the
+   * caller supplies that system in passingSystems. */
+  system?: string;
   /** When the claim was last verified against its source — the anchor for
    * class-default expiry. */
   verifiedAt?: string;
@@ -74,6 +79,7 @@ export function allowedClaims(
   catalog: ProductTruthCatalog | null,
   task: ProductTruthTask,
   now: Date = new Date(),
+  opts: { passingSystems?: Set<string> } = {},
 ): ProductTruthClaim[] {
   if (!catalog?.claims) return [];
   const allowedStatuses = catalog.allowedStatuses ?? DEFAULT_ALLOWED_STATUSES;
@@ -82,6 +88,9 @@ export function allowedClaims(
     const deadline = reverifyDeadline(claim);
     if (deadline && deadline <= now) return false;
     if (claim.safeFor && !claim.safeFor.includes(task)) return false;
+    // A system-naming claim is invisible unless that system's registry row
+    // is currently passing — fail closed when no registry set is supplied.
+    if (claim.system && !opts.passingSystems?.has(claim.system)) return false;
     return true;
   });
 }

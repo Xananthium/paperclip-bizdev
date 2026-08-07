@@ -11,6 +11,32 @@ import { db } from "@/db/client";
 import { deals, dealLineItems } from "@/db/schema";
 import { quoteTotals, type LineItemForQuote, type QuoteTotals } from "./line-items";
 
+/** Quote-governance render guard (blueprint §4 + acceptance test 10): a
+ * quote may only render/send while its price-card version matches the
+ * current pack version and it has not expired. Returns the blocking reason
+ * or null. Deals without governance fields (every deal today) pass — the
+ * fields are stamped when a quote is approved, so the rule only binds
+ * quotes that were actually governed. */
+export function quoteRenderBlocked(
+  deal: {
+    quotePriceCardVersion?: number | null;
+    quoteExpiresAt?: Date | null;
+  },
+  currentPackVersion: number,
+  now: Date = new Date(),
+): "stale_price_card" | "quote_expired" | null {
+  if (
+    deal.quotePriceCardVersion != null &&
+    deal.quotePriceCardVersion !== currentPackVersion
+  ) {
+    return "stale_price_card";
+  }
+  if (deal.quoteExpiresAt && new Date(deal.quoteExpiresAt) <= now) {
+    return "quote_expired";
+  }
+  return null;
+}
+
 export async function loadLineItems(tenantId: string, dealId: string) {
   return db
     .select()

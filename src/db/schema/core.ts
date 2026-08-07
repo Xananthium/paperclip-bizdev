@@ -20,6 +20,11 @@ export interface TenantBranding {
 
 export interface TenantSettings {
   dailySendCap?: number;
+  /** ≤N distinct FIRST-TOUCH recipients per day (follow-ups exempt) — the
+   * blueprint's pilot deliverability rule. Absent = off; the Discnxt
+   * launch default is 20. Enforced in the send gate alongside
+   * dailySendCap. */
+  dailyNewContactCap?: number;
   timezone?: string;
   /** Contact-title substrings treated as decision-maker evidence in scoring
    * (FIT_BUYING_ROLE_COVERAGE). Unset = built-in defaults (education +

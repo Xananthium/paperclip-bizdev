@@ -4,6 +4,7 @@ import {
   text,
   timestamp,
   integer,
+  jsonb,
   date,
   index,
 } from "drizzle-orm/pg-core";
@@ -62,6 +63,19 @@ export const deals = pgTable(
     amountConfidence: text("amount_confidence", {
       enum: ["estimated", "quoted", "committed"],
     }).default("estimated"),
+    /* --- quote governance (blueprint §4) — all nullable/opt-in --- */
+    /** Pack version the quoted prices came from. A quote whose version no
+     * longer matches the current pack cannot render (stale price card). */
+    quotePriceCardVersion: integer("quote_price_card_version"),
+    /** Included/excluded scope, third-party costs + payer, ownership/export
+     * + renewal/support + data-processing boundaries — the §4 checklist. */
+    quoteBoundaries: jsonb("quote_boundaries").$type<Record<string, unknown>>(),
+    quoteExpiresAt: timestamp("quote_expires_at", { withTimezone: true }),
+    quoteApprovedByUserId: uuid("quote_approved_by_user_id"),
+    quoteApprovedAt: timestamp("quote_approved_at", { withTimezone: true }),
+    /** Evidence for AND against fit, captured at close (blueprint
+     * acceptance test 11): { for: string[], against: string[] }. */
+    fitEvidence: jsonb("fit_evidence").$type<{ for?: string[]; against?: string[] }>(),
     expectedCloseDate: date("expected_close_date"),
     wonAt: timestamp("won_at", { withTimezone: true }),
     lostAt: timestamp("lost_at", { withTimezone: true }),
