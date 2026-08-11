@@ -210,7 +210,20 @@ export async function discoverBusinesses(
         continue;
       }
       const body = await res.text();
-      const parsed = JSON.parse(body) as { elements?: OverpassElement[] };
+      const parsed = JSON.parse(body) as { elements?: OverpassElement[]; remark?: string };
+      // A `remark` is the server saying the query was cut short (its own
+      // timeout or memory limit) — with zero elements that is a FAILED hunt
+      // wearing a 200 status, not a quiet day. Observed live: the primary
+      // mirror aborted at our client budget, the fallback answered instantly
+      // with `elements: []` plus a timeout remark, and the sweep reported
+      // "OK — 0 businesses" for a state with hundreds. Roll to the next
+      // mirror instead. A remark WITH elements is a truncated-but-real
+      // result: keep it, but say so.
+      if (parsed.remark && (parsed.elements ?? []).length === 0) {
+        problems.push(`${hostOf(url)}: ${parsed.remark.slice(0, 120)}`);
+        continue;
+      }
+      if (parsed.remark) problems.push(`${hostOf(url)} (partial): ${parsed.remark.slice(0, 120)}`);
       elements = parsed.elements ?? [];
       break;
     } catch (err) {
