@@ -14,7 +14,27 @@ export interface ExtractedPage {
    * so it needs no guessing at all. Malformed blocks are skipped, never
    * thrown — one bad block must not cost us the page. */
   jsonLd: unknown[];
+  /** Head + asset facts read BEFORE the script/iframe strip (same reasoning
+   * as jsonLd). Builder fingerprints live here — `<meta name="generator">`
+   * and CDN hostnames in src/href attributes never reach the visible text
+   * that signal patterns historically matched against. Transport facts
+   * (final URL, headers, timing) are merged in at fetch time. */
+  meta: PageHeadMeta;
 }
+
+export interface PageHeadMeta {
+  /** `<meta name="generator" content>` — Wix/Squarespace/WordPress/Duda… */
+  generator: string | null;
+  /** First bounded slice of name/property meta tags (og:site_name etc.). */
+  metaTags: { name: string; content: string }[];
+  /** Deduped hostnames from script[src], link[href], img[src]. */
+  assetHosts: string[];
+  /** Deduped iframe src hostnames (parking pages, linktree embeds). */
+  iframeHosts: string[];
+}
+
+const MAX_META_TAGS = 30;
+const MAX_ASSET_HOSTS = 50;
 
 const MAX_TEXT_CHARS = 200_000;
 /** A single JSON-LD block big enough to hold a whole event catalogue is
@@ -34,6 +54,40 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
       // Unparseable block — common enough on real sites. Skip it.
     }
   });
+
+  const meta: PageHeadMeta = {
+    generator: $('meta[name="generator"]').first().attr("content")?.trim() || null,
+    metaTags: [],
+    assetHosts: [],
+    iframeHosts: [],
+  };
+  $("meta[name], meta[property]").each((_, el) => {
+    if (meta.metaTags.length >= MAX_META_TAGS) return false;
+    const name = ($(el).attr("name") ?? $(el).attr("property") ?? "").trim();
+    const content = ($(el).attr("content") ?? "").trim().slice(0, 300);
+    if (name && content) meta.metaTags.push({ name, content });
+  });
+  const hostOf = (raw: string | undefined): string | null => {
+    if (!raw) return null;
+    try {
+      return new URL(raw, baseUrl).hostname.toLowerCase();
+    } catch {
+      return null;
+    }
+  };
+  const assetHosts = new Set<string>();
+  $("script[src], link[href], img[src]").each((_, el) => {
+    if (assetHosts.size >= MAX_ASSET_HOSTS) return false;
+    const host = hostOf($(el).attr("src") ?? $(el).attr("href"));
+    if (host) assetHosts.add(host);
+  });
+  meta.assetHosts = [...assetHosts];
+  const iframeHosts = new Set<string>();
+  $("iframe[src]").each((_, el) => {
+    const host = hostOf($(el).attr("src"));
+    if (host) iframeHosts.add(host);
+  });
+  meta.iframeHosts = [...iframeHosts];
 
   $("script, style, noscript, svg, iframe").remove();
 
@@ -74,7 +128,7 @@ export function extractPage(html: string, baseUrl: string): ExtractedPage {
 
   const text = $("body").text().replace(/\s+/g, " ").trim().slice(0, MAX_TEXT_CHARS);
 
-  return { title, text, links, mailtos, jsonLd };
+  return { title, text, links, mailtos, jsonLd, meta };
 }
 
 /** Recover the real local part when the match ran backwards into adjacent

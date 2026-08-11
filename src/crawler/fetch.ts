@@ -122,6 +122,12 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
         links: cached.links ?? [],
         mailtos: cached.mailtos ?? [],
         jsonLd: cached.jsonLd ?? [],
+        meta: {
+          generator: cached.meta?.generator ?? null,
+          metaTags: cached.meta?.metaTags ?? [],
+          assetHosts: cached.meta?.assetHosts ?? [],
+          iframeHosts: cached.meta?.iframeHosts ?? [],
+        },
       },
     };
   }
@@ -139,12 +145,23 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
   let statusCode = 0;
   let extracted: ExtractedPage | null = null;
   let html: string | undefined;
+  // Transport facts, merged into pages.meta: the final URL after redirects
+  // (https-only detection), server headers, and wall-clock fetch time. Cheap
+  // to capture here, impossible to reconstruct later.
+  let transport: { finalUrl: string; server: string | null; poweredBy: string | null; fetchMs: number } | null = null;
+  const fetchStarted = Date.now();
   try {
     const res = await fetchPublic(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*;q=0.8" },
       signal: AbortSignal.timeout(20_000),
     });
     statusCode = res.status;
+    transport = {
+      finalUrl: res.url || url,
+      server: res.headers.get("server"),
+      poweredBy: res.headers.get("x-powered-by"),
+      fetchMs: Date.now() - fetchStarted,
+    };
     const type = res.headers.get("content-type") ?? "";
     if (res.ok && type.includes("html")) {
       const buf = Buffer.from(await res.arrayBuffer());
@@ -167,6 +184,9 @@ export async function fetchPage(url: string, opts: FetchPageOptions = {}): Promi
     links: extracted?.links ?? [],
     mailtos: extracted?.mailtos ?? [],
     jsonLd: extracted?.jsonLd ?? [],
+    // Nullable (jsonLd-style): rows written before this column stay NULL and
+    // stay cached — NULL means "not captured", never forces a refetch.
+    meta: extracted || transport ? { ...(extracted?.meta ?? {}), ...(transport ?? {}) } : null,
     fetchedAt: new Date(),
   };
   await db

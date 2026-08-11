@@ -34,11 +34,26 @@ export const industryPacks = pgTable("industry_packs", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export type SignalMatchScope = "text" | "links" | "jsonld" | "meta" | "title";
+
 export interface SignalPatterns {
   /** Case-insensitive substrings/phrases that count as a match. */
   keywords?: string[];
-  /** Regexes (source strings, compiled with "i"). */
+  /** Regexes (source strings, compiled with "i"). May contain the
+   * `{{PAST_YEARS:n}}` token, expanded at match time to an alternation of
+   * years 2010..(currentYear - n) so stale-content patterns age correctly. */
   regexes?: string[];
+  /** Which corpora the patterns run against. Absent = ["text"] — exactly the
+   * historical behavior, so packs that never opt in are untouched.
+   * "links" = href+label lines; "jsonld" = serialized schema.org blocks;
+   * "meta" = fact lines (generator=…, assethost=…, final_url=…,
+   * fetch_ms_bucket=…); "title" = the page title. */
+  scope?: SignalMatchScope[];
+  /** Absence detection: the signal fires when NO crawled page matches these
+   * patterns AND at least 3 pages were crawled (a thin crawl proves
+   * nothing). Evidence lands on the account's own URL. Opt-in; packs that
+   * don't declare it never run the absence pass. */
+  absence?: { keywords?: string[]; regexes?: string[]; scope?: SignalMatchScope[] };
 }
 
 /** Demand bucket a signal contributes to — mirrors DemandBucket in

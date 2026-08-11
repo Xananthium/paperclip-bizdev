@@ -155,6 +155,13 @@
       "when": 1786067896491,
       "tag": "0021_integration_registry",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1786486373559,
+      "tag": "0022_pages_meta",
+      "breakpoints": true
     }
   ]
 }

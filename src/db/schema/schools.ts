@@ -200,10 +200,26 @@ export const pages = pgTable(
      * page already cached. Callers that need it (event capture) ask for a
      * fresh fetch with `maxAgeMs: 0`. */
     jsonLd: jsonb("json_ld").$type<unknown[]>(),
+    /** Head + transport facts (meta generator, asset/iframe hosts, final URL
+     * after redirects, server headers, fetch timing). jsonLd-style nullable:
+     * NULL = "not captured" on legacy rows, never a cache miss — meta-scoped
+     * signal detection simply sees nothing until the page is re-fetched. */
+    meta: jsonb("meta").$type<PageMetaFacts>(),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("pages_domain_ix").on(t.domain)],
 );
+
+export interface PageMetaFacts {
+  generator?: string | null;
+  metaTags?: { name: string; content: string }[];
+  assetHosts?: string[];
+  iframeHosts?: string[];
+  finalUrl?: string;
+  server?: string | null;
+  poweredBy?: string | null;
+  fetchMs?: number;
+}
 
 /** Explainable evidence: one row per signal match on a school. */
 export const signals = pgTable(
