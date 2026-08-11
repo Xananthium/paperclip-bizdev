@@ -1,10 +1,12 @@
 /** Discovery + fan-out.
  *
- * With payload {state, limit}: AUTONOMOUS discovery — pull every college in
- * that state from the federal IPEDS directory, insert the ones we don't
+ * With payload {territory, limit} (or legacy {state, limit}): AUTONOMOUS
+ * discovery — hunt that territory for prospects, insert the ones we don't
  * already know, and start researching them. No lists, no manual work.
+ * `territory` is a canonical code ("US-WI", "DE" — src/territory.ts);
+ * legacy jobs carry a bare `state` meaning `US-<state>`.
  *
- * Without a state: legacy fan-out — enqueue crawls for pending schools
+ * Without either: legacy fan-out — enqueue crawls for pending schools
  * (CSV/NCES imports, manual adds). */
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -12,8 +14,129 @@ import { schools } from "@/db/schema";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { discoverColleges } from "@/discovery/nces";
+import { discoverBusinesses } from "@/discovery/overpass";
+import { parseTerritoryCode } from "@/territory";
+import { getPack } from "./shared";
 
-async function autonomousDiscovery(job: Job, state: string, limit: number): Promise<void> {
+/** Autonomous discovery, vertical-driven. A pack hunts via free OSM data ONLY
+ * when it explicitly declares discoveryHints.osmCategories — a deliberate,
+ * unambiguous opt-in set by the maker's category picker. Every other pack
+ * (education/esports and anything without categories) keeps its original
+ * college-directory + league-feed behavior, so the school-finder we started
+ * with is untouched. Both paths feed the same crawl → detect → score chain. */
+async function autonomousDiscovery(job: Job, territory: string, limit: number): Promise<void> {
+  const pack = await getPack();
+  const categories = pack.config?.discoveryHints?.osmCategories ?? [];
+  if (categories.length > 0) {
+    await autonomousBusinessDiscovery(job, territory, limit, categories);
+    return;
+  }
+  // The college directory (IPEDS) is US-only and keyed by bare state code —
+  // strip a canonical "US-WI" back down to "WI"; a legacy bare state passes
+  // through unchanged.
+  const parsed = parseTerritoryCode(territory);
+  const usState = parsed?.kind === "subdivision" ? parsed.subdivision! : territory;
+  await autonomousCollegeDiscovery(job, usState, limit);
+}
+
+/** Free, key-less business hunt for an arbitrary vertical (auto shops, roofers,
+ * gyms, clinics …) from OSM by category, deduped on website. */
+async function autonomousBusinessDiscovery(
+  job: Job,
+  territory: string,
+  limit: number,
+  categories: string[],
+): Promise<void> {
+  await emitActivity(
+    job.tenantId,
+    "pipeline_kicked",
+    `Searching public map data for ${categories.join(", ")} in ${territory} …`,
+  );
+  const { candidates, health, problems, ok } = await discoverBusinesses(categories, {
+    territory,
+    limit,
+  });
+
+  const urls = candidates.map((c) => c.websiteUrl);
+  const known = urls.length
+    ? await db
+        .select({ websiteUrl: schools.websiteUrl })
+        .from(schools)
+        .where(and(eq(schools.tenantId, job.tenantId), inArray(schools.websiteUrl, urls)))
+    : [];
+  const knownUrls = new Set(known.map((k) => k.websiteUrl));
+  const fresh = candidates.filter((c) => !knownUrls.has(c.websiteUrl)).slice(0, limit);
+
+  let started = 0;
+  for (const c of fresh) {
+    const [school] = await db
+      .insert(schools)
+      .values({
+        tenantId: job.tenantId,
+        name: c.name,
+        type: "company",
+        city: c.city,
+        state: c.state,
+        country: c.country,
+        websiteUrl: c.websiteUrl,
+        source: "search",
+      })
+      .returning();
+    await enqueueJob(job.tenantId, "crawl_site", { schoolId: school.id }, {
+      dedupeKey: `crawl_site:${school.id}`,
+    });
+    started++;
+  }
+  await emitActivity(
+    job.tenantId,
+    "pipeline_kicked",
+    `Found ${candidates.length} in ${territory} — researching ${started} new (${knownUrls.size} already known). ${health}`,
+    { meta: { total: candidates.length, started, alreadyKnown: knownUrls.size, health } },
+  );
+
+  // THE SNAPSHOT for Settings → Discovery, same contract as the feed sweep
+  // (see daily-discovery.ts): the page renders per-source health from this
+  // event and never re-queries Overpass on load. The map hunt is rotational
+  // — one territory entry per run — so each run writes ONE `map:<territory
+  // code>` source (map:US-WI, map:DE) and the read side merges the newest
+  // snapshot per source across runs. COMPAT: snapshots written before the
+  // canonical grammar used bare-state names (`map:WI`); those rows will show
+  // as extra appended sources on Settings → Discovery until they age out —
+  // acceptable, the names are opaque to feed-health. A hunt where every
+  // mirror failed is `broken`, not a quiet day: zero candidates then means
+  // "we do not know".
+  await emitActivity(
+    job.tenantId,
+    "feed_swept",
+    `Map hunt ${territory}: ${ok ? `${candidates.length} found, ${started} new` : health}`,
+    {
+      meta: {
+        health: ok ? "ok" : "broken",
+        problems,
+        inserted: started,
+        alreadyKnown: knownUrls.size,
+        evaluated: candidates.length,
+        rejected: 0,
+        skipped: 0,
+        sources: [
+          {
+            source: `map:${territory}`,
+            health: ok ? "ok" : "broken",
+            message: ok ? null : `${health}${problems.length ? ` — ${problems.join("; ")}` : ""}`,
+            schools: ok ? candidates.length : null,
+            rowsSeen: ok ? candidates.length : null,
+            reportedTotal: null,
+            fromCache: false,
+            fetchedAt: new Date().toISOString(),
+          },
+        ],
+      },
+    },
+  );
+  console.log(`[discover_schools] ${territory}: ${candidates.length} businesses, ${started} new crawls — ${health}`);
+}
+
+async function autonomousCollegeDiscovery(job: Job, state: string, limit: number): Promise<void> {
   await emitActivity(
     job.tenantId,
     "pipeline_kicked",
@@ -63,10 +186,18 @@ async function autonomousDiscovery(job: Job, state: string, limit: number): Prom
 }
 
 export async function discoverSchools(job: Job): Promise<void> {
-  const state = typeof job.payload.state === "string" ? job.payload.state : null;
-  if (state) {
+  // `territory` is a canonical code; legacy jobs (enqueued before the
+  // grammar existed, or by old callers) carry a bare `state` that has
+  // always meant a US state — upgrade it to "US-XX" here so a stale queue
+  // drains correctly across the deploy.
+  const territoryPayload =
+    typeof job.payload.territory === "string" ? job.payload.territory : null;
+  const legacyState = typeof job.payload.state === "string" ? job.payload.state : null;
+  const territory =
+    territoryPayload ?? (legacyState ? `US-${legacyState.trim().toUpperCase()}` : null);
+  if (territory) {
     const limit = Math.min(Number(job.payload.limit) || 25, 100);
-    await autonomousDiscovery(job, state, limit);
+    await autonomousDiscovery(job, territory, limit);
     return;
   }
 

@@ -118,11 +118,33 @@ function parseSource(v: unknown): FeedSourceSnapshot | null {
  * Queries
  * ------------------------------------------------------------------ */
 
+export interface SnapshotOptions {
+  /** The source catalog to render against. Defaults to the league-feed
+   * catalog; an OSM-pack tenant passes its territory (`map:WI`, …) so the
+   * page shows the hunt it actually runs, not collegiate feeds. */
+  expected?: string[];
+  /** Merge the newest snapshot PER SOURCE across recent runs instead of
+   * reading only the newest event. The feed sweep reads every source in
+   * one run, so one event is the whole picture — but the map hunt rotates
+   * one state per run, and only-the-newest would show every other state as
+   * never-run the morning after it was hunted. */
+  mergePerSource?: boolean;
+}
+
+/** How many recent sweep events the per-source merge may look back
+ * through. Covers a full territory rotation (max ~50 states) plus retries;
+ * anything older than that genuinely deserves a fresh run. */
+const MERGE_LOOKBACK = 60;
+
 /** Newest sweep event with a usable per-source array, plus the newest
  * sweep event of any kind. Two queries rather than one because a run that
  * THREW has no per-source data, and blanking the table in that case would
  * hide which source was last known broken. */
-export async function readDiscoverySnapshot(tenantId: string): Promise<DiscoverySnapshot> {
+export async function readDiscoverySnapshot(
+  tenantId: string,
+  options: SnapshotOptions = {},
+): Promise<DiscoverySnapshot> {
+  const catalog = options.expected ?? expectedSources();
   const [newest] = await db
     .select({ meta: activityEvents.meta, createdAt: activityEvents.createdAt })
     .from(activityEvents)
@@ -130,7 +152,7 @@ export async function readDiscoverySnapshot(tenantId: string): Promise<Discovery
     .orderBy(desc(activityEvents.createdAt))
     .limit(1);
 
-  const [withSources] = await db
+  const sourceEvents = await db
     .select({ meta: activityEvents.meta, createdAt: activityEvents.createdAt })
     .from(activityEvents)
     .where(
@@ -144,7 +166,8 @@ export async function readDiscoverySnapshot(tenantId: string): Promise<Discovery
       ),
     )
     .orderBy(desc(activityEvents.createdAt))
-    .limit(1);
+    .limit(options.mergePerSource ? MERGE_LOOKBACK : 1);
+  const [withSources] = sourceEvents;
 
   const newestMeta = isRecord(newest?.meta) ? newest.meta : {};
   const lastFailure =
@@ -166,7 +189,7 @@ export async function readDiscoverySnapshot(tenantId: string): Promise<Discovery
   const empty: DiscoverySnapshot = {
     ranAt: null,
     health: null,
-    sources: expectedSources().map(neverRun),
+    sources: catalog.map(neverRun),
     counts: {
       inserted: null,
       alreadyKnown: null,
@@ -181,19 +204,28 @@ export async function readDiscoverySnapshot(tenantId: string): Promise<Discovery
   if (!withSources) return empty;
 
   const meta = isRecord(withSources.meta) ? withSources.meta : {};
-  const parsed = Array.isArray(meta.sources)
-    ? meta.sources.map(parseSource).filter((s): s is FeedSourceSnapshot => s !== null)
-    : [];
-  const byName = new Map(parsed.map((s) => [s.source, s]));
+  // Newest-first event order means first-write-wins per source name gives
+  // each source its most recent snapshot. Without mergePerSource the list
+  // holds exactly one event, so this reduces to the original behavior —
+  // and a feed source that vanished from the newest full sweep still
+  // surfaces as never-run rather than resurrecting stale data.
+  const byName = new Map<string, FeedSourceSnapshot>();
+  for (const event of sourceEvents) {
+    const m = isRecord(event.meta) ? event.meta : {};
+    const parsed = Array.isArray(m.sources)
+      ? m.sources.map(parseSource).filter((s): s is FeedSourceSnapshot => s !== null)
+      : [];
+    for (const s of parsed) if (!byName.has(s.source)) byName.set(s.source, s);
+  }
 
   // Catalog order, catalog membership: a source that vanished from the run
   // still gets a row (as `never-run`) instead of quietly disappearing, and
   // a source the run produced that we did not expect is appended rather
   // than dropped.
-  const sources: FeedSourceSnapshot[] = expectedSources().map(
-    (name) => byName.get(name) ?? neverRun(name),
-  );
-  for (const s of parsed) if (!sources.some((x) => x.source === s.source)) sources.push(s);
+  const sources: FeedSourceSnapshot[] = catalog.map((name) => byName.get(name) ?? neverRun(name));
+  for (const s of byName.values()) {
+    if (!sources.some((x) => x.source === s.source)) sources.push(s);
+  }
 
   return {
     ranAt: withSources.createdAt.toISOString(),

@@ -10,8 +10,19 @@ import {
 import { tenants } from "./core";
 
 export interface PackConfig {
-  /** Hints used by discovery (league listing URLs, search terms). */
-  discoveryHints?: { leagues?: { name: string; url: string }[]; searchTerms?: string[] };
+  /** Hints used by discovery (league listing URLs, search terms; OSM
+   * category selectors switch the autonomous hunt from the college
+   * directory to the map — see src/discovery/overpass.ts). */
+  discoveryHints?: {
+    leagues?: { name: string; url: string }[];
+    searchTerms?: string[];
+    /** "key=value" Overpass selectors ("craft=jeweller"). Non-empty =
+     * this pack hunts businesses on the map instead of IPEDS colleges. */
+    osmCategories?: string[];
+    /** Fallback territory (canonical grammar, e.g. "US-PA") when the
+     * tenant has no territoryCodes/territoryStates configured. */
+    defaultStates?: string[];
+  };
   /** URL path fragments prioritized during crawling. */
   crawlPriorityPatterns?: string[];
   /** What one account is called in the UI ("Client", "Merchant"). Absent =

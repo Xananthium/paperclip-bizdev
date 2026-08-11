@@ -78,6 +78,13 @@ export interface TenantSettings {
   /** US state codes (2-letter) a tenant is allowed to sell into.
    * `undefined` means national — all 50 states + DC. */
   territoryStates?: string[];
+  /** CANONICAL territory grammar (see src/territory.ts): hyphenated =
+   * ISO3166-2 subdivision ("US-PA"), bare 2 letters = ISO3166-1 country
+   * ("DE"). Takes precedence over legacy territoryStates when set. */
+  territoryCodes?: string[];
+  /** How many territory areas the daily OSM sweep hunts per day (default 4,
+   * staggered to keep the free Overpass mirrors polite). */
+  dailyDiscoveryAreas?: number;
 
   /* --- outreach quality gate --- */
 

@@ -162,6 +162,13 @@
       "when": 1786486373559,
       "tag": "0022_pages_meta",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1786486938357,
+      "tag": "0023_schools_country",
+      "breakpoints": true
     }
   ]
 }

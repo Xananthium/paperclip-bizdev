@@ -7,15 +7,20 @@ import "../src/env";
  *   pnpm import:csv path/to/schools.csv [--tenant dxd-sales] [--type high_school|college] [--run]
  *
  * CSV columns (header row required, extra columns ignored):
- *   name,website,city,state[,type][,nces_id]
+ *   name,website,city,state[,type][,nces_id][,contact_name][,contact_email][,contact_title]
+ *
+ * Contact columns cover the customer-supplied client list (e.g. a vendor
+ * handing over accounts WITH known people). An imported contact email is
+ * marked "found" — the customer vouches for it — so the draft path works
+ * without a crawl having to rediscover the same address.
  *
  * --run additionally enqueues a discover_schools job so the pipeline starts
  * crawling immediately.
  */
 import { readFileSync } from "node:fs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, sql } from "../src/db/client";
-import { tenants, schools } from "../src/db/schema";
+import { tenants, schools, contacts } from "../src/db/schema";
 import { enqueueJob } from "../src/worker/queue";
 
 function parseCsv(text: string): Record<string, string>[] {
@@ -77,9 +82,12 @@ async function main() {
   const tenantSlug = args.includes("--tenant")
     ? args[args.indexOf("--tenant") + 1]
     : "dxd-sales";
-  const defaultType = args.includes("--type")
-    ? (args[args.indexOf("--type") + 1] as "high_school" | "college")
-    : "high_school";
+  const ACCOUNT_TYPES = ["high_school", "college", "library", "company"] as const;
+  type AccountType = (typeof ACCOUNT_TYPES)[number];
+  const typeArg = args.includes("--type") ? args[args.indexOf("--type") + 1] : undefined;
+  const defaultType: AccountType = (ACCOUNT_TYPES as readonly string[]).includes(typeArg ?? "")
+    ? (typeArg as AccountType)
+    : "company";
 
   const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, tenantSlug));
   if (!tenant) {
@@ -89,12 +97,15 @@ async function main() {
 
   const rows = parseCsv(readFileSync(csvPath, "utf8"));
   let imported = 0;
+  let contactsImported = 0;
   for (const row of rows) {
     const name = row.name;
     if (!name) continue;
-    const type =
-      row.type === "college" || row.type === "high_school" ? row.type : defaultType;
-    await db
+    const type = (ACCOUNT_TYPES as readonly string[]).includes(row.type ?? "")
+      ? (row.type as AccountType)
+      : defaultType;
+    const websiteUrl = normalizeUrl(row.website ?? row.website_url ?? "");
+    let [school] = await db
       .insert(schools)
       .values({
         tenantId: tenant.id,
@@ -102,14 +113,45 @@ async function main() {
         type,
         city: row.city || null,
         state: row.state || null,
-        websiteUrl: normalizeUrl(row.website ?? row.website_url ?? ""),
+        websiteUrl,
         ncesId: row.nces_id || null,
         source: "csv",
       })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning();
+    if (!school) {
+      // Row already existed (conflict) — find it so contacts still attach.
+      [school] = await db
+        .select()
+        .from(schools)
+        .where(and(eq(schools.tenantId, tenant.id), eq(schools.name, name)));
+    }
     imported += 1;
+
+    const contactEmail = (row.contact_email ?? "").toLowerCase();
+    if (school && contactEmail && contactEmail.includes("@")) {
+      const [existing] = await db
+        .select({ id: contacts.id })
+        .from(contacts)
+        .where(and(eq(contacts.schoolId, school.id), eq(contacts.email, contactEmail)));
+      if (!existing) {
+        await db.insert(contacts).values({
+          tenantId: tenant.id,
+          schoolId: school.id,
+          name: row.contact_name || null,
+          title: row.contact_title || null,
+          email: contactEmail,
+          emailConfidence: "found",
+          sourceUrl: "csv-import",
+        });
+        contactsImported += 1;
+      }
+    }
   }
-  console.log(`[import:csv] imported ${imported} schools for ${tenantSlug}`);
+  console.log(
+    `[import:csv] imported ${imported} accounts (+${contactsImported} contacts) for ${tenantSlug}`,
+  );
+
 
   if (args.includes("--run")) {
     await enqueueJob(tenant.id, "discover_schools", {}, {

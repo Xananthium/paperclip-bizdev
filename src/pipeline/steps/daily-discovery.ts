@@ -14,6 +14,8 @@ import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { discoverFromFeeds } from "@/discovery/feeds";
 import { suggestRaceEventsFromFeeds } from "@/discovery/event-feeds";
+import { pickDailyTerritories, resolveTenantTerritory } from "@/territory";
+import { getPack } from "./shared";
 
 /** Local wall-clock hour the sweep runs at. Early enough that a tenant
  * sees fresh leads at the start of their working day. */
@@ -173,6 +175,20 @@ export async function enqueueDailyDiscovery(
  * ------------------------------------------------------------------ */
 
 async function sweep(job: Job, timeZone: string, settingsLimit?: number): Promise<void> {
+  // Pack-aware branch: an OSM-hunting pack (config.discoveryHints.
+  // osmCategories) sweeps public map data for ITS categories — a business
+  // tenant must never wake up to collegiate league-feed noise. Packs
+  // without osmCategories keep the original education path untouched.
+  const pack = await getPack();
+  const hints = (pack.config ?? {}) as {
+    discoveryHints?: { osmCategories?: string[]; defaultStates?: string[] };
+  };
+  const osmCategories = hints.discoveryHints?.osmCategories ?? [];
+  if (osmCategories.length > 0) {
+    await osmSweep(job, timeZone, settingsLimit, osmCategories, hints.discoveryHints?.defaultStates);
+    return;
+  }
+
   await emitActivity(
     job.tenantId,
     "pipeline_kicked",
@@ -300,6 +316,66 @@ async function sweep(job: Job, timeZone: string, settingsLimit?: number): Promis
       { meta: { raceEventScanFailed: true } },
     );
   }
+}
+
+async function osmSweep(
+  job: Job,
+  timeZone: string,
+  settingsLimit: number | undefined,
+  categories: string[],
+  packDefaultStates?: string[],
+): Promise<void> {
+  const [tenant] = await db
+    .select({ settings: tenants.settings })
+    .from(tenants)
+    .where(eq(tenants.id, job.tenantId));
+  const resolved = resolveTenantTerritory(tenant?.settings ?? {});
+  const codes = resolved.length
+    ? resolved
+    : (packDefaultStates ?? []).map((s) => `US-${s.trim().toUpperCase()}`);
+
+  if (codes.length === 0) {
+    await emitActivity(
+      job.tenantId,
+      "feed_swept",
+      "Daily sweep: no territory configured — the map hunt needs to know where to look. " +
+        "Set your territory codes in Settings → Territory (e.g. US-WI, DE, GB), or import " +
+        "your client list (CSV).",
+      { meta: { health: "degraded", problems: ["no territory codes configured"], sources: [] } },
+    );
+    return;
+  }
+
+  // Rotate a BLOCK of territory entries per day (tenant-tunable via
+  // settings.dailyDiscoveryAreas, default 4) so an international territory
+  // (~79 areas for all US states + EU + UK) is fully covered in ~3 weeks,
+  // not a quarter. The hunts are staggered 10 minutes apart through the
+  // day so each free public Overpass mirror still sees one polite query at
+  // a time, never a burst.
+  const areasPerDay = Math.max(1, Number(tenant?.settings?.dailyDiscoveryAreas) || 4);
+  const territories = pickDailyTerritories(codes, areasPerDay);
+  const limit = Math.min(Number(job.payload.limit) || settingsLimit || 100, 500);
+
+  await emitActivity(
+    job.tenantId,
+    "pipeline_kicked",
+    `Daily sweep: hunting ${categories.join(", ")} in ${territories.join(", ")} from public map data …`,
+  );
+  const today = localDateString(new Date(), timeZone);
+  for (const [i, territory] of territories.entries()) {
+    await enqueueJob(
+      job.tenantId,
+      "discover_schools",
+      { territory, limit },
+      {
+        dedupeKey: `discover_schools:${job.tenantId}:${territory}:${today}`,
+        runAfter: new Date(Date.now() + i * 10 * 60 * 1000),
+      },
+    );
+  }
+  console.log(
+    `[daily_discovery] OSM pack sweep: enqueued discover_schools for ${territories.join(", ")}`,
+  );
 }
 
 /** FAILURE PATH — the reason this is not a plain `await work(); await

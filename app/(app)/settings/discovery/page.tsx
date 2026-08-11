@@ -7,6 +7,8 @@ import {
   type SourceHealth,
 } from "@/discovery/feed-health";
 import { resolveTimeZone } from "@/pipeline/steps/daily-discovery";
+import { getPack } from "@/pipeline/steps/shared";
+import { resolveTenantTerritory } from "@/territory";
 import { SettingsNav } from "../_components/SettingsNav";
 import { DiscoveryScheduleForm } from "../../_components/DiscoveryScheduleForm";
 
@@ -83,6 +85,10 @@ function SourceCard({ source }: { source: FeedSourceSnapshot }) {
     source.reportedTotal !== null &&
     source.schools !== null &&
     source.reportedTotal > source.schools;
+  // `map:US-PA` sources are the OSM hunt — they find businesses, and each is
+  // visited on its own day of the territory rotation, so "never run" means
+  // "not reached yet", not "catalog entry produced nothing".
+  const isMapHunt = source.source.startsWith("map:");
 
   return (
     <div className={`rounded-xl border p-4 ${style.card}`}>
@@ -100,7 +106,7 @@ function SourceCard({ source }: { source: FeedSourceSnapshot }) {
           <span className={`font-semibold ${style.text}`}>
             {source.schools ?? "—"}
           </span>{" "}
-          institutions
+          {isMapHunt ? "businesses" : "institutions"}
           {incomplete && (
             <span className="text-amber"> of {source.reportedTotal} reported</span>
           )}
@@ -117,8 +123,9 @@ function SourceCard({ source }: { source: FeedSourceSnapshot }) {
       )}
       {source.health === "never-run" && (
         <p className="mt-3 text-xs text-muted">
-          This source is in the engine&apos;s catalog but produced nothing in the
-          last recorded sweep. Run discovery to populate it.
+          {isMapHunt
+            ? "This territory hasn't had its turn yet — the daily sweep hunts one territory entry per day."
+            : "This source is in the engine's catalog but produced nothing in the last recorded sweep. Run discovery to populate it."}
         </p>
       )}
     </div>
@@ -129,8 +136,30 @@ export default async function DiscoverySettingsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
 
+  // Pack-aware catalog: an OSM-hunting pack's sources are its territory
+  // codes (`map:US-PA`, …) hunted a few per day — NOT the collegiate league
+  // feeds. Rendering the feed catalog for a business tenant would show
+  // sources it will never read and hide the hunt it actually runs.
+  const pack = await getPack();
+  const hints = (pack.config ?? {}) as {
+    discoveryHints?: { osmCategories?: string[]; defaultStates?: string[] };
+  };
+  const osmCategories = hints.discoveryHints?.osmCategories ?? [];
+  const isMapHunt = osmCategories.length > 0;
+  const resolvedTerritory = resolveTenantTerritory(auth.tenant.settings);
+  const territory = resolvedTerritory.length
+    ? resolvedTerritory
+    : (hints.discoveryHints?.defaultStates ?? []).map(
+        (s: string) => `US-${s.trim().toUpperCase()}`,
+      );
+
   const [snapshot, pending] = await Promise.all([
-    readDiscoverySnapshot(auth.tenant.id),
+    readDiscoverySnapshot(
+      auth.tenant.id,
+      isMapHunt
+        ? { expected: territory.map((code: string) => `map:${code}`), mergePerSource: true }
+        : {},
+    ),
     pendingDiscoveryRun(auth.tenant.id),
   ]);
 
@@ -143,12 +172,27 @@ export default async function DiscoverySettingsPage() {
     <div>
       <SettingsNav active="/settings/discovery" />
       <h1 className="mb-1 text-2xl font-semibold">Discovery</h1>
+      {isMapHunt ? (
+        <>
+          <p className="mb-2 max-w-2xl text-sm text-muted">
+            Prospects are found by hunting public map data for independent
+            businesses and offices across your territory, a few areas per
+            day. Every hunt reports its own health — a hunt that fails is
+            never allowed to look like a quiet day.
+          </p>
+          <p className="mb-6 max-w-2xl text-xs text-muted">
+            Hunting for:{" "}
+            <span className="font-mono">{osmCategories.join(", ")}</span>
+          </p>
+        </>
+      ) : (
       <p className="mb-6 max-w-2xl text-sm text-muted">
         Prospects are found by reading your target sources&apos; own listings on
         a schedule. These are third-party endpoints with no guarantees, so
         every source reports its own health — and a source that breaks is
         never allowed to look like a quiet day.
       </p>
+      )}
 
       {/* The loud one. A broken reader returning zero is indistinguishable
           from a genuinely quiet sweep in the totals, so it gets its own

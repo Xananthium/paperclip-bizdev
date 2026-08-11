@@ -37,6 +37,9 @@ export const schools = pgTable(
     type: text("type", { enum: ["high_school", "college", "library", "company"] }).notNull(),
     city: text("city"),
     state: text("state"),
+    /** ISO3166-1 alpha-2 ("US", "DE"). NULL on legacy rows = US — the same
+     * assumption isInTerritoryV2 makes, so old data needs no backfill. */
+    country: text("country"),
     websiteUrl: text("website_url"),
     /** The athletics department's site, which for most colleges is a
      * SEPARATE domain (emich.edu → emueagles.com). That is where the coach
