@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, exists, gte, ilike, not } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { leads, schools, signals } from "@/db/schema";
 import { isInTerritory } from "@/territory";
@@ -37,6 +38,7 @@ export default async function LeadsPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const params = await searchParams;
 
   const hasBuyerIntent = buyerIntentEnabled(auth.tenant.settings);
@@ -174,7 +176,7 @@ export default async function LeadsPage({
           <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">{vocab.noun}</th>
                 <th className="px-4 py-2">Type</th>
                 <th className="px-4 py-2">State</th>
                 <th className="px-4 py-2">Tier</th>

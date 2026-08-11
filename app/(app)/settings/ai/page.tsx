@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { integrations } from "@/db/schema";
 import { DEFAULT_PRODUCT_NAME } from "@/branding";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function AiSettingsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   // Status only. The key itself is AES-GCM encrypted in `integrations` and
   // is never decrypted here — nothing on this page needs it, so nothing on
@@ -36,7 +38,7 @@ export default async function AiSettingsPage() {
       <div className="mb-6 max-w-2xl rounded-xl border border-teal/50 bg-teal/10 p-4">
         <p className="text-sm font-semibold text-teal">Discovery works without this.</p>
         <p className="mt-1 text-sm text-muted">
-          {productName} finds schools, crawls them, scores leads and drafts
+          {productName} finds {vocab.nounLower}s, crawls them, scores leads and drafts
           outreach with no API key and no GPU. Everything on this page is
           extra capability you can switch on if you want it — never a
           requirement, and never a degraded experience if you skip it.
@@ -67,6 +69,7 @@ export default async function AiSettingsPage() {
           spendCapUsd: settings.aiSpendCapUsd ?? 20,
         }}
         canEdit={auth.role === "owner"}
+        accountNoun={vocab.noun}
       />
     </div>
   );

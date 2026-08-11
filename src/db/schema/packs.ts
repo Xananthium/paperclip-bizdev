@@ -14,6 +14,12 @@ export interface PackConfig {
   discoveryHints?: { leagues?: { name: string; url: string }[]; searchTerms?: string[] };
   /** URL path fragments prioritized during crawling. */
   crawlPriorityPatterns?: string[];
+  /** What one account is called in the UI ("Client", "Merchant"). Absent =
+   * "School" — the education verticals keep their exact wording. */
+  accountNoun?: string;
+  /** Account types offered when adding an account, first entry = default.
+   * Values must be members of ACCOUNT_TYPES. Absent = the education pair. */
+  accountTypes?: { value: string; label: string }[];
 }
 
 /** An industry pack is DATA: signals, weights, templates for one vertical.

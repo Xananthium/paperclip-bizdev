@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import type { AccountVocab } from "@/packs/vocab";
 
-export function ResearchForm() {
+export function ResearchForm({ vocab }: { vocab: AccountVocab }) {
   const [form, setForm] = useState({
     name: "",
     websiteUrl: "",
-    type: "high_school" as "high_school" | "college",
+    type: vocab.typeOptions[0].value as string,
     state: "",
   });
   const [busy, setBusy] = useState(false);
@@ -46,13 +47,13 @@ export function ResearchForm() {
       className="glow-primary mb-6 flex flex-col gap-3 rounded-xl border border-edge bg-surface p-4 md:flex-row md:flex-wrap md:items-end"
     >
       <label className="flex flex-col gap-1 text-xs text-muted">
-        School name
+        {vocab.noun} name
         <input
           className={`${input} w-full md:w-56`}
           required
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
-          placeholder="Waynesburg University"
+          placeholder={vocab.education ? "Waynesburg University" : "Sam's Woodworks"}
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
@@ -62,20 +63,25 @@ export function ResearchForm() {
           required
           value={form.websiteUrl}
           onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })}
-          placeholder="waynesburg.edu"
+          placeholder={vocab.education ? "waynesburg.edu" : "samswoodworks.com"}
         />
       </label>
-      <label className="flex flex-col gap-1 text-xs text-muted">
-        Type
-        <select
-          className={`${input} w-full md:w-auto`}
-          value={form.type}
-          onChange={(e) => setForm({ ...form, type: e.target.value as "high_school" | "college" })}
-        >
-          <option value="high_school">High school</option>
-          <option value="college">College</option>
-        </select>
-      </label>
+      {vocab.typeOptions.length > 1 && (
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Type
+          <select
+            className={`${input} w-full md:w-auto`}
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value })}
+          >
+            {vocab.typeOptions.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="flex flex-col gap-1 text-xs text-muted">
         State
         <input

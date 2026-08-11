@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import {   signalVisible, leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
@@ -23,6 +24,7 @@ export default async function LeadDetailPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const { id } = await params;
 
   const [lead] = await db
@@ -414,7 +416,7 @@ export default async function LeadDetailPage({
 
       <h2 className="mb-2 text-lg font-medium">Research history</h2>
       <div className="mb-6">
-        <ActivityFeed schoolId={school.id} compact />
+        <ActivityFeed schoolId={school.id} compact accountNoun={vocab.nounLower} />
       </div>
 
       <h2 className="mb-2 text-lg font-medium">Notes</h2>

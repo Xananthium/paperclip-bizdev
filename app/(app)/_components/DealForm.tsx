@@ -3,7 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function DealForm({ schools }: { schools: { id: string; name: string }[] }) {
+export function DealForm({
+  schools,
+  accountNoun = "School",
+}: {
+  schools: { id: string; name: string }[];
+  accountNoun?: string;
+}) {
   const router = useRouter();
   const [form, setForm] = useState({
     schoolId: schools[0]?.id ?? "",
@@ -39,7 +45,7 @@ export function DealForm({ schools }: { schools: { id: string; name: string }[] 
       router.push(`/deals/${data.deal.id}`);
     } else {
       const data = await res.json().catch(() => ({}));
-      setError(data.error === "not_found" ? "That school couldn't be found." : "Couldn't create the deal.");
+      setError(data.error === "not_found" ? `That ${accountNoun.toLowerCase()} couldn't be found.` : "Couldn't create the deal.");
     }
   }
 
@@ -51,7 +57,7 @@ export function DealForm({ schools }: { schools: { id: string; name: string }[] 
       className="glow-primary mb-6 flex flex-col gap-3 rounded-xl border border-edge bg-surface p-4 md:flex-row md:flex-wrap md:items-end"
     >
       <label className="flex flex-col gap-1 text-xs text-muted">
-        School
+        {accountNoun}
         <select
           className={`${input} w-full md:w-56`}
           required

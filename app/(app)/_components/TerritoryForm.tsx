@@ -9,7 +9,7 @@ interface Props {
   canEdit: boolean;
 }
 
-export function TerritoryForm({ initialTerritoryStates, canEdit }: Props) {
+export function TerritoryForm({ initialTerritoryStates, canEdit, accountNoun = "school" }: Props & { accountNoun?: string }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(
     new Set((initialTerritoryStates ?? []).map((code) => code.toUpperCase())),
@@ -61,7 +61,7 @@ export function TerritoryForm({ initialTerritoryStates, canEdit }: Props) {
         <h2 className="mb-1 font-medium">Territory</h2>
         <p className="mb-4 text-xs text-muted">
           States this workspace is allowed to sell into. Leave every state
-          unchecked for a national territory — every state (and any school
+          unchecked for a national territory — every state (and any {accountNoun}
           with no state on file) counts as in-territory.
         </p>
 

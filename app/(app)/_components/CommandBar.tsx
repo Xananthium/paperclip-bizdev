@@ -57,9 +57,9 @@ export function CommandBar() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            // No type: the server defaults it from the active pack.
             name: (args.name as string) || (args.url as string),
             websiteUrl: args.url,
-            type: "high_school",
           }),
         });
         router.push("/activity");

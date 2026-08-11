@@ -159,3 +159,21 @@ describe("governance + banned phrases", () => {
     }
   });
 });
+
+describe("account vocabulary", () => {
+  it("discnxt pack speaks Client/Business (company accounts, no education UI)", async () => {
+    const { vocabFromConfig } = await import("@/packs/vocab");
+    const vocab = vocabFromConfig(pack.config as never);
+    expect(vocab.noun).toBe("Client");
+    expect(vocab.education).toBe(false);
+    expect(vocab.typeOptions).toEqual([{ value: "company", label: "Business" }]);
+  });
+
+  it("packs without accountNoun keep the exact education vocabulary", async () => {
+    const { vocabFromConfig } = await import("@/packs/vocab");
+    const vocab = vocabFromConfig({});
+    expect(vocab.noun).toBe("School");
+    expect(vocab.education).toBe(true);
+    expect(vocab.typeOptions.map((t) => t.value)).toEqual(["high_school", "college"]);
+  });
+});

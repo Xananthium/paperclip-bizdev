@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, exists, inArray, isNotNull, isNull, not, sql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { schools, leads, contacts, enrichmentAttempts } from "@/db/schema";
 import { GENERIC_LOCALPARTS } from "@/crawler/contacts";
@@ -43,6 +44,7 @@ export default async function GapsPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const params = await searchParams;
   // Ruled-out accounts are hidden by default. The whole point of the action
   // is that the list stops showing you work you have already decided about.
@@ -131,9 +133,10 @@ export default async function GapsPage({
       </div>
       <p className="mb-6 max-w-3xl text-sm text-muted">
         Accounts with no address we can send to. They are real prospects — they just need a person
-        for a minute. The fastest fix for most is pasting the school&apos;s athletics site, because
-        that is where college coach contacts live and it is usually a different domain we were never
-        told about.
+        for a minute.{" "}
+        {vocab.education
+          ? "The fastest fix for most is pasting the school's athletics site, because that is where college coach contacts live and it is usually a different domain we were never told about."
+          : `The fastest fix for most is adding a contact from the ${vocab.nounLower}'s own site — an owner or manager email beats a generic inbox every time.`}
       </p>
 
       <div className="mb-4 flex flex-wrap gap-2 text-sm">
@@ -184,7 +187,7 @@ export default async function GapsPage({
           <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">{vocab.noun}</th>
                 <th className="px-4 py-2">State</th>
                 <th className="px-4 py-2 text-right">Score</th>
                 <th className="px-4 py-2">Why</th>
@@ -259,6 +262,7 @@ export default async function GapsPage({
                         schoolName={row.name}
                         athleticsUrl={row.athleticsUrl}
                         disqualifiedReason={row.disqualifiedAt ? row.disqualifiedReason : null}
+                        education={vocab.education}
                       />
                     </td>
                   </tr>

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { SettingsNav } from "../_components/SettingsNav";
 import { CommissionRateForm } from "../../_components/CommissionRateForm";
 import { TerritoryForm } from "../../_components/TerritoryForm";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function CommissionSettingsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   return (
     <div>
@@ -23,6 +25,7 @@ export default async function CommissionSettingsPage() {
       <TerritoryForm
         initialTerritoryStates={auth.tenant.settings.territoryStates}
         canEdit={auth.role === "owner"}
+        accountNoun={vocab.nounLower}
       />
     </div>
   );

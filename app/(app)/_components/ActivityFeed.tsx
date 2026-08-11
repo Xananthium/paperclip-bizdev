@@ -36,9 +36,12 @@ const TYPE_STYLE: Record<string, { icon: string; color: string }> = {
 export function ActivityFeed({
   schoolId,
   compact = false,
+  accountNoun = "school",
 }: {
   schoolId?: string;
   compact?: boolean;
+  /** Lowercase singular for the empty state ("school", "client"). */
+  accountNoun?: string;
 }) {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [paused, setPaused] = useState(false);
@@ -141,7 +144,7 @@ export function ActivityFeed({
         })}
         {loaded && events.length === 0 && (
           <p className="py-8 text-center text-muted/70">
-            Quiet out there. Research a school to see the engine work.
+            Quiet out there. Research a {accountNoun} to see the engine work.
           </p>
         )}
       </div>

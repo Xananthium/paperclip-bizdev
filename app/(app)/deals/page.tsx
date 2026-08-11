@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, eq, ilike, inArray, or, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { deals, schools, users, dealCollections, dealStageHistory } from "@/db/schema";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
@@ -32,6 +33,7 @@ export default async function DealsPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const params = await searchParams;
 
   const conditions = [eq(deals.tenantId, auth.tenant.id)];
@@ -149,7 +151,7 @@ export default async function DealsPage({
         )}
       </div>
 
-      <DealForm schools={schoolRows} />
+      <DealForm schools={schoolRows} accountNoun={vocab.noun} />
 
       <form method="GET" className="mb-4 flex flex-wrap items-center gap-2">
         <input
@@ -194,7 +196,7 @@ export default async function DealsPage({
             <thead className="bg-raised/40 text-left text-muted">
               <tr>
                 <th className="px-4 py-2">Name</th>
-                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">{vocab.noun}</th>
                 <th className="px-4 py-2">Stage</th>
                 <th className="px-4 py-2">Value</th>
                 <th className="px-4 py-2">Expected close</th>

@@ -24,7 +24,8 @@ export function AiKeyForm({
   lastError,
   initial,
   canEdit,
-}: Props) {
+  accountNoun = "School",
+}: Props & { accountNoun?: string }) {
   const router = useRouter();
   const [form, setForm] = useState({ ...initial, apiKey: "" });
   const [busy, setBusy] = useState(false);
@@ -179,7 +180,7 @@ export function AiKeyForm({
         <ul className="space-y-3 text-sm text-muted">
           <li>
             <span className="font-medium text-ink">
-              School names out of prose-shaped sources.
+              {accountNoun} names out of prose-shaped sources.
             </span>{" "}
             Some rosters are announcements and articles rather than tables. The
             deterministic parsers skip those; a language model can read them.

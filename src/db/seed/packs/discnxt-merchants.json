@@ -1,10 +1,12 @@
 {
   "key": "discnxt-merchants",
   "name": "Discnxt — owned websites & ecommerce starters for merchants",
-  "version": 1,
+  "version": 2,
   "config": {
     "sourcePackage": "Discnxt_Pursenda_CRM_Outbound_Ecommerce_Blueprint 2026-08-06",
     "launchMode": "human_approved_drafts_only",
+    "accountNoun": "Client",
+    "accountTypes": [{ "value": "company", "label": "Business" }],
     "decisionTitleKeywords": [
       "owner",
       "founder",

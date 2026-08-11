@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { ActivityFeed } from "../_components/ActivityFeed";
 import { ResearchForm } from "../_components/ResearchForm";
 import { DiscoverForm } from "../_components/DiscoverForm";
@@ -9,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function ActivityPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   return (
     <div className="max-w-4xl">
@@ -18,8 +20,8 @@ export default async function ActivityPage() {
         decision, as it happens.
       </p>
       <DiscoverForm />
-      <ResearchForm />
-      <ActivityFeed />
+      <ResearchForm vocab={vocab} />
+      <ActivityFeed accountNoun={vocab.nounLower} />
     </div>
   );
 }

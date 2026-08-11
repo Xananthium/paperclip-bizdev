@@ -22,11 +22,14 @@ export function GapActions({
   schoolName,
   athleticsUrl,
   disqualifiedReason,
+  education = true,
 }: {
   schoolId: string;
   schoolName: string;
   athleticsUrl: string | null;
   disqualifiedReason?: string | null;
+  /** Education packs get the athletics-site action; business packs don't. */
+  education?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<"none" | "athletics" | "contact" | "disqualify">("none");
@@ -141,13 +144,15 @@ export function GapActions({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-3">
-        <button
-          className={link}
-          disabled={busy}
-          onClick={() => setOpen(open === "athletics" ? "none" : "athletics")}
-        >
-          {athleticsUrl ? "Change athletics site" : "Add athletics site"}
-        </button>
+        {education && (
+          <button
+            className={link}
+            disabled={busy}
+            onClick={() => setOpen(open === "athletics" ? "none" : "athletics")}
+          >
+            {athleticsUrl ? "Change athletics site" : "Add athletics site"}
+          </button>
+        )}
         <button
           className={link}
           disabled={busy}
@@ -200,7 +205,7 @@ export function GapActions({
         </div>
       )}
 
-      {open === "athletics" && (
+      {education && open === "athletics" && (
         <form onSubmit={saveAthletics} className="flex flex-wrap items-center gap-2">
           <input
             className={`${input} w-64`}

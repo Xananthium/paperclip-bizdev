@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, gte, inArray, isNotNull, notInArray, sql as dsql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { leads, schools, emails, jobs, deals, protectedAccounts, raceEvents, signals, signalDefs } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const tenantId = auth.tenant.id;
   // The tile must agree with the gate that actually stops drafts — the
   // tenant's configured bar, not a number frozen at whatever the default
@@ -233,7 +235,7 @@ export default async function DashboardPage() {
             Full activity →
           </Link>
         </div>
-        <ActivityFeed compact />
+        <ActivityFeed compact accountNoun={vocab.nounLower} />
       </div>
 
       {showIntent && (
@@ -296,7 +298,7 @@ export default async function DashboardPage() {
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-raised/40 text-left text-muted">
               <tr>
-                <th className="px-4 py-2">School</th>
+                <th className="px-4 py-2">{vocab.noun}</th>
                 <th className="px-4 py-2">Tier</th>
                 <th className="px-4 py-2 text-right">Score</th>
                 <th className="px-4 py-2">Why (freshest evidence)</th>
