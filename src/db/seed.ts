@@ -108,7 +108,9 @@ async function main() {
       })
       .returning();
     console.log(`[seed] created pack ${pack.key}`);
-  } else if (pack.version !== packFile.version) {
+  }
+  let versionBumped = false;
+  if (pack.version !== packFile.version) {
     // A version bump in the pack file is the author saying "existing installs
     // must pick this up" — config is replaced wholesale (it is pack-authored
     // truth; tenant overrides live in tenants.settings, never in here).
@@ -117,6 +119,7 @@ async function main() {
       .set({ name: packFile.name, version: packFile.version, config: packFile.config })
       .where(eq(industryPacks.id, pack.id))
       .returning();
+    versionBumped = true;
     console.log(`[seed] updated pack ${pack.key} to version ${pack.version}`);
   }
 
@@ -139,6 +142,26 @@ async function main() {
         evidencePhrase: s.evidencePhrase ?? null,
         evidencePhrases: s.evidencePhrases ?? null,
       });
+    } else if (versionBumped) {
+      // A version bump means the pack author changed the criteria themselves —
+      // existing defs get the full refresh an insert would write. Detected
+      // signals keep their def FK, so refreshed weights apply to existing
+      // evidence on the next rescore: pack data is truth.
+      const scoring = resolveScoring(s);
+      await db
+        .update(signalDefs)
+        .set({
+          label: s.label,
+          patterns: s.patterns,
+          defaultWeight: scoring.weight,
+          bucket: scoring.bucket,
+          halfLifeDays: scoring.halfLifeDays,
+          readiness: scoring.readiness,
+          evidencePhrase: s.evidencePhrase ?? null,
+          evidencePhrases: s.evidencePhrases ?? null,
+        })
+        .where(eq(signalDefs.id, existing[0].id));
+      console.log(`[seed] refreshed signal ${s.key}`);
     } else if (s.evidencePhrase || s.evidencePhrases) {
       // Existing installs pick up newly authored phrases on re-seed
       // (additive, never clears a phrase already in the DB).
@@ -249,6 +272,21 @@ async function main() {
       })
       .returning();
     console.log(`[seed] created tenant ${tenant.slug}`);
+  } else if (versionBumped) {
+    // The pack-authored buyer map is this field's single source of truth (no
+    // Settings UI edits it), so a pack version bump carries new titles to
+    // existing installs. Every other setting is a tenant customization and
+    // stays untouched.
+    const packTitles = (packFile.config as { decisionTitleKeywords?: string[] })
+      .decisionTitleKeywords;
+    if (packTitles?.length) {
+      [tenant] = await db
+        .update(tenants)
+        .set({ settings: { ...tenant.settings, decisionTitleKeywords: packTitles } })
+        .where(eq(tenants.id, tenant.id))
+        .returning();
+      console.log(`[seed] refreshed tenant decisionTitleKeywords from pack`);
+    }
   }
 
   const ownerEmail = process.env.OWNER_EMAIL ?? "owner@dxd-sales.local";

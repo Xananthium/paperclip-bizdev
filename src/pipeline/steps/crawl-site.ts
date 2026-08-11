@@ -106,7 +106,7 @@ export async function crawlSiteStep(job: Job): Promise<void> {
     );
   }
 
-  for (const c of discoverContacts(result)) {
+  for (const c of discoverContacts(result, school.type)) {
     const inserted = await db
       .insert(contacts)
       .values({

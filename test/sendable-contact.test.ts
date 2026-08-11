@@ -107,3 +107,35 @@ describe("sendableContact — prefers a titled human", () => {
     expect(await sendableContact(TENANT, SCHOOL)).toBeNull();
   });
 });
+
+/** Account-type-aware rule (audit item 14): an address stored under the
+ * company rule must not be re-blocked at send. The pure helper takes the
+ * account type explicitly; `sendableContact` looks it up from the school row. */
+describe("pickSendableContact — company accounts use the company localpart rule", () => {
+  it("accepts marketing@ for a company account (stored under the company rule, sendable under it too)", async () => {
+    const { pickSendableContact } = await import("@/pipeline/steps/shared");
+    const rows = [contact({ email: "marketing@sams.example" })] as never[];
+    const picked = await pickSendableContact(rows, "company");
+    expect(picked?.email).toBe("marketing@sams.example");
+  });
+
+  it("still rejects marketing@ for a school account, and info@ everywhere (generic inboxes never convert)", async () => {
+    const { pickSendableContact } = await import("@/pipeline/steps/shared");
+    expect(
+      await pickSendableContact([contact({ email: "marketing@example.edu" })] as never[], "college"),
+    ).toBeNull();
+    for (const type of ["company", "college", undefined] as const) {
+      expect(
+        await pickSendableContact([contact({ email: "info@sams.example" })] as never[], type),
+      ).toBeNull();
+    }
+  });
+
+  it("never lets a company account send to noreply@ or customercare@", async () => {
+    const { pickSendableContact } = await import("@/pipeline/steps/shared");
+    for (const email of ["noreply@sams.example", "customercare@sams.example"]) {
+      const rows = [contact({ email })] as never[];
+      expect(await pickSendableContact(rows, "company")).toBeNull();
+    }
+  });
+});

@@ -119,12 +119,24 @@ export async function draftEmailStep(job: Job): Promise<void> {
   // are wanted. They become eligible the moment the pack carries templates
   // that fit them (a matched lane names one).
   if (school.type === "company" && !lane) {
-    console.log(`[draft_email] ${school.name}: sponsor account, no sponsor template yet`);
+    // Lanes-bearing packs (Discnxt) reach here when a company's evidence
+    // matched no lane — say that. Lane-less packs (esports) keep the exact
+    // sponsor wording and reason string.
+    const hasLanes = packLanes(pack.config).length > 0;
+    console.log(
+      `[draft_email] ${school.name}: ${hasLanes ? "no targeting lane matched" : "sponsor account, no sponsor template yet"}`,
+    );
     await emitActivity(
       job.tenantId,
       "draft_created",
-      `${school.name} is ready to contact, but there is no sponsor template yet — not drafted`,
-      { schoolId: school.id, leadId: lead.id, meta: { reason: "no_sponsor_template" } },
+      hasLanes
+        ? `${school.name} is ready to contact, but no targeting lane matched its evidence — not drafted`
+        : `${school.name} is ready to contact, but there is no sponsor template yet — not drafted`,
+      {
+        schoolId: school.id,
+        leadId: lead.id,
+        meta: { reason: hasLanes ? "no_matched_lane" : "no_sponsor_template" },
+      },
     );
     return;
   }

@@ -12,6 +12,7 @@ import {
   emailEvents,
   suppressions,
   type LeadStage,
+  type AccountType,
   signalVisible,
 } from "@/db/schema";
 
@@ -235,19 +236,33 @@ export async function setLeadStage(leadId: string, stage: LeadStage) {
 export { resolveGreetingName } from "@/templates/slots";
 
 
-export async function sendableContact(tenantId: string, schoolId: string) {
+/** Pure send-eligibility rule, account-type aware. The generic-localpart rule
+ * differs by account type (marketing@ is sendable at a company, never at a
+ * school) — the same rule discover-contacts already applies at store time, so
+ * an address stored under the company rule must not be re-blocked at send. */
+export async function pickSendableContact(
+  rows: (typeof contacts.$inferSelect)[],
+  accountType?: AccountType,
+) {
   const { isGenericLocalpart } = await import("@/crawler/contacts");
-  const rows = await db
-    .select()
-    .from(contacts)
-    .where(and(eq(contacts.tenantId, tenantId), eq(contacts.schoolId, schoolId)));
   // Only "found" (scraped-verbatim) emails may be sent to; never generic
   // inboxes (admissions@, info@ …); prefer titled people.
   const sendable = rows.filter(
     (c) =>
       c.email &&
       c.emailConfidence === "found" &&
-      !isGenericLocalpart(c.email.split("@")[0]),
+      !isGenericLocalpart(c.email.split("@")[0], accountType),
   );
   return sendable.sort((a, b) => (a.title && !b.title ? -1 : !a.title && b.title ? 1 : 0))[0] ?? null;
+}
+
+export async function sendableContact(tenantId: string, schoolId: string) {
+  const rows = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.tenantId, tenantId), eq(contacts.schoolId, schoolId)));
+  // Tolerate a missing school row (dev fixtures): undefined type = the strict
+  // education rule, which never widens what is sendable.
+  const [school] = await db.select().from(schools).where(eq(schools.id, schoolId));
+  return pickSendableContact(rows, school?.type);
 }
