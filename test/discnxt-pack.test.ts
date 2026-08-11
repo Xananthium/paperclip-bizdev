@@ -45,8 +45,8 @@ const sig = (key: string, weight = 10): DetectedSignal => ({
 });
 
 describe("discnxt-merchants pack structure", () => {
-  it("has 8 lanes, each claiming only known signals, each with hypothesis + counterargument", () => {
-    expect(lanes).toHaveLength(8);
+  it("has 9 lanes, each claiming only known signals, each with hypothesis + counterargument", () => {
+    expect(lanes).toHaveLength(9);
     const signalKeys = new Set(pack.signals.map((s) => s.key));
     for (const lane of lanes) {
       expect(lane.signalKeys?.every((k) => signalKeys.has(k))).toBe(true);
@@ -63,11 +63,28 @@ describe("discnxt-merchants pack structure", () => {
     }
   });
 
-  it("each lane is reachable via matchLane from its own signals", () => {
+  it("each lane WINS matchLane from its own anchor signal (not merely claims it)", () => {
+    // The v2 assertion only checked that the matched lane CLAIMED the probe
+    // key — artist and cross_sell were unreachable for months because a
+    // priority-1 lane claimed all their signals and the test couldn't see it.
     for (const lane of lanes) {
-      const detected = [sig(lane.signalKeys![0])];
-      const matched = matchLane(lanes, detected);
-      expect(matched?.signalKeys).toContain(lane.signalKeys![0]);
+      const matched = matchLane(lanes, [sig(lane.signalKeys![0])]);
+      expect(matched?.key).toBe(lane.key);
+    }
+  });
+
+  it("every lane's anchor (signalKeys[0]) is a different signal", () => {
+    const anchors = lanes.map((l) => l.signalKeys![0]);
+    expect(new Set(anchors).size).toBe(anchors.length);
+  });
+
+  it("no template contains a pack-banned phrase", () => {
+    const banned = packBannedPhrases(pack.config as never);
+    for (const t of pack.templates as unknown as { key: string; subjectTemplate: string; bodyTemplate: string }[]) {
+      const copy = `${t.subjectTemplate}\n${t.bodyTemplate}`.toLowerCase();
+      for (const phrase of banned) {
+        expect(copy.includes(phrase), `${t.key} contains banned phrase "${phrase}"`).toBe(false);
+      }
     }
   });
 });
@@ -175,5 +192,75 @@ describe("account vocabulary", () => {
     expect(vocab.noun).toBe("School");
     expect(vocab.education).toBe(true);
     expect(vocab.typeOptions.map((t) => t.value)).toEqual(["high_school", "college"]);
+  });
+});
+
+describe("pursenda_b2b lane (Option A)", () => {
+  it("pricing claims dx_014-dx_018 are dated product facts, discovery+ only — never outreach", () => {
+    const outreach = allowedClaims(catalog, "outreach", NOW).map((c) => c.id);
+    const discovery = allowedClaims(catalog, "discovery", NOW).map((c) => c.id);
+    for (const id of ["dx_014", "dx_015", "dx_016", "dx_017", "dx_018"]) {
+      expect(outreach).not.toContain(id);
+      expect(discovery).toContain(id);
+      const claim = (catalog?.claims ?? []).find((c) => c.id === id)!;
+      expect(claim.class).toBe("product_fact");
+      expect(claim.verifiedAt).toBe("2026-08-11");
+    }
+  });
+
+  it("ownership + human-approval claims are outreach-safe", () => {
+    const outreach = allowedClaims(catalog, "outreach", NOW).map((c) => c.id);
+    expect(outreach).toContain("dx_019");
+    expect(outreach).toContain("dx_020");
+  });
+
+  it("founding rates never appear without the list price in the same claim text", () => {
+    for (const id of ["dx_014", "dx_018"]) {
+      const claim = (catalog?.claims ?? []).find((c) => c.id === id)!;
+      expect(claim.text).toMatch(/list/);
+      expect(claim.text).toMatch(/founding/);
+    }
+  });
+
+  it("the lane's six signals are exclusive to it", () => {
+    const lane = lanes.find((l) => l.key === "pursenda_b2b")!;
+    for (const key of lane.signalKeys!) {
+      const claimers = lanes.filter((l) => l.signalKeys!.includes(key));
+      expect(claimers.map((l) => l.key)).toEqual(["pursenda_b2b"]);
+    }
+  });
+});
+
+describe("re-authored patterns actually match the new corpora", () => {
+  const NOW_FROZEN = new Date("2026-08-10T00:00:00Z");
+
+  function packSignal(key: string) {
+    return (pack.signals as { key: string; patterns: Record<string, unknown> }[]).find(
+      (s) => s.key === key,
+    )!;
+  }
+
+  it("builder_fingerprint fires on a generator meta fact line", async () => {
+    const { matchSignal } = await import("@/pipeline/steps/detect-signals");
+    const corpora = { text: "", links: "", jsonld: "", title: "", meta: "generator=Wix.com Website Builder" };
+    expect(matchSignal(packSignal("builder_fingerprint").patterns as never, corpora, NOW_FROZEN)).toBeTruthy();
+  });
+
+  it("insecure_resources fires on an http final_url, slow_pages on the slow bucket", async () => {
+    const { matchSignal } = await import("@/pipeline/steps/detect-signals");
+    const meta = "final_url=http://example.com/\nfetch_ms_bucket=slow";
+    const corpora = { text: "", links: "", jsonld: "", title: "", meta };
+    expect(matchSignal(packSignal("insecure_resources").patterns as never, corpora, NOW_FROZEN)).toBeTruthy();
+    expect(matchSignal(packSignal("slow_pages").patterns as never, corpora, NOW_FROZEN)).toBeTruthy();
+  });
+
+  it("marketplace_storefront fires on an etsy href; stale_site ages via the year token", async () => {
+    const { matchSignal } = await import("@/pipeline/steps/detect-signals");
+    const linksHit = { text: "", links: "https://www.etsy.com/shop/samswood Shop", jsonld: "", title: "", meta: "" };
+    expect(matchSignal(packSignal("marketplace_storefront").patterns as never, linksHit, NOW_FROZEN)).toBeTruthy();
+    const stale = { text: "Copyright 2024 Sam's Woodworks", links: "", jsonld: "", title: "", meta: "" };
+    const fresh = { text: "Copyright 2025 Sam's Woodworks", links: "", jsonld: "", title: "", meta: "" };
+    expect(matchSignal(packSignal("stale_site").patterns as never, stale, NOW_FROZEN)).toBeTruthy();
+    expect(matchSignal(packSignal("stale_site").patterns as never, fresh, NOW_FROZEN)).toBeNull();
   });
 });

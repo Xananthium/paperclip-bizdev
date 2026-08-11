@@ -1,12 +1,17 @@
 {
   "key": "discnxt-merchants",
   "name": "Discnxt — owned websites & ecommerce starters for merchants",
-  "version": 2,
+  "version": 3,
   "config": {
     "sourcePackage": "Discnxt_Pursenda_CRM_Outbound_Ecommerce_Blueprint 2026-08-06",
     "launchMode": "human_approved_drafts_only",
     "accountNoun": "Client",
-    "accountTypes": [{ "value": "company", "label": "Business" }],
+    "accountTypes": [
+      {
+        "value": "company",
+        "label": "Business"
+      }
+    ],
     "decisionTitleKeywords": [
       "owner",
       "founder",
@@ -23,14 +28,32 @@
       "brand operator",
       "creative director",
       "band manager",
-      "studio manager"
+      "studio manager",
+      "vp sales",
+      "vp of sales",
+      "head of sales",
+      "sales director",
+      "director of sales",
+      "revenue operations",
+      "revops",
+      "sales operations",
+      "sales ops",
+      "chief revenue",
+      "business development",
+      "managing partner",
+      "principal"
     ],
     "lanes": [
       {
         "key": "migration",
         "label": "Fragile-builder local business",
         "priority": 1,
-        "signalKeys": ["builder_fingerprint", "stale_site", "insecure_resources", "slow_pages"],
+        "signalKeys": [
+          "builder_fingerprint",
+          "stale_site",
+          "insecure_resources",
+          "slow_pages"
+        ],
         "hypothesis": "the business may be paying for a website builder while still struggling to make routine updates or own the output",
         "reasonsWrong": "the current plan may be free, recently refreshed, or handled by someone who likes it",
         "unknowns": "actual platform bill, who maintains the site, whether portability matters to the owner"
@@ -39,7 +62,10 @@
         "key": "no_site",
         "label": "No effective website",
         "priority": 1,
-        "signalKeys": ["social_only_presence", "parked_domain"],
+        "signalKeys": [
+          "parked_domain",
+          "social_only_presence"
+        ],
         "hypothesis": "the business may need a simple owned home and a direct inquiry route, without learning a builder",
         "reasonsWrong": "social channels may already deliver all the business it wants",
         "unknowns": "whether a site was tried before, who would keep it current"
@@ -48,7 +74,11 @@
         "key": "contractor",
         "label": "Contractor / service-area business",
         "priority": 2,
-        "signalKeys": ["estimate_cta", "stale_site", "builder_fingerprint"],
+        "signalKeys": [
+          "estimate_cta",
+          "stale_site",
+          "builder_fingerprint"
+        ],
         "hypothesis": "an owned site may make services and estimate paths clearer without adding a dashboard to learn",
         "reasonsWrong": "the phone may already ring enough; referrals may make the site irrelevant",
         "unknowns": "lead volume by channel, seasonality, service-area boundaries"
@@ -57,7 +87,12 @@
         "key": "artist",
         "label": "Artist / band / creator / community org",
         "priority": 2,
-        "signalKeys": ["social_only_presence", "merch_potential", "rebrand_or_launch_trigger"],
+        "signalKeys": [
+          "artist_portfolio",
+          "merch_potential",
+          "social_only_presence",
+          "rebrand_or_launch_trigger"
+        ],
         "hypothesis": "a portable site could centralize work, events, booking, and optionally merch in one owned place",
         "reasonsWrong": "platform-native audiences may matter more than an owned home",
         "unknowns": "booking flow, whether merch is a real goal or a someday idea"
@@ -66,7 +101,12 @@
         "key": "small_maker",
         "label": "Small maker / boutique catalog",
         "priority": 1,
-        "signalKeys": ["no_ecommerce_with_catalog_mention", "merch_potential", "rebrand_or_launch_trigger"],
+        "signalKeys": [
+          "no_cart_detected",
+          "no_ecommerce_with_catalog_mention",
+          "merch_potential",
+          "rebrand_or_launch_trigger"
+        ],
         "hypothesis": "the business may want an owned storefront and a direct processor relationship without platform rent",
         "reasonsWrong": "order volume may be too low to justify any store, or wholesale may be the real channel",
         "unknowns": "catalog size, variant complexity, fulfillment capacity, payment readiness"
@@ -75,7 +115,9 @@
         "key": "pod_brand",
         "label": "Print-on-demand brand (pilot only)",
         "priority": 3,
-        "signalKeys": ["pod_indicators"],
+        "signalKeys": [
+          "pod_indicators"
+        ],
         "hypothesis": "payment-to-provider routing may automate most order handling after validation",
         "reasonsWrong": "the current marketplace may already automate enough; margins may not cover a change",
         "unknowns": "provider account ownership, margin after provider/processor/shipping, product-file readiness"
@@ -84,7 +126,9 @@
         "key": "etsy_first",
         "label": "Marketplace-first seller",
         "priority": 2,
-        "signalKeys": ["marketplace_storefront"],
+        "signalKeys": [
+          "marketplace_storefront"
+        ],
         "hypothesis": "the seller may want an owned destination alongside — not necessarily instead of — the marketplace",
         "reasonsWrong": "marketplace discovery may be the whole business; fees may be acceptable rent",
         "unknowns": "share of repeat buyers, email list ownership, brand-vs-marketplace identity"
@@ -93,10 +137,30 @@
         "key": "cross_sell",
         "label": "Existing customer with catalog demand",
         "priority": 2,
-        "signalKeys": ["no_ecommerce_with_catalog_mention", "merch_potential"],
+        "signalKeys": [
+          "active_storefront_no_merch",
+          "no_ecommerce_with_catalog_mention",
+          "merch_potential"
+        ],
         "hypothesis": "an expansion is easier because ownership and support expectations already exist",
         "reasonsWrong": "the current site may already do everything the customer wants",
         "unknowns": "whether budget exists this term, who owns the product data"
+      },
+      {
+        "key": "pursenda_b2b",
+        "label": "B2B team that needs a CRM",
+        "priority": 1,
+        "signalKeys": [
+          "crm_public_ask",
+          "crm_switching",
+          "spreadsheet_pain",
+          "revops_hiring",
+          "b2b_quote_intake",
+          "crm_absence"
+        ],
+        "hypothesis": "the company sells B2B with real inbound — quotes, demos, wholesale — but may be tracking it in inboxes or spreadsheets, where follow-ups quietly slip",
+        "reasonsWrong": "they may already run a CRM invisible from the site; the intake form may feed a system behind a login; a small team may genuinely be fine on a shared inbox",
+        "unknowns": "current tooling, team size, who owns the pipeline day to day"
       }
     ],
     "sequence": {
@@ -104,15 +168,65 @@
       "businessDaysOnly": true,
       "humanApprovalRequired": true,
       "steps": [
-        { "step": 1, "day": 1, "channel": "email", "templatePrefix": "seq1", "job": "Test the strongest evidence-backed relevance hypothesis." },
-        { "step": 2, "day": 1, "channel": "manual", "note": "Manual role/company verification. No automated LinkedIn activity; update evidence only." },
-        { "step": 3, "day": 4, "channel": "email", "templateKey": "seq3_followup1", "job": "Add new evidence, a resource, or a plausible alternative interpretation." },
-        { "step": 4, "day": 4, "channel": "manual", "note": "Manual LinkedIn connection task: short, non-promotional, optional, human executed." },
-        { "step": 5, "day": 7, "channel": "email", "templatePrefix": "seq5", "job": "Distinct second angle; skip if none exists." },
-        { "step": 6, "day": 7, "channel": "manual", "note": "Manual LinkedIn message task, only if connection/message state permits; do not duplicate the email." },
-        { "step": 7, "day": 10, "channel": "email", "templateKey": "seq7_followup2", "job": "Add one approved proof point or direct fit check." },
-        { "step": 8, "day": 10, "channel": "manual", "note": "Manual re-verification task: recheck role/context; no intent inference." },
-        { "step": 9, "day": 13, "channel": "email", "templateKey": "seq9_close_loop", "job": "Neutral close with a legitimate future trigger." }
+        {
+          "step": 1,
+          "day": 1,
+          "channel": "email",
+          "templatePrefix": "seq1",
+          "job": "Test the strongest evidence-backed relevance hypothesis."
+        },
+        {
+          "step": 2,
+          "day": 1,
+          "channel": "manual",
+          "note": "Manual role/company verification. No automated LinkedIn activity; update evidence only."
+        },
+        {
+          "step": 3,
+          "day": 4,
+          "channel": "email",
+          "templateKey": "seq3_followup1",
+          "job": "Add new evidence, a resource, or a plausible alternative interpretation."
+        },
+        {
+          "step": 4,
+          "day": 4,
+          "channel": "manual",
+          "note": "Manual LinkedIn connection task: short, non-promotional, optional, human executed."
+        },
+        {
+          "step": 5,
+          "day": 7,
+          "channel": "email",
+          "templatePrefix": "seq5",
+          "job": "Distinct second angle; skip if none exists."
+        },
+        {
+          "step": 6,
+          "day": 7,
+          "channel": "manual",
+          "note": "Manual LinkedIn message task, only if connection/message state permits; do not duplicate the email."
+        },
+        {
+          "step": 7,
+          "day": 10,
+          "channel": "email",
+          "templateKey": "seq7_followup2",
+          "job": "Add one approved proof point or direct fit check."
+        },
+        {
+          "step": 8,
+          "day": 10,
+          "channel": "manual",
+          "note": "Manual re-verification task: recheck role/context; no intent inference."
+        },
+        {
+          "step": 9,
+          "day": 13,
+          "channel": "email",
+          "templateKey": "seq9_close_loop",
+          "job": "Neutral close with a legitimate future trigger."
+        }
       ],
       "stopConditions": [
         "reply_any_channel",
@@ -126,14 +240,22 @@
       ]
     },
     "productTruth": {
-      "catalog": "discnxt-claims-v1 (price card verified 2026-07-22)",
-      "allowedStatuses": ["approved_public_fact", "approved_public_customer_story"],
+      "catalog": "discnxt-claims-v2 (price card verified 2026-07-22; Pursenda CRM pricing verified against pursenda.com 2026-08-11)",
+      "allowedStatuses": [
+        "approved_public_fact",
+        "approved_public_customer_story"
+      ],
       "rule": "Product claims come only from this catalog and must be allowed for the task. Never shorten the transaction-fee claim to 'no fees'. Fictional NotACatStore examples are architecture proof, never customers, testimonials, or outcome proof.",
       "claims": [
         {
           "id": "dx_001",
           "status": "approved_public_fact",
-          "safeFor": ["research", "outreach", "discovery", "follow_up"],
+          "safeFor": [
+            "research",
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
           "text": "Discnxt builds portable HTML/CSS/JS websites and customers own the published site files under the agreement."
         },
         {
@@ -141,7 +263,10 @@
           "status": "approved_public_fact",
           "class": "product_fact",
           "verifiedAt": "2026-07-22",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "A new standard site is $500 setup plus $195 for the first three-year term ($695 first-term total)."
         },
         {
@@ -149,7 +274,10 @@
           "status": "approved_public_fact",
           "class": "product_fact",
           "verifiedAt": "2026-07-22",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "A standard migration is $700 setup plus $195 for the first three-year term ($895 first-term total)."
         },
         {
@@ -157,37 +285,59 @@
           "status": "approved_public_fact",
           "class": "product_fact",
           "verifiedAt": "2026-07-22",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "A store build is $1,500 one time, then $400 every three years for ecommerce hosting and support."
         },
         {
           "id": "dx_005",
           "status": "approved_public_fact",
-          "safeFor": ["research", "outreach", "discovery", "follow_up"],
+          "safeFor": [
+            "research",
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
           "text": "Discnxt adds no additional platform transaction percentage; processor, provider, shipping, and tax costs are separate."
         },
         {
           "id": "dx_006",
           "status": "approved_public_fact",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "Routine active-term edits can be requested by email; AI may prepare edits and a human reviews AI-sourced changes before publishing."
         },
         {
           "id": "dx_007",
           "status": "approved_public_fact",
-          "safeFor": ["research", "outreach", "discovery", "follow_up"],
+          "safeFor": [
+            "research",
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
           "text": "The public Discnxt site uses no advertising trackers."
         },
         {
           "id": "dx_008",
           "status": "approved_public_customer_story",
-          "safeFor": ["discovery"],
+          "safeFor": [
+            "discovery"
+          ],
           "text": "Live client examples exist for a professional-services site, a band site, and a service-area contractor — shown as work examples, not outcome proof."
         },
         {
           "id": "dx_009",
           "status": "approved_public_fact",
-          "safeFor": ["outreach", "discovery", "follow_up"],
+          "safeFor": [
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
           "text": "Discnxt has a live static-storefront architecture proof (NotACatStore) with a working catalog, cart, checkout, and Stripe payment path; the automated paid-fulfillment router is still production-gated."
         },
         {
@@ -200,33 +350,154 @@
           "id": "dx_011",
           "status": "approved_public_fact",
           "system": "saleor",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "The ecommerce starter uses a Saleor-backed catalog and checkout."
         },
         {
           "id": "dx_012",
           "status": "approved_public_fact",
           "system": "stripe",
-          "safeFor": ["discovery", "follow_up"],
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
           "text": "Payments run through the merchant's own Stripe relationship; card-sensitive data stays with Stripe."
         },
         {
           "id": "dx_013",
           "status": "approved_public_fact",
           "system": "printful",
-          "safeFor": ["discovery"],
+          "safeFor": [
+            "discovery"
+          ],
           "text": "The architecture proof includes Printful-linked product records; automated provider fulfillment remains gated."
+        },
+        {
+          "id": "dx_014",
+          "status": "approved_public_fact",
+          "class": "product_fact",
+          "verifiedAt": "2026-08-11",
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Pursenda configured + managed operation is $5,000 launch configuration plus $3,000 per month at list; the founding-customer rate is $2,500 plus $1,750 per month with a three-month minimum."
+        },
+        {
+          "id": "dx_015",
+          "status": "approved_public_fact",
+          "class": "product_fact",
+          "verifiedAt": "2026-08-11",
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Pursenda configured + self-operated hosting is $399 per month after the system is configured."
+        },
+        {
+          "id": "dx_016",
+          "status": "approved_public_fact",
+          "class": "product_fact",
+          "verifiedAt": "2026-08-11",
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Pursenda flat team plans are $99, $249, and $499 per month, with published seat and account capacity limits."
+        },
+        {
+          "id": "dx_017",
+          "status": "approved_public_fact",
+          "class": "product_fact",
+          "verifiedAt": "2026-08-11",
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Pursenda self-hosted is $2,500 setup plus $199 per month."
+        },
+        {
+          "id": "dx_018",
+          "status": "approved_public_fact",
+          "class": "product_fact",
+          "verifiedAt": "2026-08-11",
+          "safeFor": [
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Owning a Pursenda instance outright is $20,000 at list ($12,000 at the founding-customer rate), with optional support after handover."
+        },
+        {
+          "id": "dx_019",
+          "status": "approved_public_fact",
+          "safeFor": [
+            "research",
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
+          "text": "A Pursenda CRM runs as the customer's own instance — their deployment, their data, portable if they ever leave."
+        },
+        {
+          "id": "dx_020",
+          "status": "approved_public_fact",
+          "safeFor": [
+            "outreach",
+            "discovery",
+            "follow_up"
+          ],
+          "text": "Every outbound email a Pursenda instance drafts is held for human approval before sending — nothing sends untouched."
         }
       ],
       "proofPoints": {
-        "migration": { "claimId": "dx_001", "text": "Discnxt sites are portable HTML/CSS/JS files the business owns under the agreement — leaving never means rebuilding from scratch", "limit": "third-party accounts and internal automation are excluded unless separately agreed" },
-        "no_site": { "claimId": "dx_001", "text": "a simple owned site in portable files the business keeps, with edits requested by email", "limit": "routine edits are human-reviewed, not instant or 24/7" },
-        "contractor": { "claimId": "dx_001", "text": "portable owned files plus clear service and estimate pages, edited by emailing a request", "limit": "routine edits are human-reviewed, not instant or 24/7" },
-        "artist": { "claimId": "dx_001", "text": "one owned home for work, events, and booking in files the artist keeps", "limit": "merch/store scope is quoted separately" },
-        "small_maker": { "claimId": "dx_009", "text": "a live architecture proof with working catalog, cart, checkout, and a Stripe payment path", "limit": "the automated paid-fulfillment router is still production-gated" },
-        "pod_brand": { "claimId": "dx_009", "text": "the same storefront architecture proof, explicitly naming the current fulfillment gate", "limit": "automated fulfillment cannot be quoted until the product flag is approved" },
-        "etsy_first": { "claimId": "dx_009", "text": "an owned storefront alongside the marketplace, on the merchant's own processor relationship", "limit": "the automated paid-fulfillment router is still production-gated" },
-        "cross_sell": { "claimId": "dx_004", "text": "a store build on the existing relationship: $1,500 one time, then $400 every three years for hosting and support", "limit": "store scope and integrations must be quoted" }
+        "migration": {
+          "claimId": "dx_001",
+          "text": "Discnxt sites are portable HTML/CSS/JS files the business owns under the agreement — leaving never means rebuilding from scratch",
+          "limit": "third-party accounts and internal automation are excluded unless separately agreed"
+        },
+        "no_site": {
+          "claimId": "dx_001",
+          "text": "a simple owned site in portable files the business keeps, with edits requested by email",
+          "limit": "routine edits are human-reviewed, not instant or 24/7"
+        },
+        "contractor": {
+          "claimId": "dx_001",
+          "text": "portable owned files plus clear service and estimate pages, edited by emailing a request",
+          "limit": "routine edits are human-reviewed, not instant or 24/7"
+        },
+        "artist": {
+          "claimId": "dx_001",
+          "text": "one owned home for work, events, and booking in files the artist keeps",
+          "limit": "merch/store scope is quoted separately"
+        },
+        "small_maker": {
+          "claimId": "dx_009",
+          "text": "a live architecture proof with working catalog, cart, checkout, and a Stripe payment path",
+          "limit": "the automated paid-fulfillment router is still production-gated"
+        },
+        "pod_brand": {
+          "claimId": "dx_009",
+          "text": "the same storefront architecture proof, explicitly naming the current fulfillment gate",
+          "limit": "automated fulfillment cannot be quoted until the product flag is approved"
+        },
+        "etsy_first": {
+          "claimId": "dx_009",
+          "text": "an owned storefront alongside the marketplace, on the merchant's own processor relationship",
+          "limit": "the automated paid-fulfillment router is still production-gated"
+        },
+        "cross_sell": {
+          "claimId": "dx_004",
+          "text": "a store build on the existing relationship: $1,500 one time, then $400 every three years for hosting and support",
+          "limit": "store scope and integrations must be quoted"
+        },
+        "pursenda_b2b": {
+          "claimId": "dx_019",
+          "text": "the CRM runs as your own instance — your deployment, your data, portable if you ever leave",
+          "limit": "managed operation is a paid service tier; migrating an existing CRM's history is scoped separately"
+        }
       }
     },
     "bannedPhrases": [
@@ -250,28 +521,90 @@
     "governance": {
       "minResearchGate": true,
       "disqualifiers": [
-        { "code": "EXPLICIT_OPT_OUT_OR_DNC", "action": "suppress" },
-        { "code": "NO_VERIFIABLE_BUSINESS_OR_CONTACT_ROUTE", "action": "disqualify" },
-        { "code": "ENTERPRISE_SUITE_MARKETPLACE_OR_SUBSCRIPTIONS_REQUIRED", "action": "human_review" },
-        { "code": "REGULATED_PROHIBITED_OR_INFRINGING_PRODUCTS", "action": "disqualify" },
-        { "code": "UNVERIFIED_ERP_3PL_TAX_INTEGRATION_REQUIRED", "action": "human_review" },
-        { "code": "PERSONALIZED_GOODS_WITHOUT_PROOF_VALIDATION", "action": "pause" },
-        { "code": "MERCHANT_CANNOT_OWN_STRIPE_OR_PROVIDER", "action": "pause" },
-        { "code": "MARGIN_CANNOT_COVER_COSTS", "action": "pause" },
-        { "code": "FALSE_OR_UNSUPPORTED_CLAIMS_REQUESTED", "action": "disqualify" },
-        { "code": "OVER_CATALOG_VARIANT_OR_VOLUME_LIMIT", "action": "human_review" }
+        {
+          "code": "EXPLICIT_OPT_OUT_OR_DNC",
+          "action": "suppress"
+        },
+        {
+          "code": "NO_VERIFIABLE_BUSINESS_OR_CONTACT_ROUTE",
+          "action": "disqualify"
+        },
+        {
+          "code": "ENTERPRISE_SUITE_MARKETPLACE_OR_SUBSCRIPTIONS_REQUIRED",
+          "action": "human_review"
+        },
+        {
+          "code": "REGULATED_PROHIBITED_OR_INFRINGING_PRODUCTS",
+          "action": "disqualify"
+        },
+        {
+          "code": "UNVERIFIED_ERP_3PL_TAX_INTEGRATION_REQUIRED",
+          "action": "human_review"
+        },
+        {
+          "code": "PERSONALIZED_GOODS_WITHOUT_PROOF_VALIDATION",
+          "action": "pause"
+        },
+        {
+          "code": "MERCHANT_CANNOT_OWN_STRIPE_OR_PROVIDER",
+          "action": "pause"
+        },
+        {
+          "code": "MARGIN_CANNOT_COVER_COSTS",
+          "action": "pause"
+        },
+        {
+          "code": "FALSE_OR_UNSUPPORTED_CLAIMS_REQUESTED",
+          "action": "disqualify"
+        },
+        {
+          "code": "OVER_CATALOG_VARIANT_OR_VOLUME_LIMIT",
+          "action": "human_review"
+        },
+        {
+          "code": "ENTERPRISE_CRM_WITH_ADMIN_TEAM",
+          "action": "human_review"
+        },
+        {
+          "code": "ACTIVE_CRM_MIGRATION_UNDER_CONTRACT_ELSEWHERE",
+          "action": "pause"
+        }
       ],
       "routingThresholds": [
-        { "min": 24, "route": "priority" },
-        { "min": 17, "route": "warm_learning" },
-        { "min": 10, "route": "nurture_trigger_only" },
-        { "min": 0, "route": "no_outbound" }
+        {
+          "min": 24,
+          "route": "priority"
+        },
+        {
+          "min": 17,
+          "route": "warm_learning"
+        },
+        {
+          "min": 10,
+          "route": "nurture_trigger_only"
+        },
+        {
+          "min": 0,
+          "route": "no_outbound"
+        }
       ],
       "replyRoutes": [
-        { "classification": "positive", "route": "human_reply_now" },
-        { "classification": "neutral", "route": "human_review" },
-        { "classification": "negative", "route": "close_politely_no_reenroll" },
-        { "classification": "opt_out", "route": "suppress_immediately" }
+        {
+          "classification": "positive",
+          "route": "human_reply_now"
+        },
+        {
+          "classification": "neutral",
+          "route": "human_review"
+        },
+        {
+          "classification": "negative",
+          "route": "close_politely_no_reenroll"
+        },
+        {
+          "classification": "opt_out",
+          "route": "suppress_immediately"
+        }
       ]
     },
     "lifecycleMapping": {
@@ -286,7 +619,7 @@
       "lost_or_no_decision": "closed_lost"
     },
     "discoveryHints": {
-      "geography": "Pittsburgh metro and surrounding Western Pennsylvania first (Cohort 1); U.S. small brands for the ecommerce pilot (Cohort 2)",
+      "geography": "Pittsburgh metro and Western Pennsylvania first (Cohort 1); U.S. small brands for the ecommerce pilot (Cohort 2); B2B companies with quote/demo intake for the Pursenda CRM lane (state-wide, not metro-bound)",
       "searchTerms": [
         "pittsburgh small business",
         "pittsburgh contractor",
@@ -294,15 +627,70 @@
         "pittsburgh artist",
         "pittsburgh boutique",
         "pittsburgh maker",
-        "western pennsylvania services"
+        "western pennsylvania services",
+        "pittsburgh b2b companies",
+        "pittsburgh agency",
+        "companies hiring sales operations"
       ],
-      "osmCategories": ["craft", "shop", "office", "amenity"]
+      "osmCategories": [
+        "craft=jeweller",
+        "craft=photographer",
+        "craft=carpenter",
+        "craft=pottery",
+        "craft=brewery",
+        "craft=confectionery",
+        "craft=plumber",
+        "craft=electrician",
+        "craft=hvac",
+        "craft=roofer",
+        "craft=painter",
+        "shop=boutique",
+        "shop=gift",
+        "shop=art",
+        "shop=craft",
+        "shop=fashion_accessories",
+        "shop=coffee",
+        "office=company",
+        "office=it",
+        "office=advertising_agency",
+        "office=consulting",
+        "office=architect",
+        "office=engineering",
+        "office=estate_agent",
+        "office=insurance"
+      ],
+      "defaultStates": [
+        "US-PA"
+      ]
     },
-    "crawlPriorityPatterns": ["about", "contact", "services", "shop", "store", "products", "pricing", "gallery", "events", "book"],
+    "crawlPriorityPatterns": [
+      "about",
+      "contact",
+      "services",
+      "shop",
+      "store",
+      "products",
+      "pricing",
+      "gallery",
+      "events",
+      "book",
+      "cart",
+      "checkout",
+      "order",
+      "menu",
+      "catalog",
+      "quote",
+      "request",
+      "appointment",
+      "careers",
+      "jobs",
+      "team",
+      "leadership"
+    ],
     "reachBrief": {
-      "provides": "portable, owned websites and ecommerce starters — HTML/CSS/JS files the business owns, with a Saleor-backed catalog and the merchant's own Stripe for stores",
-      "audience": "owners and operators of small local businesses, contractors, artists and bands, small makers, and print-on-demand brands",
-      "helpWith": "owning their web presence and storefront without platform rent, lock-in, or a dashboard to learn",
+      "provides": "portable, owned websites and ecommerce starters — HTML/CSS/JS files the business owns, with a Saleor-backed catalog and the merchant's own Stripe for stores; and Pursenda — a CRM the customer runs as their own instance, where every drafted email waits for human approval",
+      "audience": "owners and operators of small local businesses, contractors, artists and bands, small makers, and print-on-demand brands, and B2B teams that handle quotes and inquiries through a shared inbox or spreadsheet",
+      "helpWith": "owning their web presence and storefront without platform rent, lock-in, or a dashboard to learn; keeping inquiries and follow-ups from quietly slipping",
       "judgeAudience": "a busy small-business owner who gets pitched by web agencies constantly and deletes almost all of it"
     }
   },
@@ -321,8 +709,23 @@
         "it looks like {{client_name}} may be renting its website platform"
       ],
       "patterns": {
-        "keywords": ["wix.com", "squarespace", "godaddy websites", "weebly", "site built with", "powered by wix", "powered by squarespace", "wordpress.com"],
-        "regexes": ["static\\.wixstatic\\.com", "squarespace-cdn\\.com", "godaddysites\\.com", "weeblysite\\.com", "\\.wixsite\\.com"]
+        "keywords": [
+          "site built with",
+          "powered by wix",
+          "powered by squarespace",
+          "powered by godaddy",
+          "powered by weebly"
+        ],
+        "regexes": [
+          "generator=[^\\n]*(wix|squarespace|godaddy|weebly|wordpress|duda|jimdo|webnode)",
+          "assethost=[^\\n]*(wixstatic|squarespace-cdn|godaddysites|weeblysite|wixsite|jimcdn|website-editor)",
+          "\\.wixsite\\.com|\\.godaddysites\\.com|\\.weeblysite\\.com"
+        ],
+        "scope": [
+          "meta",
+          "links",
+          "text"
+        ]
       }
     },
     {
@@ -338,22 +741,37 @@
         "{{client_name}}'s site shows a few dated corners (old copyright year, stale pages)"
       ],
       "patterns": {
-        "keywords": ["copyright 2021", "copyright 2022", "copyright 2023", "© 2021", "© 2022", "© 2023", "under construction", "coming soon", "page not found"],
-        "regexes": ["(copyright|©)\\s*20(1\\d|2[0-3])\\b"]
+        "keywords": [
+          "under construction",
+          "coming soon",
+          "page not found"
+        ],
+        "regexes": [
+          "(copyright|©)\\s*{{PAST_YEARS:2}}\\b"
+        ]
       }
     },
     {
       "key": "insecure_resources",
-      "label": "Insecure or mixed-content resources",
+      "label": "Served over plain HTTP",
       "defaultWeight": 6,
       "bucket": "FIRST_PARTY_DEMAND",
       "halfLifeDays": 90,
       "readiness": "partial",
-      "evidencePhrase": "{{client_name}}'s site loads some resources insecurely",
+      "evidencePhrase": "{{client_name}}'s site is served over plain HTTP — visitors see no padlock",
       "patterns": {
-        "keywords": ["http://"],
-        "regexes": ["src=\\\"http://", "href=\\\"http://[^\\\"]*\\.(css|js)"]
-      }
+        "keywords": [],
+        "regexes": [
+          "final_url=http://"
+        ],
+        "scope": [
+          "meta"
+        ]
+      },
+      "evidencePhrases": [
+        "{{client_name}}'s site is served over plain HTTP — visitors see no padlock",
+        "{{client_name}}'s site doesn't appear to serve visitors over a secure connection"
+      ]
     },
     {
       "key": "social_only_presence",
@@ -368,8 +786,21 @@
         "{{client_name}}'s main web home appears to be a social profile or link hub"
       ],
       "patterns": {
-        "keywords": ["linktr.ee", "find us on facebook", "follow us on instagram", "dm us to order", "message us on facebook"],
-        "regexes": ["linktr\\.ee/", "instagram\\.com/[a-z0-9_.]+/?\\s*$"]
+        "keywords": [
+          "linktr.ee",
+          "find us on facebook",
+          "follow us on instagram",
+          "dm us to order",
+          "message us on facebook",
+          "dm to order"
+        ],
+        "regexes": [
+          "linktr\\.ee/"
+        ],
+        "scope": [
+          "text",
+          "links"
+        ]
       }
     },
     {
@@ -381,8 +812,22 @@
       "readiness": "full",
       "evidencePhrase": "{{client_name}}'s domain appears parked or expired",
       "patterns": {
-        "keywords": ["this domain is parked", "domain is for sale", "this webpage is parked", "renew this domain", "buy this domain"],
-        "regexes": []
+        "keywords": [
+          "this domain is parked",
+          "domain is for sale",
+          "this webpage is parked",
+          "renew this domain",
+          "buy this domain",
+          "is for sale"
+        ],
+        "regexes": [
+          "(assethost|iframehost)=[^\\n]*(sedoparking|parkingcrew|afternic|bodis|undeveloped)"
+        ],
+        "scope": [
+          "text",
+          "title",
+          "meta"
+        ]
       }
     },
     {
@@ -393,7 +838,13 @@
       "halfLifeDays": 180,
       "evidencePhrase": "{{client_name}}'s site leans on call-for-estimate CTAs",
       "patterns": {
-        "keywords": ["call for a free estimate", "call for a quote", "request an estimate", "free estimates", "call us today for"],
+        "keywords": [
+          "call for a free estimate",
+          "call for a quote",
+          "request an estimate",
+          "free estimates",
+          "call us today for"
+        ],
         "regexes": []
       }
     },
@@ -410,8 +861,23 @@
         "{{client_name}}'s store lives on a marketplace rather than an owned domain"
       ],
       "patterns": {
-        "keywords": ["shop on etsy", "our etsy shop", "etsy.com/shop", "ebay store", "visit our amazon store", "available on amazon handmade"],
-        "regexes": ["etsy\\.com/shop/[a-zA-Z0-9]+"]
+        "keywords": [
+          "shop on etsy",
+          "our etsy shop",
+          "ebay store",
+          "visit our amazon store",
+          "available on amazon handmade"
+        ],
+        "regexes": [
+          "etsy\\.com/shop/",
+          "ebay\\.com/(str|usr)/",
+          "amazon\\.com/(handmade|stores)/",
+          "faire\\.com/brand"
+        ],
+        "scope": [
+          "text",
+          "links"
+        ]
       }
     },
     {
@@ -422,7 +888,15 @@
       "halfLifeDays": 90,
       "evidencePhrase": "{{client_name}} looks to be running print-on-demand products",
       "patterns": {
-        "keywords": ["printful", "printify", "print on demand", "printed when you order", "made to order apparel", "teespring", "redbubble"],
+        "keywords": [
+          "printful",
+          "printify",
+          "print on demand",
+          "printed when you order",
+          "made to order apparel",
+          "teespring",
+          "redbubble"
+        ],
         "regexes": []
       }
     },
@@ -434,20 +908,31 @@
       "halfLifeDays": 120,
       "evidencePhrase": "{{client_name}} mentions merch without an obvious owned store",
       "patterns": {
-        "keywords": ["merch coming soon", "merch available at shows", "dm for merch", "merchandise coming", "buy our merch"],
+        "keywords": [
+          "merch coming soon",
+          "merch available at shows",
+          "dm for merch",
+          "merchandise coming",
+          "buy our merch"
+        ],
         "regexes": []
       }
     },
     {
       "key": "slow_pages",
-      "label": "Heavy or slow pages (dated observation)",
+      "label": "Pages measured slow to load",
       "defaultWeight": 4,
       "bucket": "LICENSED_ACCOUNT_INTENT",
       "halfLifeDays": 60,
-      "evidencePhrase": "{{client_name}}'s pages felt heavy when I looked (a dated observation, not a universal claim)",
+      "evidencePhrase": "{{client_name}}'s pages measured slow to load when I fetched them",
       "patterns": {
-        "keywords": ["loading please wait", "please wait while the page loads"],
-        "regexes": []
+        "keywords": [],
+        "regexes": [
+          "fetch_ms_bucket=slow"
+        ],
+        "scope": [
+          "meta"
+        ]
       }
     },
     {
@@ -463,7 +948,16 @@
         "a recent announcement at {{client_name}} caught my attention"
       ],
       "patterns": {
-        "keywords": ["grand opening", "now open", "we've rebranded", "we have rebranded", "new location", "opening soon", "under new ownership", "we're moving"],
+        "keywords": [
+          "grand opening",
+          "now open",
+          "we've rebranded",
+          "we have rebranded",
+          "new location",
+          "opening soon",
+          "under new ownership",
+          "we're moving"
+        ],
         "regexes": []
       }
     },
@@ -480,125 +974,504 @@
         "{{client_name}}'s catalog looks call-to-order rather than buy-online"
       ],
       "patterns": {
-        "keywords": ["call to order", "download our catalog", "price list", "visit us to purchase", "available in store only", "stop by to shop"],
+        "keywords": [
+          "call to order",
+          "download our catalog",
+          "price list",
+          "visit us to purchase",
+          "available in store only",
+          "stop by to shop"
+        ],
         "regexes": []
+      }
+    },
+    {
+      "key": "artist_portfolio",
+      "label": "Artist / band portfolio presence",
+      "defaultWeight": 7,
+      "bucket": "LICENSED_ACCOUNT_INTENT",
+      "halfLifeDays": 120,
+      "evidencePhrase": "{{client_name}}'s presence reads like a working artist or band — portfolio, shows, commissions",
+      "evidencePhrases": [
+        "{{client_name}}'s presence reads like a working artist or band — portfolio, shows, commissions",
+        "{{client_name}} looks like a working creative act with shows or commissions on the calendar"
+      ],
+      "patterns": {
+        "keywords": [
+          "commissions open",
+          "my portfolio",
+          "upcoming shows",
+          "book us for",
+          "original artwork",
+          "new album",
+          "listen to our music"
+        ],
+        "regexes": [
+          "bandcamp\\.com",
+          "behance\\.net",
+          "deviantart\\.com",
+          "soundcloud\\.com"
+        ],
+        "scope": [
+          "text",
+          "links"
+        ]
+      }
+    },
+    {
+      "key": "active_storefront_no_merch",
+      "label": "Active online store (expansion candidate)",
+      "defaultWeight": 6,
+      "bucket": "LICENSED_ACCOUNT_INTENT",
+      "halfLifeDays": 120,
+      "evidencePhrase": "{{client_name}} already sells online — the question is what the store doesn't cover yet",
+      "patterns": {
+        "keywords": [],
+        "regexes": [
+          "/(cart|checkout)\\b",
+          "myshopify\\.com",
+          "bigcartel\\.com"
+        ],
+        "scope": [
+          "links"
+        ]
+      }
+    },
+    {
+      "key": "no_cart_detected",
+      "label": "No cart or checkout path on the site",
+      "defaultWeight": 5,
+      "bucket": "FIRST_PARTY_DEMAND",
+      "halfLifeDays": 90,
+      "evidencePhrase": "{{client_name}}'s site shows no cart or checkout path anywhere",
+      "patterns": {
+        "keywords": [],
+        "regexes": [],
+        "absence": {
+          "regexes": [
+            "/(cart|checkout|add-to-cart)\\b",
+            "myshopify\\.com",
+            "bigcartel\\.com"
+          ],
+          "scope": [
+            "links"
+          ]
+        }
+      }
+    },
+    {
+      "key": "crm_public_ask",
+      "label": "Publicly asking for a CRM recommendation",
+      "defaultWeight": 10,
+      "bucket": "FIRST_PARTY_DEMAND",
+      "halfLifeDays": 45,
+      "readiness": "full",
+      "evidencePhrase": "{{client_name}} has been openly asking what CRM to use",
+      "evidencePhrases": [
+        "{{client_name}} has been openly asking what CRM to use",
+        "someone at {{client_name}} has been shopping for a CRM out loud"
+      ],
+      "patterns": {
+        "keywords": [
+          "what crm should i use",
+          "which crm should i use",
+          "recommend a crm",
+          "crm recommendations",
+          "looking for a crm",
+          "best crm for",
+          "need a crm for",
+          "shopping for a crm"
+        ],
+        "regexes": [
+          "\\b(what|which)\\s+crm\\b",
+          "\\b(recommend|need|looking for)\\s+a\\s+crm\\b"
+        ]
+      }
+    },
+    {
+      "key": "crm_switching",
+      "label": "Switching away from an existing CRM",
+      "defaultWeight": 10,
+      "bucket": "PUBLIC_TRIGGER",
+      "halfLifeDays": 45,
+      "readiness": "full",
+      "evidencePhrase": "{{client_name}} looks to be moving off its current CRM",
+      "evidencePhrases": [
+        "{{client_name}} looks to be moving off its current CRM",
+        "{{client_name}} appears unhappy enough with its CRM to be switching"
+      ],
+      "patterns": {
+        "keywords": [
+          "moving off hubspot",
+          "leaving salesforce",
+          "canceling hubspot",
+          "cancelling salesforce",
+          "replace our crm",
+          "hubspot is too expensive",
+          "salesforce is overkill"
+        ],
+        "regexes": [
+          "\\b(switch\\w*|mov\\w+|migrat\\w+|leav\\w+)\\b[^.]{0,30}\\b(hubspot|salesforce|pipedrive|zoho|crm)\\b"
+        ]
+      }
+    },
+    {
+      "key": "revops_hiring",
+      "label": "Hiring a sales / revenue-operations function",
+      "defaultWeight": 8,
+      "bucket": "PUBLIC_TRIGGER",
+      "halfLifeDays": 60,
+      "readiness": "partial",
+      "evidencePhrase": "{{client_name}} is hiring for a sales or revenue-operations role",
+      "evidencePhrases": [
+        "{{client_name}} is hiring for a sales or revenue-operations role",
+        "{{client_name}}'s careers page shows a sales-operations function being stood up"
+      ],
+      "patterns": {
+        "keywords": [
+          "revenue operations",
+          "sales operations",
+          "first sales hire",
+          "first account executive",
+          "sales ops manager",
+          "hiring a sales development"
+        ],
+        "regexes": [
+          "\\brev\\s?ops\\b",
+          "\\bsales ops\\b"
+        ],
+        "scope": [
+          "text",
+          "links"
+        ]
+      }
+    },
+    {
+      "key": "spreadsheet_pain",
+      "label": "Running the pipeline on spreadsheets",
+      "defaultWeight": 7,
+      "bucket": "FIRST_PARTY_DEMAND",
+      "halfLifeDays": 90,
+      "readiness": "partial",
+      "evidencePhrase": "{{client_name}} appears to track leads or customers in spreadsheets",
+      "patterns": {
+        "keywords": [
+          "spreadsheet is killing us",
+          "tracking leads in excel",
+          "leads in a spreadsheet",
+          "customers in a spreadsheet",
+          "google sheets to track",
+          "managing customers in excel",
+          "excel to track leads"
+        ],
+        "regexes": [
+          "\\b(spreadsheet|excel|google sheets?)\\b[^.]{0,40}\\b(lead|customer|contact|client|pipeline)s?\\b"
+        ]
+      }
+    },
+    {
+      "key": "b2b_quote_intake",
+      "label": "B2B quote / demo / wholesale intake",
+      "defaultWeight": 5,
+      "bucket": "LICENSED_ACCOUNT_INTENT",
+      "halfLifeDays": 120,
+      "evidencePhrase": "{{client_name}} takes quote or wholesale inquiries through its site",
+      "evidencePhrases": [
+        "{{client_name}} takes quote or wholesale inquiries through its site",
+        "{{client_name}}'s site funnels real B2B inquiries — quotes, demos, wholesale"
+      ],
+      "patterns": {
+        "keywords": [
+          "request a quote",
+          "wholesale inquiries",
+          "distributor inquiries",
+          "dealer application",
+          "request a demo",
+          "book a demo"
+        ],
+        "regexes": [
+          "/(request-a-quote|get-a-quote|request-demo|book-a-demo|rfq)\\b"
+        ],
+        "scope": [
+          "text",
+          "links"
+        ]
+      }
+    },
+    {
+      "key": "crm_absence",
+      "label": "No CRM platform fingerprint on the site",
+      "defaultWeight": 4,
+      "bucket": "LICENSED_ACCOUNT_INTENT",
+      "halfLifeDays": 120,
+      "evidencePhrase": "{{client_name}}'s site shows no fingerprint of a known CRM platform",
+      "patterns": {
+        "keywords": [],
+        "regexes": [],
+        "absence": {
+          "regexes": [
+            "(hubspot|hs-scripts|salesforce|pardot|marketo|pipedrive|zoho|gohighlevel)"
+          ],
+          "scope": [
+            "meta",
+            "links"
+          ]
+        }
       }
     }
   ],
   "templates": [
     {
       "key": "seq1_migration",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "the site behind {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I may be connecting the wrong dots, but builder platforms tend to charge rent forever while making routine updates feel like a chore someone keeps postponing.\n\nDoes owning the site outright — plain files you keep, edits requested by email — matter to how you run {{client_name}}, or is the current setup doing its job? If it's already solved, happy to be corrected.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_no_site",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "an owned home for {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} That can be completely deliberate — plenty of businesses run fine on social alone.\n\nI'm curious whether a simple owned page — hours, services, a direct way to reach you, in files you own — would support something customers currently can't do, or whether the current channels already cover it?\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_contractor",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "estimates and {{client_name}}'s site",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I might be reading it wrong, but service businesses often lose estimate requests to a site that's hard to update between seasons.\n\nDo clearer service pages and a simpler estimate path feel worth anything at {{client_name}}, or does the phone already ring enough? Genuinely fine if it's the latter.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_artist",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "one home for {{client_name}}'s work",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Social reach is real, so this may already be working exactly as you want.\n\nWould one owned page that gathers work, dates, booking, and (someday) merch be useful to point people at — in files you keep even if you change direction later — or is the current setup the point?\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_small_maker",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "an owned storefront for {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I may be connecting the wrong dots, but are you trying to build a direct, owned storefront as well, or is the current channel doing what you need?\n\nDiscnxt has a live static-storefront proof using Saleor-backed products and a Stripe payment path. The paid fulfillment router is still being production-gated, so I would rather start with your catalog and operating requirements than pretend every store fits. If useful, I can send a one-page store-readiness teardown; if not, I'm happy to close the loop.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_pod_brand",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "an owned storefront alongside your POD channel",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I may be connecting the wrong dots, but are you trying to build a direct, owned storefront as well, or is the current channel doing what you need?\n\nDiscnxt has a live static-storefront proof using Saleor-backed products and a Stripe payment path. The paid fulfillment router is still being production-gated, so I would rather start with your catalog and operating requirements than pretend every store fits. If useful, I can send a one-page store-readiness teardown; if not, I'm happy to close the loop.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_etsy_first",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "an owned storefront alongside the marketplace",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Marketplace discovery is real, so an owned store would sit alongside it, not replace it.\n\nIs an owned destination — your domain, your processor relationship, your customer list — something you've wanted, or does the marketplace cover what {{client_name}} needs? If useful, I can send a one-page store-readiness teardown; if not, happy to close the loop.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq1_cross_sell",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "adding a store to {{client_name}}'s site",
       "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} Since we already look after your site, this felt worth one direct question rather than a pitch.\n\nIs selling online something {{client_name}} wants this year? If so I can put together a store-readiness teardown against your current catalog; if not, nothing changes and I'll leave it there.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq3_followup1",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "one more note on {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nFollowing up once with something concrete rather than a nudge: {{signal_evidence_sentence}}\n\nThere's also a fair alternative reading — the current setup may be a deliberate choice that serves {{client_name}} fine. If that's the case, telling me so is a complete answer and I'll close the loop.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_migration",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "the maintenance side of {{client_name}}'s site",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: beyond who owns the files, there's the ongoing side — how findable the site is, how fast it loads, and how much friction each small change carries.\n\n{{signal_evidence_sentence}} When {{client_name}} needs a price, a photo, or hours changed, how long does that usually take end to end? That answer usually settles whether any of this is worth a conversation.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_no_site",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "updating things at {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the usual reason businesses avoid a website is the upkeep, not the build.\n\nThe model here is edits by email — you ask, a human reviews, it publishes — with no dashboard to learn. Does the upkeep side match why {{client_name}} hasn't bothered with a site, or is it something else entirely? Either answer helps me stop guessing.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_contractor",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "seasonal updates at {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: for service businesses the site question is usually seasonal — services change, coverage areas change, and the site lags behind the trucks.\n\nWhen {{client_name}}'s offerings shift, does the site keep up, or does it wait until winter? Edits-by-email is the model here; if the site already keeps pace, that's a complete answer.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_artist",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "dates, booking, and {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the practical one. When someone wants to book {{client_name}} or find the next date, where do they land, and does that place stay current without you thinking about it?\n\nIf keeping dates and booking current is the annoying part, that's exactly what an owned page with edits-by-email removes. If it's already smooth, I'm out of angles and will say so.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_small_maker",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "the operations side of a {{client_name}} store",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the operations side, which matters more than the storefront. A store stands or falls on catalog and variants, who takes payment, and how orders get to the mailbox.\n\nHow are orders handled at {{client_name}} today when someone wants to buy — and which part of that would you most like to stop doing by hand? That answer tells us both whether a store build is even worth quoting.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_pod_brand",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "order handling at {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the operations one. For POD brands the question is rarely the storefront — it's catalog mapping, payment, provider routing, and what happens when an order goes sideways.\n\nHow much of {{client_name}}'s order handling is still manual today? I'll be direct that our automated routing is still production-gated, so I'm asking to understand fit, not to promise magic.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_etsy_first",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "who owns {{client_name}}'s customers",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: repeat buyers. On a marketplace the platform owns the customer relationship — the list, the follow-up, the margin on every sale.\n\nDo repeat customers matter to {{client_name}}'s economics, or is each sale mostly new discovery? If repeats matter, an owned store changes who keeps that relationship; if not, the marketplace may honestly be the right home.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq5_cross_sell",
-      "requiredSlots": ["contact_greeting", "client_name", "signal_evidence_sentence", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "what selling online would take for {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note — the concrete one. For {{client_name}} a store would mean: your catalog mapped with variants, checkout on your own Stripe account, and policies for shipping and returns. Store scope always gets quoted, never assumed.\n\nWould it help if I turned your current catalog into a short store-readiness read before any numbers? If the answer's no, I'll close this thread.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq7_followup2",
-      "requiredSlots": ["contact_greeting", "client_name", "approved_proof_point", "proof_point_limit", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "approved_proof_point",
+        "proof_point_limit",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "one proof point, then I'll wrap up",
       "bodyTemplate": "{{contact_greeting}},\n\nOne concrete thing before I stop nudging: {{approved_proof_point}}. To be equally direct about the limit: {{proof_point_limit}}.\n\nIf that's relevant to {{client_name}}, a fifteen-minute look at your current setup would tell us both whether there's anything here. If not, no reply needed — one more note from me and then the thread closes.\n\n{{sender_signoff}}"
     },
     {
       "key": "seq9_close_loop",
-      "requiredSlots": ["contact_greeting", "client_name", "sender_signoff", "unsubscribe_url"],
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
       "subjectTemplate": "closing the loop on {{client_name}}",
       "bodyTemplate": "{{contact_greeting}},\n\nClosing the loop — I'll take the silence as a polite no and won't keep nudging {{client_name}}.\n\nIf a redesign, a renewal notice from your current platform, a rebrand, or a product launch ever puts this back on your desk, the door's open and the context will be waiting. Thanks for the inbox space.\n\n{{sender_signoff}}"
+    },
+    {
+      "key": "seq1_pursenda_b2b",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
+      "subjectTemplate": "how {{client_name}} keeps track of new inquiries",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I may be connecting the wrong dots, but quote requests that land in a shared inbox tend to go quiet when things get busy — not from neglect, just from volume.\n\nWhen a new inquiry reaches {{client_name}}, where does it live until someone answers it — and does anything remind you when a thread stalls? If you already run a system for this, happy to be corrected and I'll close the loop.\n\n{{sender_signoff}}"
+    },
+    {
+      "key": "seq5_pursenda_b2b",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ],
+      "subjectTemplate": "the follow-up side of {{client_name}}'s pipeline",
+      "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the follow-up side. Most teams answer the first inquiry fine — it's the second touch, the stalled quote, the deal nobody chased that leaks revenue.\n\nPursenda is a CRM you own as your own instance — your deployment, your data — and every outbound email it drafts waits for a human to approve it before anything sends. Who at {{client_name}} chases the quotes that go quiet, and would taking that off their plate matter? If it's already handled, that's a complete answer.\n\n{{sender_signoff}}"
     }
   ]
 }
