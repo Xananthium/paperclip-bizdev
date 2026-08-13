@@ -19,6 +19,14 @@ const profileSchema = z
     challenges: z.array(z.string().max(200)).max(20).optional(),
     toolsNeeded: z.array(z.string().max(120)).max(20).optional(),
     infoSources: z.array(z.string().max(200)).max(20).optional(),
+    quote: z.string().max(400).optional(),
+    jobsToBeDone: z.array(z.string().max(300)).max(20).optional(),
+    purchaseTriggers: z.array(z.string().max(200)).max(20).optional(),
+    objections: z.array(z.string().max(400)).max(20).optional(),
+    positioning: z.string().max(400).optional(),
+    messagingHeadline: z.string().max(200).optional(),
+    bestCta: z.string().max(200).optional(),
+    successExperience: z.string().max(500).optional(),
   })
   .strict();
 

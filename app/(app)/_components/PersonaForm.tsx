@@ -38,6 +38,14 @@ const PROFILE_FIELDS: { key: keyof PersonaProfile; label: string; list: boolean 
   { key: "challenges", label: "Biggest challenges", list: true },
   { key: "toolsNeeded", label: "Tools they need", list: true },
   { key: "infoSources", label: "They gain information by", list: true },
+  { key: "quote", label: "Representative quote", list: false },
+  { key: "jobsToBeDone", label: "Jobs to be done", list: true },
+  { key: "purchaseTriggers", label: "Purchase triggers", list: true },
+  { key: "objections", label: "Likely objections (with responses)", list: true },
+  { key: "positioning", label: "Positioning (value proposition)", list: false },
+  { key: "messagingHeadline", label: "Headline that resonates", list: false },
+  { key: "bestCta", label: "Best call to action", list: false },
+  { key: "successExperience", label: "Success experience", list: false },
 ];
 
 type FormState = Partial<PersonaCardData> & {
@@ -49,7 +57,9 @@ function profileTextFrom(profile: PersonaProfile | null | undefined) {
   const out: Partial<Record<keyof PersonaProfile, string>> = {};
   for (const f of PROFILE_FIELDS) {
     const v = profile?.[f.key];
-    out[f.key] = Array.isArray(v) ? v.join(", ") : (v ?? "");
+    // List fields edit one-per-line: items regularly contain commas
+    // ("Track campaign budgets, timelines, and deliverables").
+    out[f.key] = Array.isArray(v) ? v.join("\n") : (v ?? "");
   }
   return out;
 }
@@ -63,7 +73,7 @@ function profileFrom(form: FormState): PersonaProfile | null {
     if (!raw) continue;
     any = true;
     profile[f.key] = f.list
-      ? raw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20)
+      ? raw.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 20)
       : raw;
   }
   return any ? (profile as PersonaProfile) : null;
@@ -132,13 +142,21 @@ function PersonaFields({
         <div key={f.key} className={f.list ? "md:col-span-2" : undefined}>
           <span className={label}>
             {f.label}
-            {f.list ? " (comma-separated)" : ""}
+            {f.list ? " (one per line)" : ""}
           </span>
-          <input
-            className={input}
-            value={profileText[f.key] ?? ""}
-            onChange={(e) => setProfile(f.key, e.target.value)}
-          />
+          {f.list ? (
+            <textarea
+              className={`${input} min-h-16`}
+              value={profileText[f.key] ?? ""}
+              onChange={(e) => setProfile(f.key, e.target.value)}
+            />
+          ) : (
+            <input
+              className={input}
+              value={profileText[f.key] ?? ""}
+              onChange={(e) => setProfile(f.key, e.target.value)}
+            />
+          )}
         </div>
       ))}
       <div className="md:col-span-2">

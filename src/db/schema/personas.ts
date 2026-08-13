@@ -19,6 +19,22 @@ export interface PersonaProfile {
   toolsNeeded?: string[];
   /** "They gain information by" */
   infoSources?: string[];
+  /** Representative quote — the persona in their own words. */
+  quote?: string;
+  /** "When X happens, help me Y" statements. */
+  jobsToBeDone?: string[];
+  /** Events that put this persona in a buying window. */
+  purchaseTriggers?: string[];
+  /** Likely objections, each with the response that answers it. */
+  objections?: string[];
+  /** The one-sentence value proposition for this persona. */
+  positioning?: string;
+  /** The headline that resonates. */
+  messagingHeadline?: string;
+  /** The strongest call to action. */
+  bestCta?: string;
+  /** What "reached value" concretely looks like for this persona. */
+  successExperience?: string;
 }
 
 /** Buyer personas — the "who are we actually talking to" cards (HubSpot-

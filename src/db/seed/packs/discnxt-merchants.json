@@ -1,7 +1,7 @@
 {
   "key": "discnxt-merchants",
   "name": "Discnxt — owned websites & ecommerce starters for merchants",
-  "version": 4,
+  "version": 5,
   "config": {
     "sourcePackage": "Discnxt_Pursenda_CRM_Outbound_Ecommerce_Blueprint 2026-08-06",
     "launchMode": "human_approved_drafts_only",
@@ -728,7 +728,15 @@
       "provides": "portable, owned websites and ecommerce starters — HTML/CSS/JS files the business owns, with a Saleor-backed catalog and the merchant's own Stripe for stores; and Pursenda — a CRM the customer runs as their own instance, where every drafted email waits for human approval",
       "audience": "owners and operators of small local businesses, contractors, artists and bands, small makers, and print-on-demand brands, and B2B teams that handle quotes and inquiries through a shared inbox or spreadsheet",
       "helpWith": "owning their web presence and storefront without platform rent, lock-in, or a dashboard to learn; keeping inquiries and follow-ups from quietly slipping",
-      "judgeAudience": "a busy small-business owner who gets pitched by web agencies constantly and deletes almost all of it"
+      "judgeAudience": "a busy small-business owner who gets pitched by web agencies constantly and deletes almost all of it",
+      "personaPromise": "Turn scattered customer, sales, and marketing activity into clear priorities and measurable growth",
+      "avoid": [
+        "'all-in-one platform' without naming which work it replaces",
+        "broad 'AI-powered insights' promises without showing a decision the insight improves",
+        "feature-heavy CRM language aimed equally at every persona",
+        "enterprise terminology when addressing small-business owners",
+        "unqualified claims that setup is effortless or that every integration is supported"
+      ]
     }
   },
   "signals": [
@@ -1629,7 +1637,7 @@
       "laneKey": "pursenda_b2b",
       "tier": "primary",
       "grouping": "B2B buyers",
-      "howWeHelp": "one place where campaign results, lead follow-ups, and reporting live together — so the manual spreadsheet work that eats her week goes away",
+      "howWeHelp": "Pursenda gives marketing managers a reliable view of campaign performance, lead conversion, and marketing ROI — without hours of manual reporting",
       "profile": {
         "ageRange": "25 to 34 years",
         "education": "Bachelor's degree (e.g. BA, BS)",
@@ -1640,39 +1648,87 @@
           "Facebook"
         ],
         "preferredChannels": [
-          "Email",
-          "Phone",
-          "Social media"
+          "Email first",
+          "Phone for serious evaluations",
+          "Social media for discovery"
         ],
         "measuredBy": [
-          "Campaign performance metrics",
-          "ROI on marketing spend",
-          "Lead generation rates"
+          "Marketing-sourced leads",
+          "Lead conversion rate",
+          "Cost per lead",
+          "Customer acquisition cost",
+          "Return on advertising and marketing spend",
+          "Campaign revenue contribution",
+          "Reporting accuracy and timeliness",
+          "Team delivery against campaign deadlines"
         ],
         "responsibilities": [
-          "Overseeing marketing campaigns",
-          "Analyzing campaign data",
-          "Managing team workflow"
+          "Plan and oversee multichannel marketing campaigns",
+          "Track campaign budgets, timelines, and deliverables",
+          "Analyze performance across channels and audience segments",
+          "Monitor lead generation and conversion",
+          "Coordinate team members, agencies, and sales stakeholders",
+          "Prepare weekly and monthly performance reports",
+          "Recommend budget and campaign changes to leadership"
         ],
         "goals": [
-          "Improve campaign efficiency",
-          "Increase lead conversion rates",
-          "Enhance data-driven decision making"
+          "Reduce the time spent building reports",
+          "Identify high- and low-performing campaigns earlier",
+          "Connect campaign activity to leads, opportunities, and revenue",
+          "Make faster budget-allocation decisions",
+          "Enter leadership meetings confident in the numbers",
+          "Be seen as a strategic leader rather than a campaign coordinator"
         ],
         "reportsTo": "Director of Marketing",
         "challenges": [
-          "Manual reporting processes",
-          "Disparate data sources",
-          "Time-consuming data analysis"
+          "Manual reporting — repeatedly exports data, cleans spreadsheets, recreates recurring reports",
+          "Disparate data — advertising, CRM, web, email, and sales information do not align automatically",
+          "Unclear attribution — hard to show which campaigns generated business outcomes",
+          "Slow insights — problems discovered after money is spent",
+          "Inconsistent definitions between marketing and sales",
+          "Workflow fragmentation — campaign tasks and results live in separate tools",
+          "Data trust — worries leadership will challenge her numbers"
         ],
         "toolsNeeded": [
           "CRM software",
-          "Business intelligence dashboards",
-          "Project management"
+          "Advertising-platform dashboards",
+          "Web analytics",
+          "Email marketing tools",
+          "Business-intelligence dashboards",
+          "Project-management software"
         ],
         "infoSources": [
-          "Industry blogs and webinars"
-        ]
+          "LinkedIn thought-leadership posts",
+          "Marketing analytics webinars",
+          "ROI and attribution guides",
+          "Case studies with quantified time savings"
+        ],
+        "quote": "I don't need another dashboard. I need one reliable view that tells me what is working, what is wasting money, and what we should do next.",
+        "jobsToBeDone": [
+          "When leadership asks how marketing is performing, help me produce a credible answer without rebuilding the analysis",
+          "When a campaign begins to underperform, help me recognize it early and determine what to change",
+          "When I allocate budget, help me compare channels using consistent performance data",
+          "When sales questions lead quality, help me trace leads back to their source and campaign history"
+        ],
+        "purchaseTriggers": [
+          "A leadership request for better ROI reporting",
+          "A growing campaign portfolio",
+          "Increasing advertising costs",
+          "A failed or overspent campaign",
+          "A quarterly planning or budgeting cycle",
+          "Friction between marketing and sales over attribution",
+          "Team growth that makes spreadsheet-based processes unsustainable"
+        ],
+        "objections": [
+          "'We already have dashboards' — show how Pursenda reduces reconciliation work and connects campaign activity to business outcomes",
+          "'Our data is too messy' — demonstrate onboarding, data mapping, validation, and support",
+          "'This could become another tool my team has to maintain' — emphasize automation, reusable reporting, and role-specific views",
+          "'Leadership will ask whether the ROI is measurable' — business case from reporting hours saved, reduced wasted spend, conversion improvement"
+        ],
+        "positioning": "Pursenda gives marketing managers a reliable view of campaign performance, lead conversion, and marketing ROI — without hours of manual reporting",
+        "messagingHeadline": "Know what is driving growth before your next reporting meeting",
+        "bestCta": "See your campaign reporting workflow in Pursenda",
+        "successExperience": "Generates a trusted campaign report in minutes, identifies a meaningful performance issue, and confidently recommends an action to leadership"
       },
       "titleKeywords": [
         "marketing manager",
@@ -1692,7 +1748,7 @@
       "laneKey": "cross_sell",
       "tier": "primary",
       "grouping": "Merchants",
-      "howWeHelp": "connects the store, the customer list, and the marketing into one view — so decisions come from the numbers instead of gut feel across five tabs",
+      "howWeHelp": "Pursenda helps e-commerce operators turn disconnected customer, campaign, and sales data into clear actions that improve revenue, retention, and marketing efficiency",
       "profile": {
         "ageRange": "25 to 34 years",
         "education": "Bachelor's degree (e.g. BA, BS)",
@@ -1703,39 +1759,88 @@
           "LinkedIn"
         ],
         "preferredChannels": [
-          "Email",
-          "Social media",
-          "Phone"
+          "Email and social media for discovery",
+          "Phone for implementation questions"
         ],
         "measuredBy": [
-          "Sales growth",
-          "Customer retention",
-          "Ad spend efficiency"
+          "Revenue and sales growth",
+          "Conversion rate",
+          "Repeat-purchase and customer-retention rates",
+          "Return on advertising spend",
+          "Customer acquisition cost",
+          "Average order value",
+          "Product and inventory turnover",
+          "Promotion profitability"
         ],
         "responsibilities": [
-          "Manage online store operations",
-          "Analyze sales data",
-          "Oversee marketing campaigns"
+          "Manage online-store operations",
+          "Track daily and weekly sales",
+          "Coordinate promotions and paid campaigns",
+          "Monitor customer acquisition and retention",
+          "Review product and category performance",
+          "Support inventory and merchandising decisions",
+          "Resolve operational problems affecting the customer journey"
         ],
         "goals": [
-          "Increase revenue",
-          "Optimize inventory management",
-          "Enhance marketing effectiveness"
+          "Increase profitable revenue",
+          "Improve repeat purchases and customer retention",
+          "Understand which campaigns create valuable customers",
+          "Avoid overstocking and stockouts",
+          "Reduce dependence on intuition",
+          "Scale operations without immediately adding analysts or agencies"
         ],
-        "reportsTo": "N/A",
+        "reportsTo": "Self-directed or business owner",
         "challenges": [
-          "Fragmented data across platforms",
-          "Lack of actionable insights",
-          "Reliance on intuition for decision-making"
+          "Fragmented commerce data — sales, customers, advertising, email, and inventory are separated",
+          "Limited analytical capacity — no time for complex analysis",
+          "Lack of actionable insight — platforms report metrics without explaining priorities",
+          "Uncertain campaign profitability — strong revenue can hide weak margins",
+          "Inventory risk — marketing and demand decisions insufficiently connected",
+          "Retention blind spots — valuable, inactive, or at-risk customers go unrecognized",
+          "Operational overload — urgent daily tasks crowd out strategic analysis"
         ],
         "toolsNeeded": [
-          "CRM software",
-          "Project management",
-          "Content management systems"
+          "E-commerce platform",
+          "CRM or customer database",
+          "Advertising dashboards",
+          "Email and social marketing tools",
+          "Content-management system",
+          "Inventory-management tools",
+          "Spreadsheets"
         ],
         "infoSources": [
-          "Online forums and industry webinars"
-        ]
+          "Instagram and Facebook educational content",
+          "E-commerce operator communities",
+          "Email courses and short webinars",
+          "Customer-retention playbooks"
+        ],
+        "quote": "I can see sales, ads, and customers in separate places, but I need to know what they mean together — and what I should do today.",
+        "jobsToBeDone": [
+          "When sales change, help me understand what caused the change",
+          "When I plan a promotion, help me identify the right products and customer segments",
+          "When advertising costs rise, show me which campaigns still create profitable customers",
+          "When customers become inactive, help me identify and re-engage them",
+          "When I make inventory decisions, give me relevant sales and campaign context"
+        ],
+        "purchaseTriggers": [
+          "Falling sales or repeat-purchase rates",
+          "Advertising costs increasing faster than revenue",
+          "An unsuccessful product launch or promotion",
+          "Inventory problems caused by weak forecasting",
+          "Expansion into additional sales or advertising channels",
+          "Growth that makes manual analysis unmanageable",
+          "Pressure to improve profitability rather than top-line sales"
+        ],
+        "objections": [
+          "'My store platform already has analytics' — show the value of connecting store activity with customer and cross-channel marketing performance",
+          "'I don't have time to configure a complicated system' — guided setup, recommended dashboards, prebuilt e-commerce workflows",
+          "'I'm worried the numbers will be difficult to understand' — plain-language explanations, alerts, recommended next actions",
+          "'I can't justify another monthly tool' — frame value around wasted ad spend, missed retention, avoidable inventory mistakes"
+        ],
+        "positioning": "Pursenda helps e-commerce operators turn disconnected customer, campaign, and sales data into clear actions that improve revenue, retention, and marketing efficiency",
+        "messagingHeadline": "See what is driving your store — and what to do next",
+        "bestCta": "Get a personalized store performance assessment",
+        "successExperience": "Discovers a specific revenue, retention, advertising, or product opportunity she could not easily see in her existing store dashboard"
       },
       "titleKeywords": [
         "ecommerce",
@@ -1754,7 +1859,7 @@
       "laneKey": "pursenda_b2b",
       "tier": "primary",
       "grouping": "B2B buyers",
-      "howWeHelp": "a CRM that's set up FOR him — no tool evaluation, no implementation project, every outbound email held for his approval — so customer relationships stop depending on memory",
+      "howWeHelp": "Pursenda gives small businesses a simple way to organize leads, follow up consistently, and connect marketing activity to sales — without a complicated CRM implementation",
       "profile": {
         "ageRange": "25 to 34 years",
         "education": "Bachelor's degree (e.g. BA, BS)",
@@ -1765,39 +1870,87 @@
           "Facebook"
         ],
         "preferredChannels": [
-          "Email",
-          "Phone",
-          "Social media"
+          "Email for initial information",
+          "Phone for reassurance",
+          "Social media for discovery"
         ],
         "measuredBy": [
-          "Customer retention rate",
           "Sales growth",
-          "Lead conversion rate"
+          "Lead conversion rate",
+          "Customer-retention rate",
+          "Pipeline value",
+          "Follow-up consistency",
+          "Revenue per customer",
+          "Time and cost required to acquire new business"
         ],
         "responsibilities": [
-          "Managing customer relationships",
-          "Overseeing sales strategies",
-          "Implementing marketing campaigns"
+          "Generate and manage sales opportunities",
+          "Maintain customer relationships",
+          "Set sales and marketing priorities",
+          "Follow up with leads and existing customers",
+          "Monitor revenue and pipeline performance",
+          "Coordinate a small team or external contractors",
+          "Make final spending decisions"
         ],
         "goals": [
-          "Improve customer relationship management",
-          "Streamline marketing efforts",
-          "Increase sales efficiency"
+          "Keep every lead and customer interaction organized",
+          "Prevent promising opportunities from being forgotten",
+          "Create a consistent follow-up process",
+          "Understand which marketing efforts generate customers",
+          "Stop worrying that business is being lost through poor follow-up",
+          "Create a foundation that can scale with the company"
         ],
-        "reportsTo": "N/A",
+        "reportsTo": "No one; accountable for the entire business",
         "challenges": [
-          "Feeling overwhelmed by CRM options",
-          "Lack of knowledge on implementation",
-          "Time constraints in evaluating tools"
+          "Too many choices — CRM products appear similar and use confusing terminology",
+          "Implementation uncertainty — doesn't know how to structure data, pipelines, or workflows",
+          "Limited time — researching and configuring competes with revenue work",
+          "Adoption risk — worries the team will stay on email and spreadsheets",
+          "Hidden complexity — add-ons, consultants, and integrations make costs unpredictable",
+          "Weak follow-up — leads and customers fall through the cracks",
+          "Unclear ROI — needs a direct connection between software use and sales outcomes"
         ],
         "toolsNeeded": [
-          "CRM software",
-          "Email",
-          "Project management"
+          "Email inboxes",
+          "Spreadsheets",
+          "Contact lists",
+          "Basic CRM software or free trials",
+          "Calendar reminders"
         ],
         "infoSources": [
-          "Online research and comparison sites"
-        ]
+          "Search and comparison pages",
+          "'CRM for small business' educational content",
+          "Migration guides for spreadsheet users",
+          "Customer stories from similarly sized businesses"
+        ],
+        "quote": "I need something my team will actually use. If it takes weeks to set up or requires a consultant, it's already too complicated.",
+        "jobsToBeDone": [
+          "When a new lead arrives, help me capture it and make sure someone follows up",
+          "When I review the business, show me which opportunities need attention",
+          "When I contact customers, give me the context I need without searching through emails",
+          "When I run a campaign, help me understand whether it created sales",
+          "When I introduce the system to my team, make adoption simple"
+        ],
+        "purchaseTriggers": [
+          "Losing a lead because follow-up was missed",
+          "Hiring the first salesperson or marketing employee",
+          "Customer information becoming difficult to manage",
+          "Revenue growth exposing process weaknesses",
+          "Dissatisfaction with spreadsheets",
+          "A failed CRM implementation",
+          "A need to generate more business without hiring immediately"
+        ],
+        "objections": [
+          "'CRM systems are too complicated' — show a simple, guided workflow around contacts, opportunities, follow-ups, campaigns",
+          "'I don't have time to set this up' — assisted onboarding, templates, data import, clearly defined time-to-value",
+          "'My team won't use it' — demonstrate how it reduces work for users; adoption checklist",
+          "'We can manage this in spreadsheets' — cost of missed follow-ups, incomplete history, manual tracking",
+          "'What will this really cost?' — transparent pricing, included capabilities vs optional services"
+        ],
+        "positioning": "Pursenda gives small businesses a simple way to organize leads, follow up consistently, and connect marketing activity to sales — without a complicated CRM implementation",
+        "messagingHeadline": "A CRM your business can start using — not spend months setting up",
+        "bestCta": "Set up your first sales workflow",
+        "successExperience": "Imports his contacts, creates a simple pipeline, assigns follow-ups, and immediately sees which opportunities require attention"
       },
       "titleKeywords": [
         "owner",

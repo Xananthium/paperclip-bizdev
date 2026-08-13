@@ -247,6 +247,14 @@ describe("pack v4 personas (Mal's team examples, 2026-08-13)", () => {
       expect(persona.profile.measuredBy).toBeTruthy();
       expect(persona.profile.challenges).toBeTruthy();
       expect(persona.profile.toolsNeeded).toBeTruthy();
+      // The deep persona learning (Pursenda Buyer Personas doc, 2026-08-13):
+      // quote, jobs-to-be-done, triggers, objections, positioning all ship.
+      expect(persona.profile.quote).toBeTruthy();
+      expect((persona.profile.jobsToBeDone as string[]).length).toBeGreaterThanOrEqual(4);
+      expect((persona.profile.purchaseTriggers as string[]).length).toBeGreaterThanOrEqual(5);
+      expect((persona.profile.objections as string[]).length).toBeGreaterThanOrEqual(4);
+      expect(persona.profile.positioning).toBeTruthy();
+      expect(persona.profile.successExperience).toBeTruthy();
     }
   });
 
