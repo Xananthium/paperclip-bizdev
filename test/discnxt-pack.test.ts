@@ -45,8 +45,8 @@ const sig = (key: string, weight = 10): DetectedSignal => ({
 });
 
 describe("discnxt-merchants pack structure", () => {
-  it("has 9 lanes, each claiming only known signals, each with hypothesis + counterargument", () => {
-    expect(lanes).toHaveLength(9);
+  it("has 11 lanes, each claiming only known signals, each with hypothesis + counterargument", () => {
+    expect(lanes).toHaveLength(11);
     const signalKeys = new Set(pack.signals.map((s) => s.key));
     for (const lane of lanes) {
       expect(lane.signalKeys?.every((k) => signalKeys.has(k))).toBe(true);
@@ -228,6 +228,72 @@ describe("pursenda_b2b lane (Option A)", () => {
       const claimers = lanes.filter((l) => l.signalKeys!.includes(key));
       expect(claimers.map((l) => l.key)).toEqual(["pursenda_b2b"]);
     }
+  });
+});
+
+describe("pack v4 personas (Mal's team examples, 2026-08-13)", () => {
+  const personas = (pack as unknown as {
+    personas: { key: string; laneKey: string; grouping: string; titleKeywords: string[]; profile: Record<string, unknown> }[];
+  }).personas;
+
+  it("ships the three example personas with structured profiles", () => {
+    expect(personas.map((p) => p.key).sort()).toEqual([
+      "ecommerce_operator",
+      "marketing_manager",
+      "owner_operator",
+    ]);
+    for (const persona of personas) {
+      expect(persona.grouping).toBeTruthy();
+      expect(persona.profile.measuredBy).toBeTruthy();
+      expect(persona.profile.challenges).toBeTruthy();
+      expect(persona.profile.toolsNeeded).toBeTruthy();
+    }
+  });
+
+  it("every persona laneKey references a real lane", () => {
+    const laneKeys = new Set(lanes.map((l) => l.key));
+    for (const persona of personas) expect(laneKeys.has(persona.laneKey)).toBe(true);
+  });
+
+  it("no over-broad title keyword (longest-match means 'manager' alone would capture everything)", () => {
+    const BANNED = new Set(["manager", "director", "lead", "head", "chief", "sales", "marketing"]);
+    for (const persona of personas) {
+      for (const kw of persona.titleKeywords) {
+        expect(BANNED.has(kw), `${persona.key} has over-broad keyword "${kw}"`).toBe(false);
+      }
+    }
+  });
+
+  it("no title keyword appears in two personas (deterministic matching)", () => {
+    const all = personas.flatMap((p) => p.titleKeywords);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
+
+describe("email_automation + hosting lanes (buyer-intent coverage for all five offers)", () => {
+  it("newsletter_manual_intake fires on hand-collected signup copy", async () => {
+    const { matchSignal } = await import("@/pipeline/steps/detect-signals");
+    const packSignal = (key: string) =>
+      (pack.signals as { key: string; patterns: Record<string, unknown> }[]).find((s) => s.key === key)!;
+    const corpora = { text: "Join our mailing list — just email us at hello@shop.com to subscribe.", links: "", jsonld: "", title: "", meta: "" };
+    expect(matchSignal(packSignal("newsletter_manual_intake").patterns as never, corpora, NOW)).toBeTruthy();
+  });
+
+  it("free_or_subdomain_host fires on a free-host final_url fact line", async () => {
+    const { matchSignal } = await import("@/pipeline/steps/detect-signals");
+    const packSignal = (key: string) =>
+      (pack.signals as { key: string; patterns: Record<string, unknown> }[]).find((s) => s.key === key)!;
+    const hit = { text: "", links: "", jsonld: "", title: "", meta: "final_url=https://sams-woodworks.wixsite.com/home" };
+    const miss = { text: "", links: "", jsonld: "", title: "", meta: "final_url=https://samswoodworks.com/" };
+    expect(matchSignal(packSignal("free_or_subdomain_host").patterns as never, hit, NOW)).toBeTruthy();
+    expect(matchSignal(packSignal("free_or_subdomain_host").patterns as never, miss, NOW)).toBeNull();
+  });
+
+  it("esp_absence is an absence signal scoped to meta+links (same shape as crm_absence)", () => {
+    const sig = (pack.signals as { key: string; patterns: { absence?: { scope: string[] } } }[]).find(
+      (s) => s.key === "esp_absence",
+    )!;
+    expect(sig.patterns.absence?.scope).toEqual(["meta", "links"]);
   });
 });
 

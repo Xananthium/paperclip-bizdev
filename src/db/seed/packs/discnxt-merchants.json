@@ -1,7 +1,7 @@
 {
   "key": "discnxt-merchants",
   "name": "Discnxt — owned websites & ecommerce starters for merchants",
-  "version": 3,
+  "version": 4,
   "config": {
     "sourcePackage": "Discnxt_Pursenda_CRM_Outbound_Ecommerce_Blueprint 2026-08-06",
     "launchMode": "human_approved_drafts_only",
@@ -161,6 +161,33 @@
         "hypothesis": "the company sells B2B with real inbound — quotes, demos, wholesale — but may be tracking it in inboxes or spreadsheets, where follow-ups quietly slip",
         "reasonsWrong": "they may already run a CRM invisible from the site; the intake form may feed a system behind a login; a small team may genuinely be fine on a shared inbox",
         "unknowns": "current tooling, team size, who owns the pipeline day to day"
+      },
+      {
+        "key": "email_automation",
+        "label": "Collects subscribers by hand, no email platform",
+        "priority": 2,
+        "hypothesis": "the business invites newsletter/mailing-list signups but shows no email-platform fingerprint — subscribers likely land in an inbox or spreadsheet, and nothing goes out on a schedule",
+        "reasonsWrong": "an email platform may be wired behind a form we can't fingerprint; the list may be tiny and serviced fine by hand; the signup copy may be a leftover from an abandoned effort",
+        "unknowns": "list size, how often they actually send, who writes the emails",
+        "signalKeys": [
+          "newsletter_manual_intake",
+          "esp_absence",
+          "rebrand_or_launch_trigger"
+        ]
+      },
+      {
+        "key": "hosting",
+        "label": "Site lives on a free host or measured poor infrastructure",
+        "priority": 2,
+        "hypothesis": "the site runs on a free/subdomain host or measurably struggling infrastructure — hosting is a default that happened to them, not a choice they made",
+        "reasonsWrong": "the free tier may be a deliberate, sufficient choice; slowness can be transient or our vantage point; some franchises mandate the platform",
+        "unknowns": "whether anyone owns the site day to day, what happens when it goes down, domain ownership",
+        "signalKeys": [
+          "free_or_subdomain_host",
+          "slow_pages",
+          "insecure_resources",
+          "stale_site"
+        ]
       }
     ],
     "sequence": {
@@ -497,6 +524,16 @@
           "claimId": "dx_019",
           "text": "the CRM runs as your own instance — your deployment, your data, portable if you ever leave",
           "limit": "managed operation is a paid service tier; migrating an existing CRM's history is scoped separately"
+        },
+        "email_automation": {
+          "claimId": "dx_020",
+          "text": "every outbound email the system drafts is held for human approval before it can send — automation never speaks for the business unreviewed",
+          "limit": "sending stays disabled until deliverability (SPF/DKIM/DMARC) is verified on the customer's domain"
+        },
+        "hosting": {
+          "claimId": "dx_001",
+          "text": "the site moves to hosting the business controls, in portable files it owns under the agreement — the domain and the files leave together",
+          "limit": "third-party accounts and platform-locked content are migrated only as separately agreed"
         }
       }
     },
@@ -1218,6 +1255,70 @@
           ]
         }
       }
+    },
+    {
+      "key": "newsletter_manual_intake",
+      "label": "Invites mailing-list signups without an email platform's form",
+      "defaultWeight": 6,
+      "bucket": "FIRST_PARTY_DEMAND",
+      "halfLifeDays": 90,
+      "readiness": "partial",
+      "patterns": {
+        "keywords": [
+          "email us to subscribe",
+          "email us to join our",
+          "to join our mailing list, email",
+          "send us an email to subscribe",
+          "email to be added to our list",
+          "sign up in store for our newsletter"
+        ],
+        "regexes": [
+          "(join|sign up for) our (newsletter|mailing list)[^.\\n]{0,60}(email|write) us"
+        ],
+        "scope": [
+          "text"
+        ]
+      },
+      "evidencePhrase": "{{client_name}} invites newsletter signups by asking people to email in"
+    },
+    {
+      "key": "esp_absence",
+      "label": "No email-platform fingerprint on the site",
+      "defaultWeight": 4,
+      "bucket": "LICENSED_ACCOUNT_INTENT",
+      "halfLifeDays": 120,
+      "patterns": {
+        "keywords": [],
+        "regexes": [],
+        "absence": {
+          "regexes": [
+            "(mailchimp|list-manage|klaviyo|constantcontact|convertkit|kit\\.com|mailerlite|activecampaign|brevo|sendinblue|omnisend|drip\\.com|beehiiv|buttondown)"
+          ],
+          "scope": [
+            "meta",
+            "links"
+          ]
+        }
+      },
+      "evidencePhrase": "{{client_name}}'s site shows no fingerprint of a known email platform"
+    },
+    {
+      "key": "free_or_subdomain_host",
+      "label": "Site served from a free host or platform subdomain",
+      "defaultWeight": 7,
+      "bucket": "FIRST_PARTY_DEMAND",
+      "halfLifeDays": 180,
+      "readiness": "partial",
+      "patterns": {
+        "keywords": [],
+        "regexes": [
+          "final_url=https?://[^\\n]*(wixsite\\.com|weebly\\.com|godaddysites\\.com|square\\.site|blogspot\\.|wordpress\\.com|webflow\\.io|netlify\\.app|000webhostapp|freehostia|infinityfree)"
+        ],
+        "scope": [
+          "meta"
+        ]
+      },
+      "evidencePhrase": "{{client_name}}'s site is served from a free-host subdomain rather than its own domain"
     }
   ],
   "templates": [
@@ -1472,6 +1573,244 @@
       ],
       "subjectTemplate": "the follow-up side of {{client_name}}'s pipeline",
       "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note: the follow-up side. Most teams answer the first inquiry fine — it's the second touch, the stalled quote, the deal nobody chased that leaks revenue.\n\nPursenda is a CRM you own as your own instance — your deployment, your data — and every outbound email it drafts waits for a human to approve it before anything sends. Who at {{client_name}} chases the quotes that go quiet, and would taking that off their plate matter? If it's already handled, that's a complete answer.\n\n{{sender_signoff}}"
+    },
+    {
+      "key": "seq1_email_automation",
+      "subjectTemplate": "how {{client_name}} keeps in touch between visits",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} I may be reading it wrong, but lists collected by hand tend to grow quietly and then sit — not from neglect, just because sending is one more job nobody owns.\n\nWhen someone joins {{client_name}}'s list, what actually goes out to them, and how often? If there's already a rhythm to it, happy to be corrected and I'll close the loop.\n\n{{sender_signoff}}",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ]
+    },
+    {
+      "key": "seq5_email_automation",
+      "subjectTemplate": "the emails after the first one",
+      "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note. A newsletter is one job; the quieter one is what happens after someone buys or asks a question — the thank-you, the reminder, the \"it's been a while.\" Those only happen when a system sends them.\n\nDoes anything at {{client_name}} follow up on its own today, or does every email start with a person remembering to write it? Genuinely asking — if it's handled, that's a fine answer.\n\n{{sender_signoff}}",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "sender_signoff",
+        "unsubscribe_url"
+      ]
+    },
+    {
+      "key": "seq1_hosting",
+      "subjectTemplate": "where {{client_name}}'s site lives",
+      "bodyTemplate": "{{contact_greeting}},\n\n{{signal_evidence_sentence}} That's usually a sign hosting was a default that came with the builder, not a choice anyone sat down and made — which is fine right up until the day it matters.\n\nIf the site went down on a Saturday, who would {{client_name}} call, and would they pick up? If there's a real answer to that, happy to be corrected and I'll close the loop.\n\n{{sender_signoff}}",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "signal_evidence_sentence",
+        "sender_signoff",
+        "unsubscribe_url"
+      ]
+    },
+    {
+      "key": "seq5_hosting",
+      "subjectTemplate": "who owns {{client_name}}'s address on the internet",
+      "bodyTemplate": "{{contact_greeting}},\n\nDifferent angle from my last note. On a free host, the domain, the files, and often the email addresses belong to the platform's terms, not to {{client_name}} — moving later means rebuilding, and the address customers bookmarked may not come along.\n\nDo you know offhand whether {{client_name}} could take its site and domain elsewhere tomorrow? If the answer is yes, you're ahead of most and I'll leave it there.\n\n{{sender_signoff}}",
+      "requiredSlots": [
+        "contact_greeting",
+        "client_name",
+        "sender_signoff",
+        "unsubscribe_url"
+      ]
+    }
+  ],
+  "personas": [
+    {
+      "key": "marketing_manager",
+      "name": "Megan Mitchell — Marketing Manager",
+      "roleTitle": "Marketing Manager · Head of Marketing",
+      "laneKey": "pursenda_b2b",
+      "tier": "primary",
+      "grouping": "B2B buyers",
+      "howWeHelp": "one place where campaign results, lead follow-ups, and reporting live together — so the manual spreadsheet work that eats her week goes away",
+      "profile": {
+        "ageRange": "25 to 34 years",
+        "education": "Bachelor's degree (e.g. BA, BS)",
+        "industry": "Marketing",
+        "socialNetworks": [
+          "LinkedIn",
+          "X",
+          "Facebook"
+        ],
+        "preferredChannels": [
+          "Email",
+          "Phone",
+          "Social media"
+        ],
+        "measuredBy": [
+          "Campaign performance metrics",
+          "ROI on marketing spend",
+          "Lead generation rates"
+        ],
+        "responsibilities": [
+          "Overseeing marketing campaigns",
+          "Analyzing campaign data",
+          "Managing team workflow"
+        ],
+        "goals": [
+          "Improve campaign efficiency",
+          "Increase lead conversion rates",
+          "Enhance data-driven decision making"
+        ],
+        "reportsTo": "Director of Marketing",
+        "challenges": [
+          "Manual reporting processes",
+          "Disparate data sources",
+          "Time-consuming data analysis"
+        ],
+        "toolsNeeded": [
+          "CRM software",
+          "Business intelligence dashboards",
+          "Project management"
+        ],
+        "infoSources": [
+          "Industry blogs and webinars"
+        ]
+      },
+      "titleKeywords": [
+        "marketing manager",
+        "marketing director",
+        "head of marketing",
+        "marketing lead",
+        "cmo",
+        "chief marketing",
+        "digital marketing manager",
+        "growth marketing"
+      ]
+    },
+    {
+      "key": "ecommerce_operator",
+      "name": "Eleanor Edwards — E-commerce Operator",
+      "roleTitle": "E-commerce Operator · Online Store Manager",
+      "laneKey": "cross_sell",
+      "tier": "primary",
+      "grouping": "Merchants",
+      "howWeHelp": "connects the store, the customer list, and the marketing into one view — so decisions come from the numbers instead of gut feel across five tabs",
+      "profile": {
+        "ageRange": "25 to 34 years",
+        "education": "Bachelor's degree (e.g. BA, BS)",
+        "industry": "Retail",
+        "socialNetworks": [
+          "Facebook",
+          "Instagram",
+          "LinkedIn"
+        ],
+        "preferredChannels": [
+          "Email",
+          "Social media",
+          "Phone"
+        ],
+        "measuredBy": [
+          "Sales growth",
+          "Customer retention",
+          "Ad spend efficiency"
+        ],
+        "responsibilities": [
+          "Manage online store operations",
+          "Analyze sales data",
+          "Oversee marketing campaigns"
+        ],
+        "goals": [
+          "Increase revenue",
+          "Optimize inventory management",
+          "Enhance marketing effectiveness"
+        ],
+        "reportsTo": "N/A",
+        "challenges": [
+          "Fragmented data across platforms",
+          "Lack of actionable insights",
+          "Reliance on intuition for decision-making"
+        ],
+        "toolsNeeded": [
+          "CRM software",
+          "Project management",
+          "Content management systems"
+        ],
+        "infoSources": [
+          "Online forums and industry webinars"
+        ]
+      },
+      "titleKeywords": [
+        "ecommerce",
+        "e-commerce",
+        "online store",
+        "store manager",
+        "shop manager",
+        "retail operations",
+        "merchandis"
+      ]
+    },
+    {
+      "key": "owner_operator",
+      "name": "Bradley Businessman — Small Business Owner",
+      "roleTitle": "Owner · Founder · Proprietor",
+      "laneKey": "pursenda_b2b",
+      "tier": "primary",
+      "grouping": "B2B buyers",
+      "howWeHelp": "a CRM that's set up FOR him — no tool evaluation, no implementation project, every outbound email held for his approval — so customer relationships stop depending on memory",
+      "profile": {
+        "ageRange": "25 to 34 years",
+        "education": "Bachelor's degree (e.g. BA, BS)",
+        "industry": "Sales",
+        "socialNetworks": [
+          "LinkedIn",
+          "X",
+          "Facebook"
+        ],
+        "preferredChannels": [
+          "Email",
+          "Phone",
+          "Social media"
+        ],
+        "measuredBy": [
+          "Customer retention rate",
+          "Sales growth",
+          "Lead conversion rate"
+        ],
+        "responsibilities": [
+          "Managing customer relationships",
+          "Overseeing sales strategies",
+          "Implementing marketing campaigns"
+        ],
+        "goals": [
+          "Improve customer relationship management",
+          "Streamline marketing efforts",
+          "Increase sales efficiency"
+        ],
+        "reportsTo": "N/A",
+        "challenges": [
+          "Feeling overwhelmed by CRM options",
+          "Lack of knowledge on implementation",
+          "Time constraints in evaluating tools"
+        ],
+        "toolsNeeded": [
+          "CRM software",
+          "Email",
+          "Project management"
+        ],
+        "infoSources": [
+          "Online research and comparison sites"
+        ]
+      },
+      "titleKeywords": [
+        "owner",
+        "founder",
+        "co-founder",
+        "proprietor",
+        "president",
+        "principal",
+        "managing partner",
+        "general manager",
+        "ceo",
+        "chief executive"
+      ]
     }
   ]
 }
