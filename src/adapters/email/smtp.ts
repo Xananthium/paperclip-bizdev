@@ -14,13 +14,23 @@ import type {
 import { decryptCredentials } from "./crypto";
 import { assertPublicHost } from "@/lib/net-guard";
 
-function transportFor(creds: SmtpCredentials) {
-  return nodemailer.createTransport({
+/** Nodemailer's defaults wait ~2 minutes to establish a connection, which
+ * turns a firewalled outbound port into a button that silently hangs. A
+ * mail server that hasn't answered in 10s isn't going to. */
+export function transportOptions(creds: SmtpCredentials) {
+  return {
     host: creds.host,
     port: creds.port,
     secure: creds.secure,
     auth: { user: creds.user, pass: creds.pass },
-  });
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  };
+}
+
+function transportFor(creds: SmtpCredentials) {
+  return nodemailer.createTransport(transportOptions(creds));
 }
 
 async function testConnection(

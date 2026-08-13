@@ -6,6 +6,19 @@ set -e
 
 ROLE="${RUN_ROLE:-web}"
 
+# CREDENTIALS_KEY must be 64 hex chars (AES-256 key). An unset or placeholder
+# key doesn't fail at boot — it fails weeks later as a bare "internal_error"
+# the first time someone connects a mailbox. Fail loudly here instead.
+case "$CREDENTIALS_KEY" in
+  *[!0-9a-fA-F]*|"")
+    echo "[entrypoint] FATAL: CREDENTIALS_KEY must be 64 hex characters (openssl rand -hex 32); got '${CREDENTIALS_KEY:-<empty>}'" >&2
+    exit 1 ;;
+esac
+if [ "${#CREDENTIALS_KEY}" -ne 64 ]; then
+  echo "[entrypoint] FATAL: CREDENTIALS_KEY must be exactly 64 hex characters (openssl rand -hex 32); got ${#CREDENTIALS_KEY}" >&2
+  exit 1
+fi
+
 echo "[entrypoint] waiting for database ..."
 # Wait until Postgres answers (max ~60s).
 i=0

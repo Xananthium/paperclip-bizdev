@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { describeConnectError } from "@/lib/connect-error";
 
 export function SmtpForm() {
   const router = useRouter();
@@ -45,7 +46,8 @@ export function SmtpForm() {
       router.refresh();
     } else {
       const data = await res.json().catch(() => ({}));
-      setError(data.details ?? data.error ?? "Failed to connect");
+      setError(describeConnectError(data));
+      router.refresh();
     }
   }
 
@@ -106,7 +108,7 @@ export function SmtpForm() {
             onChange={(e) => setForm({ ...form, imapPort: Number(e.target.value) })} />
         </label>
       </div>
-      {error && <p className="mb-3 text-sm text-danger">{String(error)}</p>}
+      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
       <button type="submit" disabled={busy}
         className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
         {busy ? "Testing…" : "Connect"}

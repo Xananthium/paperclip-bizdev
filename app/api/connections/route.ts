@@ -74,10 +74,10 @@ export const POST = withOwner(async (req, auth) => {
 
   const test = await requireEmailProvider("smtp").testConnection(connection);
   if (!test.ok) {
-    await db
-      .update(emailConnections)
-      .set({ status: "error", lastError: test.error })
-      .where(eq(emailConnections.id, connection.id));
+    // A connection that never worked is not worth keeping: the settings page
+    // has no delete control, so a persisted error row would sit there forever
+    // (and the customer doc promises failed connections aren't saved).
+    await db.delete(emailConnections).where(eq(emailConnections.id, connection.id));
     return NextResponse.json(
       { error: "connection_test_failed", details: test.error },
       { status: 422 },
