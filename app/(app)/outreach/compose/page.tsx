@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { emailConnections, emailTemplates, contacts, schools } from "@/db/schema";
+import { emailConnections, emailTemplates, contacts, schools, personas } from "@/db/schema";
 import { OutreachNav } from "../_components/OutreachNav";
 import { ComposeForm } from "../_components/ComposeForm";
 
@@ -29,9 +29,11 @@ export default async function ComposePage({
         email: contacts.email,
         schoolName: schools.name,
         state: schools.state,
+        personaName: personas.name,
       })
       .from(contacts)
       .innerJoin(schools, eq(contacts.schoolId, schools.id))
+      .leftJoin(personas, eq(contacts.personaId, personas.id))
       .where(and(eq(contacts.id, params.contactId), eq(contacts.tenantId, auth.tenant.id)));
     if (hit?.email) initialContact = { ...hit, email: hit.email };
   }

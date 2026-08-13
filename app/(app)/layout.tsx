@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { db } from "@/db/client";
+import { personas } from "@/db/schema";
+import { getAccountVocab } from "@/packs/vocab";
 import { DEFAULT_PRODUCT_NAME } from "@/branding";
 import { buyerIntentEnabled } from "@/entitlements";
 import { CommandBar } from "./_components/CommandBar";
@@ -16,6 +20,20 @@ export default async function AppLayout({
 
   const productName = auth.tenant.branding.productName ?? DEFAULT_PRODUCT_NAME;
 
+  // Personas nav shows only when the tenant HAS personas (seeded from its
+  // pack or created in-app) — a pack without them never sees an empty page.
+  // Race events is league-feed vocabulary; it only exists for the education
+  // packs that read those feeds.
+  const [personaRow, vocab] = await Promise.all([
+    db
+      .select({ id: personas.id })
+      .from(personas)
+      .where(eq(personas.tenantId, auth.tenant.id))
+      .limit(1),
+    getAccountVocab(),
+  ]);
+  const hasPersonas = personaRow.length > 0;
+
   // White-label: tenant theme tokens override the Apex Dark defaults.
   const themeOverrides = auth.tenant.branding.theme ?? {};
   const themeCss = Object.entries(themeOverrides)
@@ -27,9 +45,10 @@ export default async function AppLayout({
     { href: "/dashboard", label: "Dashboard" },
     { href: "/activity", label: "Activity" },
     { href: "/leads", label: "Leads" },
+    ...(hasPersonas ? [{ href: "/personas", label: "Personas" }] : []),
     { href: "/deals", label: "Deals" },
     { href: "/catalog", label: "Catalog" },
-    { href: "/events", label: "Race events" },
+    ...(vocab.education ? [{ href: "/events", label: "Race events" }] : []),
     { href: "/commission", label: "Commission" },
     // Approvals is a tab of Outreach, not a second top-level section — one
     // route, one place to find it. The /approvals route and every existing

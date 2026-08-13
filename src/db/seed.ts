@@ -25,6 +25,20 @@ interface PackFile {
   name: string;
   version: number;
   config: Record<string, unknown>;
+  /** Buyer personas seeded insert-if-missing (tenant edits always win). */
+  personas?: {
+    key: string;
+    name: string;
+    roleTitle?: string;
+    laneKey?: string;
+    tier?: "primary" | "secondary";
+    grouping?: string;
+    goals?: string;
+    challenges?: string;
+    howWeHelp?: string;
+    profile?: import("./schema/personas").PersonaProfile;
+    titleKeywords?: string[];
+  }[];
   signals: {
     key: string;
     label: string;
@@ -314,6 +328,41 @@ async function main() {
     } else {
       console.log(`  password: ${password}`);
     }
+  }
+
+  // Buyer personas: insert-if-missing ONLY (a tenant's in-app edits always
+  // win over later pack versions), then a one-shot backfill so contacts that
+  // predate the personas get matched. Packs without a `personas` key skip
+  // this entirely — no inserts, no backfill, no log lines.
+  if (packFile.personas?.length) {
+    const { personas } = await import("./schema");
+    let seeded = 0;
+    for (const p of packFile.personas) {
+      const inserted = await db
+        .insert(personas)
+        .values({
+          tenantId: tenant.id,
+          packId: pack.id,
+          key: p.key,
+          name: p.name,
+          roleTitle: p.roleTitle ?? null,
+          laneKey: p.laneKey ?? null,
+          tier: p.tier ?? "primary",
+          grouping: p.grouping ?? null,
+          goals: p.goals ?? null,
+          challenges: p.challenges ?? null,
+          howWeHelp: p.howWeHelp ?? null,
+          profile: p.profile ?? null,
+          titleKeywords: p.titleKeywords ?? [],
+        })
+        .onConflictDoNothing()
+        .returning({ id: personas.id });
+      seeded += inserted.length;
+    }
+    if (seeded > 0) console.log(`[seed] seeded ${seeded} persona(s)`);
+    const { assignPersonasWhereEmpty } = await import("../personas/assign");
+    const assigned = await assignPersonasWhereEmpty(tenant.id);
+    if (assigned > 0) console.log(`[seed] matched ${assigned} contact(s) to personas`);
   }
 
   console.log("[seed] done");

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
-import {   signalVisible, leads, schools, contacts, signals, signalDefs, emails, notes, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
+import {   signalVisible, leads, schools, contacts, signals, signalDefs, emails, notes, personas, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
 import { NoteForm } from "../../_components/NoteForm";
 import { StageSelect } from "../../_components/StageSelect";
+import { PersonaSelect } from "../../_components/PersonaSelect";
 import { ApproveButtons } from "../../_components/ApproveButtons";
 import { ActivityFeed } from "../../_components/ActivityFeed";
 import { ScoreFeedbackButtons } from "../../_components/ScoreFeedbackButtons";
@@ -34,7 +35,7 @@ export default async function LeadDetailPage({
   if (!lead) notFound();
 
   const [school] = await db.select().from(schools).where(eq(schools.id, lead.schoolId));
-  const [contactRows, signalRows, emailRows, noteRows, activeRegistrationRows] = await Promise.all([
+  const [contactRows, signalRows, emailRows, noteRows, activeRegistrationRows, personaRows] = await Promise.all([
     db
       .select()
       .from(contacts)
@@ -70,6 +71,11 @@ export default async function LeadDetailPage({
           inArray(protectedAccounts.status, ["pending_review", "accepted"]),
         ),
       ),
+    db
+      .select({ id: personas.id, name: personas.name })
+      .from(personas)
+      .where(eq(personas.tenantId, auth.tenant.id))
+      .orderBy(asc(personas.name)),
   ]);
   const activeRegistration = activeRegistrationRows[0] ?? null;
 
@@ -366,6 +372,9 @@ export default async function LeadDetailPage({
                     <span className={c.emailConfidence === "found" ? "text-teal" : "text-amber"}>
                       {c.emailConfidence}
                     </span>
+                  </td>
+                  <td className="px-4 py-2">
+                    <PersonaSelect contactId={c.id} personaId={c.personaId} options={personaRows} />
                   </td>
                   <td className="px-4 py-2 text-right">
                     {/* Straight into the composer with this person already

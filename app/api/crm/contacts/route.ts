@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { and, eq, ilike, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { contacts, schools, leads } from "@/db/schema";
+import { contacts, schools, personas, leads } from "@/db/schema";
 import { withAuth } from "@/auth/api";
 import { enqueueJob } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { isGenericLocalpart } from "@/crawler/contacts";
+import { assignPersonasWhereEmpty } from "@/personas/assign";
 
 /** `sourceUrl` is REQUIRED and must be a real URL.
  *
@@ -43,9 +44,11 @@ export const GET = withAuth(async (req, auth) => {
       schoolId: schools.id,
       schoolName: schools.name,
       state: schools.state,
+      personaName: personas.name,
     })
     .from(contacts)
     .innerJoin(schools, eq(contacts.schoolId, schools.id))
+    .leftJoin(personas, eq(contacts.personaId, personas.id))
     .where(
       and(
         eq(contacts.tenantId, auth.tenant.id),
@@ -110,6 +113,9 @@ export const POST = withAuth(async (req, auth) => {
     `${auth.user.email} added ${body.name ?? body.email} at ${school.name} by hand`,
     { schoolId: school.id, meta: { sourceUrl: body.sourceUrl, email: body.email } },
   );
+
+  // The new contact gets its buyer persona (fills NULL only).
+  await assignPersonasWhereEmpty(auth.tenant.id, school.id);
 
   // Re-score: a school with a contact is a different lead.
   await enqueueJob(auth.tenant.id, "score_lead", { schoolId: school.id }, {

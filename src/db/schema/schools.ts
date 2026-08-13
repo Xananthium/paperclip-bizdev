@@ -285,6 +285,10 @@ export const contacts = pgTable(
     emailConfidence: text("email_confidence", { enum: ["found", "inferred"] }),
     phone: text("phone"),
     department: text("department"),
+    /** Buyer persona (personas table). No FK reference on purpose — the
+     * personas schema imports would cycle; the persona DELETE route nulls
+     * these manually. NULL = unmatched; automation only ever fills NULL. */
+    personaId: uuid("persona_id"),
     sourceUrl: text("source_url"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -151,6 +151,10 @@ export async function POST(req: Request) {
       phone: input.phone,
       sourceUrl: input.sourcePage,
     });
+    // Inbound submitters get a buyer persona too (fills NULL only) — the
+    // form rarely captures a title, but when it does the chip is free.
+    const { assignPersonasWhereEmpty } = await import("@/personas/assign");
+    await assignPersonasWhereEmpty(tenant.id, school.id);
   }
 
   const lead = await ensureLead(tenant.id, school.id);

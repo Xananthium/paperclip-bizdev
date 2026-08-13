@@ -152,6 +152,11 @@ async function main() {
     `[import:csv] imported ${imported} accounts (+${contactsImported} contacts) for ${tenantSlug}`,
   );
 
+  if (contactsImported > 0) {
+    const { assignPersonasWhereEmpty } = await import("../src/personas/assign");
+    const assigned = await assignPersonasWhereEmpty(tenant.id);
+    if (assigned > 0) console.log(`[import:csv] ${assigned} contact(s) matched to personas`);
+  }
 
   if (args.includes("--run")) {
     await enqueueJob(tenant.id, "discover_schools", {}, {

@@ -169,6 +169,13 @@
       "when": 1786486938357,
       "tag": "0023_schools_country",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1786653742657,
+      "tag": "0024_personas",
+      "breakpoints": true
     }
   ]
 }

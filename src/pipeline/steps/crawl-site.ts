@@ -8,6 +8,7 @@ import { crawlSite } from "@/crawler/fetch";
 import { discoverContacts } from "@/crawler/contacts";
 import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
+import { assignPersonasWhereEmpty } from "@/personas/assign";
 import { ensureLead, getPack, getSchool, setLeadStage } from "./shared";
 
 /** Two retries, an hour apart, then leave it to the worklist. Enough to
@@ -129,6 +130,10 @@ export async function crawlSiteStep(job: Job): Promise<void> {
       );
     }
   }
+
+  // Newly discovered contacts get their buyer persona (auto-match fills
+  // NULL only — manual picks survive).
+  await assignPersonasWhereEmpty(job.tenantId, school.id);
 
   const lead = await ensureLead(job.tenantId, school.id);
   await setLeadStage(lead.id, "crawled");

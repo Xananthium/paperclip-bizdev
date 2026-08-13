@@ -33,6 +33,7 @@ import {
   type EnrichmentToolName,
 } from "../tools";
 import { enqueueJob, type Job } from "@/worker/queue";
+import { assignPersonasWhereEmpty } from "@/personas/assign";
 import { getSchool, getTenant, sendableContact, setLeadStage, ensureLead } from "./shared";
 
 const STAFF_PATHS = ["/staff", "/directory", "/staff-directory", "/about/staff", "/faculty", "/our-staff", "/departments"];
@@ -432,6 +433,10 @@ export async function discoverContactsStep(job: Job): Promise<void> {
   if (inserted > 0 && school.crawlStatus === "unreachable") {
     await db.update(schools).set({ crawlStatus: "crawled" }).where(eq(schools.id, school.id));
   }
+
+  // Newly discovered contacts get their buyer persona (auto-match fills
+  // NULL only — manual picks survive).
+  await assignPersonasWhereEmpty(job.tenantId, school.id);
 
   if (await sendableContact(job.tenantId, school.id)) {
     await proceed();

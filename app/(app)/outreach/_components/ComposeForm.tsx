@@ -10,6 +10,7 @@ interface ContactHit {
   email: string;
   schoolName: string;
   state: string | null;
+  personaName?: string | null;
 }
 
 /** Compose a one-off email.
@@ -127,6 +128,11 @@ export function ComposeForm({
             <span>
               <span className="text-ink/90">{picked.name ?? picked.email}</span>
               {picked.title && <span className="text-muted"> · {picked.title}</span>}
+              {picked.personaName && (
+                <span className="ml-2 rounded-full bg-raised px-2 py-0.5 text-[11px] text-muted">
+                  {picked.personaName}
+                </span>
+              )}
               <span className="text-muted">
                 {" "}
                 · {picked.schoolName}
