@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import {
   pendingDiscoveryRun,
   readDiscoverySnapshot,
@@ -138,6 +139,7 @@ function SourceCard({ source, timeZone }: { source: FeedSourceSnapshot; timeZone
 export default async function DiscoverySettingsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   // Pack-aware catalog: an OSM-hunting pack's sources are its territory
   // codes (`map:US-PA`, …) hunted a few per day — NOT the collegiate league
@@ -208,7 +210,7 @@ export default async function DiscoverySettingsPage() {
             {broken.map((s) => s.source).join(", ")} returned nothing usable on the
             last run. Zero results from these sources means{" "}
             <strong>we do not know</strong>, not &ldquo;nothing new&rdquo; — new
-            schools are being missed until this is fixed.
+            {vocab.education ? " schools" : ` ${vocab.nounLower}s`} are being missed until this is fixed.
           </p>
         </div>
       )}
@@ -259,7 +261,7 @@ export default async function DiscoverySettingsPage() {
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted">
             <span>
               <span className="font-semibold text-teal">{snapshot.counts.inserted ?? "—"}</span> new
-              schools
+              {vocab.education ? " schools" : ` ${vocab.nounLower}s`}
             </span>
             <span>{snapshot.counts.alreadyKnown ?? "—"} already known</span>
             <span>{snapshot.counts.evaluated ?? "—"} newly judged</span>
@@ -278,6 +280,7 @@ export default async function DiscoverySettingsPage() {
         }}
         nextRun={pending?.toISOString() ?? null}
         canEdit={auth.role === "owner"}
+        accountNounPlural={vocab.education ? "schools" : `${vocab.nounLower}s`}
       />
     </div>
   );

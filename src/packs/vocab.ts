@@ -38,3 +38,7 @@ export async function getAccountVocab(): Promise<AccountVocab> {
   const pack = await getPack();
   return vocabFromConfig((pack.config ?? {}) as PackConfig);
 }
+
+export function accountTypeLabel(vocab: AccountVocab, type: AccountType): string {
+  return vocab.typeOptions.find((option) => option.value === type)?.label ?? vocab.typeOptions[0]?.label ?? type;
+}

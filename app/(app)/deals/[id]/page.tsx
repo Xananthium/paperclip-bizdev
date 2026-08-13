@@ -1,6 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { deals, dealStageHistory, dealCollections, products, schools } from "@/db/schema";
 import { dealCommissionSummary, type CollectionForCommission } from "@/deals/commission";
@@ -33,6 +34,7 @@ export default async function DealDetailPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const { id } = await params;
 
   const [deal] = await db
@@ -82,7 +84,7 @@ export default async function DealDetailPage({
         <div>
           <h1 className="text-2xl font-semibold">{deal.name}</h1>
           <div className="text-sm text-muted">
-            {school ? school.name : "Unknown school"} · {formatCents(deal.dealValueCents)}
+            {school ? school.name : `Unknown ${vocab.nounLower}`} · {formatCents(deal.dealValueCents)}
           </div>
         </div>
         <div className="flex items-center gap-3">

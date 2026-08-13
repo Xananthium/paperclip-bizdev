@@ -32,7 +32,9 @@ export default async function ActivityPage() {
         Watch the research engine work — every crawl, signal, contact and
         decision, as it happens.
       </p>
-      <DiscoverForm vocab={vocab} allowedStates={allowedStates} />
+      {vocab.education && (
+        <DiscoverForm vocab={vocab} allowedStates={allowedStates} />
+      )}
       <ResearchForm vocab={vocab} />
       <ActivityFeed accountNoun={vocab.nounLower} />
     </div>

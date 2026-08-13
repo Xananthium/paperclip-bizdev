@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 /** ⌘K assistant. Needle (the 26M on-device router) picks the action; hard
  * validation server-side; anything unclear falls back to lead search. */
-export function CommandBar() {
+export function CommandBar({ researchExample }: { researchExample: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -105,7 +105,7 @@ export function CommandBar() {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder='Try: "leads in PA over 50" · "research waynesburg.edu" · "show approvals"'
+            placeholder={`Try: "leads in PA over 50" · "research ${researchExample}" · "show approvals"`}
             className="w-full rounded-xl border-0 bg-transparent px-4 py-3 text-base outline-none"
             disabled={busy}
           />

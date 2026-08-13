@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { asc, isNull, or, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { emailTemplates } from "@/db/schema";
 import { OutreachNav } from "../_components/OutreachNav";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function TemplatesPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   const rows = await db
     .select()
@@ -34,9 +36,9 @@ export default async function TemplatesPage() {
       <OutreachNav active="/outreach/templates" />
       <h1 className="mb-1 text-2xl font-semibold">Templates</h1>
       <p className="mb-4 max-w-3xl text-sm text-muted">
-        Every outreach email is built from these. Slots like {"{{school_name}}"} are filled from
-        real research data at draft time — nothing is written by a language model, which is why a
-        draft can never invent a fact about a school.
+        Every outreach email is built from these. Account slots are filled from
+        real {vocab.nounLower} research data at draft time — nothing is written by a language model,
+        which is why a draft can never invent a fact about an account.
       </p>
       <p className="mb-6 max-w-3xl rounded-lg border border-edge/60 bg-raised/40 px-4 py-3 text-sm text-muted">
         Each template has several <span className="text-ink/85">variants</span> — different ways of

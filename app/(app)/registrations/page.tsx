@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { protectedAccounts, schools, users, leads } from "@/db/schema";
 import { RegistrationActions } from "../_components/RegistrationActions";
@@ -46,6 +47,7 @@ function formatDueCountdown(dueAt: Date, now: Date): { text: string; overdue: bo
 export default async function RegistrationsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   const rows = await db
     .select({
@@ -86,7 +88,7 @@ export default async function RegistrationsPage() {
     <div className="max-w-3xl">
       <h1 className="mb-2 text-2xl font-semibold">Accounts</h1>
       <p className="mb-6 text-sm text-muted">
-        Registered school protections, pending manager review, and their outcomes.
+        Registered {vocab.nounLower} protections, pending manager review, and their outcomes.
       </p>
 
       <h2 className="mb-2 text-lg font-medium">Pending review</h2>

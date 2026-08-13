@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
-import { getAccountVocab } from "@/packs/vocab";
+import { accountTypeLabel, getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import {   signalVisible, leads, schools, contacts, signals, signalDefs, emails, notes, personas, protectedAccounts, users, eventSponsors, raceEvents } from "@/db/schema";
 import { isExplanation } from "@/scoring/breakdown-compat";
@@ -112,7 +112,7 @@ export default async function LeadDetailPage({
         <div>
           <h1 className="text-2xl font-semibold">{school.name}</h1>
           <div className="text-sm text-muted">
-            {school.type === "high_school" ? "High school" : school.type === "college" ? "College" : "Library"}
+            {accountTypeLabel(vocab, school.type)}
             {school.city ? ` · ${school.city}` : ""}
             {school.state ? `, ${school.state}` : ""} ·{" "}
             {school.websiteUrl ? (

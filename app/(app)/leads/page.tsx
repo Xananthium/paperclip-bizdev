@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, desc, eq, exists, gte, ilike, not } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
-import { getAccountVocab } from "@/packs/vocab";
+import { accountTypeLabel, getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { leads, schools, signals } from "@/db/schema";
 import { isInTerritory } from "@/territory";
@@ -40,6 +40,9 @@ export default async function LeadsPage({
   if (!auth) redirect("/login");
   const vocab = await getAccountVocab();
   const params = await searchParams;
+  const branchTitle = vocab.education
+    ? "Branch campus — the main campus is a separate account"
+    : "Branch location — the primary account is separate";
 
   const hasBuyerIntent = buyerIntentEnabled(auth.tenant.settings);
   // Collapses to "all" for a tenant without the buyer-intent entitlement —
@@ -199,9 +202,9 @@ export default async function LeadsPage({
                     )}
                   </td>
                   <td className="px-4 py-2">
-                    {row.schoolType === "high_school" ? "HS" : row.schoolType === "college" ? "College" : "Library"}
+                    {accountTypeLabel(vocab, row.schoolType)}
                     {row.isBranch && (
-                      <span className="ml-1 text-[10px] text-muted/80" title="Branch campus — the main campus is a separate account">
+                      <span className="ml-1 text-[10px] text-muted/80" title={branchTitle}>
                         branch
                       </span>
                     )}
