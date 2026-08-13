@@ -169,6 +169,17 @@ export function parseTerritoryCode(code: string): ParsedTerritoryCode | null {
   return null;
 }
 
+/** Normalize a pack `defaultStates` entry to a canonical territory code.
+ * Entries have always been US-centric — a bare "PA" means Pennsylvania, NOT
+ * Panama, so bare values get the US- prefix. An entry that already carries a
+ * dash ("US-PA", "DE-BY") is canonical and passes through uppercased —
+ * blindly prefixing those produced "US-US-PA", which fails the grammar and
+ * silently degraded the hunt to the whole US. */
+export function normalizeDefaultState(entry: string): string {
+  const v = entry.trim().toUpperCase();
+  return v.includes("-") ? v : `US-${v}`;
+}
+
 /** The single canonical territory list for a tenant.
  *
  * Precedence: `territoryCodes` verbatim when set and non-empty; otherwise

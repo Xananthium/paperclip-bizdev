@@ -134,7 +134,34 @@ async function autonomousBusinessDiscovery(
     },
   );
   console.log(`[discover_schools] ${territory}: ${candidates.length} businesses, ${started} new crawls — ${health}`);
+
+  // A broken hunt (every mirror busy) returns ok:false WITHOUT throwing, so
+  // the queue's crash-backoff never engages and the daily dedupe key blocks a
+  // re-enqueue until tomorrow — one busy hour used to cost the whole day.
+  // Recover inside the day instead: re-enqueue the same hunt a few hours out
+  // (a morning failure at European peak lands the retry in the EU evening),
+  // capped so a dead network can't loop.
+  const attempt = Number(job.payload.discoveryRetry) || 0;
+  if (!ok && attempt < MAX_BROKEN_HUNT_RETRIES) {
+    const day = new Date().toISOString().slice(0, 10);
+    await enqueueJob(
+      job.tenantId,
+      "discover_schools",
+      { territory, limit, discoveryRetry: attempt + 1 },
+      {
+        dedupeKey: `discover_schools:${job.tenantId}:${territory}:${day}:retry${attempt + 1}`,
+        runAfter: new Date(Date.now() + BROKEN_HUNT_RETRY_MS),
+      },
+    );
+    console.log(
+      `[discover_schools] ${territory}: hunt broken — retry ${attempt + 1}/${MAX_BROKEN_HUNT_RETRIES} in ${BROKEN_HUNT_RETRY_MS / 3_600_000}h`,
+    );
+  }
 }
+
+/** Same-day recovery for a broken map hunt: two more shots, 4 hours apart. */
+const MAX_BROKEN_HUNT_RETRIES = 2;
+const BROKEN_HUNT_RETRY_MS = 4 * 60 * 60 * 1000;
 
 async function autonomousCollegeDiscovery(job: Job, state: string, limit: number): Promise<void> {
   await emitActivity(

@@ -27,7 +27,18 @@ const OVERPASS_MIRRORS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  // Non-central-EU mirrors: the three above are DE/DE/AT-hosted and share
+  // their busiest hours (European midday). Geographic spread decorrelates
+  // "every mirror is busy" from the clock.
+  "https://overpass.osm.ch/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ].filter((u): u is string => !!u);
+
+/** One extra sweep over the mirror list after a full miss, with a randomized
+ * pause so a synchronized load spike (all mirrors busy at European noon) gets
+ * a second chance a minute later. Zero cost when any mirror answers. */
+const MIRROR_PASSES = 2;
+const RETRY_PAUSE_MS: [number, number] = [30_000, 90_000];
 
 export interface BusinessCandidate {
   name: string;
@@ -186,51 +197,58 @@ export async function discoverBusinesses(
   // servers frequently answer "Dispatcher ... timeout. The server is probably
   // too busy" as an HTML body — treat that as a miss and roll to the next
   // mirror rather than failing the sweep. A daily hunt must never hang, so
-  // each attempt has a hard client budget.
+  // each attempt has a hard client budget. After a full miss, one jittered
+  // pause and one more sweep — synchronized busy-hours pass quickly.
   let elements: OverpassElement[] | null = null;
-  for (const url of OVERPASS_MIRRORS) {
-    const ac = new AbortController();
-    // Client budget must outlast the server-side [timeout:120] above, or we
-    // abort queries the mirror was about to answer.
-    const timer = setTimeout(() => ac.abort(), 130_000);
-    try {
-      const res = await fetchPublic(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          // Overpass mirrors 406 requests that lack a UA / Accept.
-          "User-Agent": "Pursenda-CRM/1.0 (self-hosted business discovery)",
-          Accept: "application/json",
-        },
-        body: `data=${encodeURIComponent(query)}`,
-        signal: ac.signal,
-      });
-      if (!res.ok) {
-        problems.push(`${hostOf(url)} http ${res.status}`);
-        continue;
+  for (let pass = 0; pass < MIRROR_PASSES && elements === null; pass++) {
+    if (pass > 0) {
+      const [lo, hi] = RETRY_PAUSE_MS;
+      await new Promise((r) => setTimeout(r, lo + Math.random() * (hi - lo)));
+    }
+    for (const url of OVERPASS_MIRRORS) {
+      const ac = new AbortController();
+      // Client budget must outlast the server-side [timeout:120] above, or we
+      // abort queries the mirror was about to answer.
+      const timer = setTimeout(() => ac.abort(), 130_000);
+      try {
+        const res = await fetchPublic(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            // Overpass mirrors 406 requests that lack a UA / Accept.
+            "User-Agent": "Pursenda-CRM/1.0 (self-hosted business discovery)",
+            Accept: "application/json",
+          },
+          body: `data=${encodeURIComponent(query)}`,
+          signal: ac.signal,
+        });
+        if (!res.ok) {
+          problems.push(`${hostOf(url)} http ${res.status}`);
+          continue;
+        }
+        const body = await res.text();
+        const parsed = JSON.parse(body) as { elements?: OverpassElement[]; remark?: string };
+        // A `remark` is the server saying the query was cut short (its own
+        // timeout or memory limit) — with zero elements that is a FAILED hunt
+        // wearing a 200 status, not a quiet day. Observed live: the primary
+        // mirror aborted at our client budget, the fallback answered instantly
+        // with `elements: []` plus a timeout remark, and the sweep reported
+        // "OK — 0 businesses" for a state with hundreds. Roll to the next
+        // mirror instead. A remark WITH elements is a truncated-but-real
+        // result: keep it, but say so.
+        if (parsed.remark && (parsed.elements ?? []).length === 0) {
+          problems.push(`${hostOf(url)}: ${parsed.remark.slice(0, 120)}`);
+          continue;
+        }
+        if (parsed.remark) problems.push(`${hostOf(url)} (partial): ${parsed.remark.slice(0, 120)}`);
+        elements = parsed.elements ?? [];
+        break;
+      } catch (err) {
+        const aborted = err instanceof Error && err.name === "AbortError";
+        problems.push(`${hostOf(url)}: ${aborted ? "timeout (busy)" : "unreachable/non-JSON"}`);
+      } finally {
+        clearTimeout(timer);
       }
-      const body = await res.text();
-      const parsed = JSON.parse(body) as { elements?: OverpassElement[]; remark?: string };
-      // A `remark` is the server saying the query was cut short (its own
-      // timeout or memory limit) — with zero elements that is a FAILED hunt
-      // wearing a 200 status, not a quiet day. Observed live: the primary
-      // mirror aborted at our client budget, the fallback answered instantly
-      // with `elements: []` plus a timeout remark, and the sweep reported
-      // "OK — 0 businesses" for a state with hundreds. Roll to the next
-      // mirror instead. A remark WITH elements is a truncated-but-real
-      // result: keep it, but say so.
-      if (parsed.remark && (parsed.elements ?? []).length === 0) {
-        problems.push(`${hostOf(url)}: ${parsed.remark.slice(0, 120)}`);
-        continue;
-      }
-      if (parsed.remark) problems.push(`${hostOf(url)} (partial): ${parsed.remark.slice(0, 120)}`);
-      elements = parsed.elements ?? [];
-      break;
-    } catch (err) {
-      const aborted = err instanceof Error && err.name === "AbortError";
-      problems.push(`${hostOf(url)}: ${aborted ? "timeout (busy)" : "unreachable/non-JSON"}`);
-    } finally {
-      clearTimeout(timer);
     }
   }
 

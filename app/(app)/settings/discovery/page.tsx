@@ -8,7 +8,7 @@ import {
 } from "@/discovery/feed-health";
 import { resolveTimeZone } from "@/pipeline/steps/daily-discovery";
 import { getPack } from "@/pipeline/steps/shared";
-import { resolveTenantTerritory } from "@/territory";
+import { normalizeDefaultState, resolveTenantTerritory } from "@/territory";
 import { SettingsNav } from "../_components/SettingsNav";
 import { DiscoveryScheduleForm } from "../../_components/DiscoveryScheduleForm";
 
@@ -71,15 +71,18 @@ const HEALTH_STYLE: Record<
   },
 };
 
-function when(iso: string | null): string {
+/** Render in the TENANT's timezone, not the server process's — a UTC
+ * container otherwise reports a 6:04 AM ET run as "10:04 AM". */
+function when(iso: string | null, timeZone: string): string {
   if (!iso) return "never";
   return new Date(iso).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone,
   });
 }
 
-function SourceCard({ source }: { source: FeedSourceSnapshot }) {
+function SourceCard({ source, timeZone }: { source: FeedSourceSnapshot; timeZone: string }) {
   const style = HEALTH_STYLE[source.health];
   const incomplete =
     source.reportedTotal !== null &&
@@ -112,7 +115,7 @@ function SourceCard({ source }: { source: FeedSourceSnapshot }) {
           )}
         </span>
         <span>{source.rowsSeen ?? "—"} rows seen</span>
-        <span>last run {when(source.fetchedAt)}</span>
+        <span>last run {when(source.fetchedAt, timeZone)}</span>
         {source.fromCache && (
           <span className="text-amber">served from cache — live fetch failed</span>
         )}
@@ -149,9 +152,7 @@ export default async function DiscoverySettingsPage() {
   const resolvedTerritory = resolveTenantTerritory(auth.tenant.settings);
   const territory = resolvedTerritory.length
     ? resolvedTerritory
-    : (hints.discoveryHints?.defaultStates ?? []).map(
-        (s: string) => `US-${s.trim().toUpperCase()}`,
-      );
+    : (hints.discoveryHints?.defaultStates ?? []).map(normalizeDefaultState);
 
   const [snapshot, pending] = await Promise.all([
     readDiscoverySnapshot(
@@ -216,9 +217,9 @@ export default async function DiscoverySettingsPage() {
         <div className="mb-6 rounded-xl border-2 border-danger bg-danger/10 p-4">
           <p className="text-sm font-bold text-danger">✕ The last sweep failed outright</p>
           <p className="mt-1 text-xs text-danger">
-            {when(snapshot.lastFailure.at)} — {snapshot.lastFailure.error}. The
+            {when(snapshot.lastFailure.at, timeZone)} — {snapshot.lastFailure.error}. The
             per-source results below are from the last run that completed
-            ({when(snapshot.ranAt)}) and may be stale.
+            ({when(snapshot.ranAt, timeZone)}) and may be stale.
           </p>
         </div>
       )}
@@ -241,13 +242,13 @@ export default async function DiscoverySettingsPage() {
           <h2 className="text-lg font-medium">Source health</h2>
           <span className="text-xs text-muted">
             {snapshot.ranAt
-              ? `from the run at ${when(snapshot.ranAt)} — not re-fetched on load`
+              ? `from the run at ${when(snapshot.ranAt, timeZone)} — not re-fetched on load`
               : "no run recorded yet"}
           </span>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           {snapshot.sources.map((s) => (
-            <SourceCard key={s.source} source={s} />
+            <SourceCard key={s.source} source={s} timeZone={timeZone} />
           ))}
         </div>
       </section>

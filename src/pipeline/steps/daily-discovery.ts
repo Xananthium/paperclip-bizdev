@@ -14,7 +14,7 @@ import { enqueueJob, type Job } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
 import { discoverFromFeeds } from "@/discovery/feeds";
 import { suggestRaceEventsFromFeeds } from "@/discovery/event-feeds";
-import { pickDailyTerritories, resolveTenantTerritory } from "@/territory";
+import { normalizeDefaultState, pickDailyTerritories, resolveTenantTerritory } from "@/territory";
 import { getPack } from "./shared";
 
 /** Local wall-clock hour the sweep runs at. Early enough that a tenant
@@ -332,7 +332,7 @@ async function osmSweep(
   const resolved = resolveTenantTerritory(tenant?.settings ?? {});
   const codes = resolved.length
     ? resolved
-    : (packDefaultStates ?? []).map((s) => `US-${s.trim().toUpperCase()}`);
+    : (packDefaultStates ?? []).map(normalizeDefaultState);
 
   if (codes.length === 0) {
     await emitActivity(
