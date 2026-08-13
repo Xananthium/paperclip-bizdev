@@ -3,9 +3,10 @@ import { redirect, notFound } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
 import { db } from "@/db/client";
-import { leads, schools, signals, signalDefs } from "@/db/schema";
+import { leads, schools, signals, signalDefs, signalVisible } from "@/db/schema";
 import { buyerIntentEnabled } from "@/entitlements";
 import { isExplanation } from "@/scoring/breakdown-compat";
+import { getPack, getPackSignalDefs, packLanes, matchLane } from "@/pipeline/steps/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,13 @@ export default async function BuyerIntentPage() {
       signalCount: sql<number>`count(DISTINCT ${signals.signalDefId})::int`,
       newestAt: sql<Date>`max(${signals.detectedAt})`,
       evidence: sql<string[]>`array_agg(DISTINCT ${signalDefs.label})`,
+      signalKeys: sql<string[]>`array_agg(DISTINCT ${signalDefs.key})`,
     })
     .from(leads)
     .innerJoin(schools, eq(leads.schoolId, schools.id))
-    .innerJoin(signals, eq(signals.schoolId, schools.id))
+    // signalVisible: invalidated/expired evidence never counts here — the
+    // lead page filters it, and this page must agree with the lead page.
+    .innerJoin(signals, and(eq(signals.schoolId, schools.id), signalVisible()))
     .innerJoin(signalDefs, eq(signals.signalDefId, signalDefs.id))
     .where(eq(leads.tenantId, auth.tenant.id))
     .groupBy(leads.id, leads.score, leads.stage, leads.scoreBreakdown, schools.name, schools.type, schools.state)
@@ -57,10 +61,34 @@ export default async function BuyerIntentPage() {
   // decayed by age, bucket-capped, event-sponsorship included — instead of
   // raw recency/counts. Same number the score breakdown shows, so this page
   // and the lead page can never disagree about what "demand" means.
+  // Which OFFER each account's evidence points at — the same lane matcher
+  // drafting uses, run over the account's visible signal keys. Lane-less
+  // packs (education) have no lanes and the column stays null everywhere.
+  const pack = await getPack().catch(() => null);
+  const lanes = pack ? packLanes(pack.config) : [];
+  const defs = pack && lanes.length > 0 ? await getPackSignalDefs(pack.id) : [];
+  const defWeights = new Map(defs.map((d) => [d.key, d.defaultWeight ?? 3]));
+
   const rows = fetched
     .map((r) => ({
       ...r,
       demandTotal: isExplanation(r.breakdown) ? r.breakdown.component_breakdown.demand.total : 0,
+      lane:
+        lanes.length > 0
+          ? matchLane(
+              lanes,
+              (r.signalKeys ?? []).map((key) => ({
+                key,
+                label: key,
+                matchedText: "",
+                sourceUrl: "",
+                evidencePhrase: null,
+                evidencePhrases: null,
+                weight: defWeights.get(key) ?? 3,
+                detectedAt: new Date(r.newestAt),
+              })),
+            )?.label ?? null
+          : null,
     }))
     .sort(
       (a, b) =>
@@ -138,6 +166,7 @@ export default async function BuyerIntentPage() {
               <tr>
                 <th className="px-4 py-2">Account</th>
                 <th className="px-4 py-2">State</th>
+                <th className="px-4 py-2">Offer</th>
                 <th className="px-4 py-2">Evidence</th>
                 <th className="px-4 py-2 text-right">Signals</th>
                 <th className="px-4 py-2">Newest</th>
@@ -157,6 +186,7 @@ export default async function BuyerIntentPage() {
                       </Link>
                     </td>
                     <td className="px-4 py-2 text-muted">{row.state ?? "—"}</td>
+                    <td className="px-4 py-2 text-muted">{row.lane ?? "—"}</td>
                     <td className="px-4 py-2 text-ink/85">
                       {(row.evidence ?? []).slice(0, 3).join(" · ")}
                       {(row.evidence ?? []).length > 3 && (
@@ -178,7 +208,7 @@ export default async function BuyerIntentPage() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-muted/70">
+                  <td colSpan={8} className="px-4 py-10 text-center text-muted/70">
                     No demand evidence detected yet. Evidence appears here as the pipeline finishes
                     detecting signals on crawled accounts.
                   </td>
