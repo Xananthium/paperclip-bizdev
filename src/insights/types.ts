@@ -158,6 +158,9 @@ export interface MeasureValue {
   value: number | null;
   numerator?: number;
   denominator?: number;
+  /** UI convenience: the same measure from the comparison window, filled in
+   * by page code when rendering single-row stats. */
+  comparisonValue?: number | null;
 }
 
 export interface ReportRow {
