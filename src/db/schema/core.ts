@@ -105,6 +105,8 @@ export interface TenantSettings {
      * intent lead filters. Off = fit-only prospecting, which is a complete
      * product, not a crippled one. */
     buyerIntent?: boolean;
+    /** The Insights reporting/dashboards area (nav, pages, APIs, jobs). */
+    insights?: boolean;
   };
 
   /** Beta-program tenant: gets every capability, permanently, and is immune

@@ -19,14 +19,16 @@
 
 import type { TenantSettings } from "@/db/schema/core";
 
-export type FeatureKey = "buyerIntent";
+export type FeatureKey = "buyerIntent" | "insights";
 
-/** Default OFF: buyer intent is sold, not assumed. A tenant that has not
- * bought it must never silently receive it — that is the difference between
- * an upsell and a giveaway. Existing tenants are granted explicitly (see
- * scripts/set-entitlement.ts), never by defaulting this to true. */
+/** Default OFF: gated capabilities are sold, not assumed. A tenant that has
+ * not bought one must never silently receive it — that is the difference
+ * between an upsell and a giveaway. Existing tenants are granted explicitly
+ * (see scripts/set-entitlement.ts), never by defaulting these to true.
+ * `insights` gates the reporting/dashboards area (nav, pages, APIs). */
 export const FEATURE_DEFAULTS: Record<FeatureKey, boolean> = {
   buyerIntent: false,
+  insights: false,
 };
 
 /** Beta-program tenants get EVERYTHING, permanently, and can never be
@@ -57,6 +59,16 @@ export function hasFeature(
   if (isBetaTenant(settings)) return true;
   const value = settings?.features?.[key];
   return typeof value === "boolean" ? value : FEATURE_DEFAULTS[key];
+}
+
+/** Convenience gate for the Insights reporting area. */
+export function insightsEnabled(
+  settings:
+    | Pick<TenantSettings, "features" | "betaProgram">
+    | undefined
+    | null,
+): boolean {
+  return hasFeature(settings, "insights");
 }
 
 /** Convenience for the most-checked gate. */
