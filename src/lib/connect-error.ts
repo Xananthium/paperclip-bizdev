@@ -31,6 +31,14 @@ export function describeConnectError(data: unknown): string {
   if (typeof details === "string" && details) {
     const raw = details;
     const lower = raw.toLowerCase();
+    if (raw.startsWith("IMAP")) {
+      // SMTP passed, IMAP didn't — the sending half is fine, so steer the
+      // user at the reply-tracking fields specifically.
+      if (/auth|login|credentials|535/.test(lower)) {
+        return `Sending works, but the IMAP login for reply tracking was rejected — the app password should cover IMAP too; double-check the username. (${raw.slice(0, 120)})`;
+      }
+      return `Sending works, but the IMAP server for reply tracking couldn't be reached — check the IMAP host (e.g. imap.gmail.com) and port 993, or clear the IMAP fields to connect without reply tracking. (${raw.slice(0, 120)})`;
+    }
     if (/etimedout|econnrefused|ehostunreach|enetunreach|greeting never received|connection timeout/.test(lower)) {
       return `Couldn't reach the mail server — the host may be wrong, or this server blocks outbound SMTP (ports 587/465). (${raw.slice(0, 120)})`;
     }

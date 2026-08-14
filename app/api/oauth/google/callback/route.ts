@@ -20,9 +20,16 @@ function safeEqual(a: string, b: string): boolean {
 
 export const GET = withOwner(async (req, auth) => {
   const url = new URL(req.url);
+  // A person (never an API client) lands here from Google's redirect, so
+  // every failure goes back to the settings page as a readable notice.
+  const settingsUrl = (error: string) =>
+    NextResponse.redirect(new URL(`/settings/email?error=${error}`, req.url));
+
   const code = url.searchParams.get("code");
   if (!code) {
-    return NextResponse.json({ error: "missing_code" }, { status: 400 });
+    // Google redirects with ?error=access_denied (and no code) when the
+    // user cancels the consent screen.
+    return settingsUrl(url.searchParams.get("error") ? "oauth_denied" : "oauth_state_mismatch");
   }
 
   const jar = await cookies();
@@ -33,26 +40,23 @@ export const GET = withOwner(async (req, auth) => {
 
   const returnedState = url.searchParams.get("state");
   if (!expectedState || !returnedState || !safeEqual(expectedState, returnedState)) {
-    return NextResponse.json({ error: "oauth_state_mismatch" }, { status: 403 });
+    return settingsUrl("oauth_state_mismatch");
   }
   if (!codeVerifier) {
-    return NextResponse.json({ error: "oauth_flow_expired" }, { status: 403 });
+    return settingsUrl("oauth_state_mismatch");
   }
 
   const client = oauthClient();
   const { tokens } = await client.getToken({ code, codeVerifier });
   if (!tokens.refresh_token) {
-    return NextResponse.json(
-      { error: "no_refresh_token", hint: "Revoke prior access and retry with consent" },
-      { status: 422 },
-    );
+    return settingsUrl("no_refresh_token");
   }
   client.setCredentials(tokens);
   const gmail = google.gmail({ version: "v1", auth: client });
   const profile = await gmail.users.getProfile({ userId: "me" });
   const fromEmail = profile.data.emailAddress;
   if (!fromEmail) {
-    return NextResponse.json({ error: "no_profile_email" }, { status: 422 });
+    return settingsUrl("oauth_denied");
   }
 
   await db.insert(emailConnections).values({

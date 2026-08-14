@@ -158,6 +158,24 @@ describe("describeConnectError", () => {
     expect(msg).toMatch(/587.*465|465.*587/);
   });
 
+  it("maps IMAP auth failures to the reply-tracking username hint", () => {
+    const msg = describeConnectError({
+      error: "connection_test_failed",
+      details: "IMAP (reply tracking): Invalid credentials (Failure)",
+    });
+    expect(msg).toMatch(/Sending works/);
+    expect(msg).toMatch(/IMAP login/);
+  });
+
+  it("maps IMAP reachability failures to the imap-host hint", () => {
+    const msg = describeConnectError({
+      error: "connection_test_failed",
+      details: "IMAP (reply tracking): connect ECONNREFUSED 1.2.3.4:993",
+    });
+    expect(msg).toMatch(/Sending works/);
+    expect(msg).toMatch(/imap\.gmail\.com/);
+  });
+
   it("falls back sanely on junk", () => {
     expect(describeConnectError(null)).toBe("Failed to connect");
     expect(describeConnectError({})).toBe("Failed to connect");

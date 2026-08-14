@@ -40,9 +40,38 @@ async function testConnection(
     const creds = decryptCredentials<SmtpCredentials>(conn.credentialsEncrypted);
     await assertPublicHost(creds.host);
     await transportFor(creds).verify();
+    if (creds.imap) await verifyImap(creds);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** A typo'd IMAP host used to save as an "active" connection and only
+ * surface later as a poller lastError — by which point reply tracking had
+ * silently done nothing. Verify the IMAP login with the same fail-fast
+ * budget as SMTP so the connect button reports it immediately. */
+async function verifyImap(creds: SmtpCredentials): Promise<void> {
+  const imap = creds.imap;
+  if (!imap) return;
+  await assertPublicHost(imap.host);
+  const client = new ImapFlow({
+    host: imap.host,
+    port: imap.port,
+    secure: imap.secure,
+    auth: { user: creds.user, pass: creds.pass },
+    logger: false,
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  try {
+    await client.connect(); // connects AND authenticates
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`IMAP (reply tracking): ${detail}`);
+  } finally {
+    await client.logout().catch(() => {});
   }
 }
 

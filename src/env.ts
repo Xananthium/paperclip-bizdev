@@ -39,3 +39,18 @@ export function demoAutoLoginEmail(): string | null {
   const value = process.env.DEMO_AUTO_LOGIN_EMAIL;
   return value && value.trim() !== "" ? value : null;
 }
+
+/** Whether the Google OAuth mailbox flow can work on this deployment. The
+ * settings page uses this to render the "Connect Gmail / Google Workspace"
+ * button only when clicking it can succeed — an unconfigured deployment
+ * otherwise dead-ends the user at a 501. Presence-only check (the adapter
+ * still validates values when the flow runs); read fresh like the gates
+ * above. */
+export function isGoogleOauthConfigured(): boolean {
+  return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
+/** Same as isGoogleOauthConfigured, for the Microsoft 365 / Outlook flow. */
+export function isMicrosoftOauthConfigured(): boolean {
+  return Boolean(process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET);
+}

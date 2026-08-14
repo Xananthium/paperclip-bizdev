@@ -65,17 +65,26 @@ Two things to know:
 
 ### Gmail / Google Workspace
 
+**Preferred: the "Connect Gmail / Google Workspace" button** on Settings → Email, when it's shown.
+It signs you in on Google's own page (no password ever touches the CRM), asks for send +
+read-replies permission, and you're done — reply tracking is included automatically, no IMAP
+fields needed. The button only appears on deployments where the admin has configured Google
+sign-in; if you don't see it, use the SMTP form below.
+
+**Fallback: the SMTP form** with an app password:
+
 | | |
 |---|---|
 | SMTP host | `smtp.gmail.com` |
 | Port | `587` (TLS box unticked) |
 | Username | your full Gmail address |
 | Password | **App password**, 16 characters |
-| IMAP host | `imap.gmail.com` |
+| IMAP host | `imap.gmail.com` — this is the same fixed server name for every Gmail account; it is not something you look up in your own settings |
 | IMAP port | `993` |
 
 **To create the app password:** Google Account → Security → turn on 2-Step Verification → search
-"App passwords" → create one named "Init CRM" → copy the 16-character code it gives you.
+"App passwords" → create one named for this CRM → copy the 16-character code it gives you. The
+same app password covers both SMTP (sending) and IMAP (reply tracking).
 
 ### Microsoft 365 / Outlook / Hotmail
 
@@ -162,6 +171,9 @@ The error message the form shows you is the message the mail server sent back. T
 | "Authentication unsuccessful" (Microsoft) | Basic authentication is disabled on your organization's account — see the Microsoft note above. |
 | Connection times out | Wrong host or port, or a network/firewall block. Double-check the host spelling first. |
 | "Must issue a STARTTLS command first" | Port and TLS setting don't match. Use 587 with the TLS box **unticked**, or 465 with it **ticked**. |
+| "Sending works, but the IMAP…" | The SMTP half is fine; the IMAP host/port for reply tracking is wrong. Fix it (Gmail: `imap.gmail.com` / 993) or clear the IMAP fields to connect without reply tracking. |
+| "That sign-in method isn't set up on this deployment yet" | The Gmail/Microsoft button was used on a deployment where the admin hasn't configured that provider's sign-in. Use the SMTP form, or ask the admin to configure OAuth. |
+| The provider's sign-in page says access was denied | You (or your admin) declined the permission screen — nothing was saved. Try the button again and accept. |
 
 Nothing here can damage anything — a failed connection isn't saved. Try again with corrected
 details as many times as you need.

@@ -56,33 +56,32 @@ function adminConsentPage(url: URL): Response {
  * callback. */
 const completeOauth = withOwner(async (req, auth) => {
   const url = new URL(req.url);
+  // A person lands here from Microsoft's redirect — failures go back to the
+  // settings page as a readable notice, mirroring the Google callback.
+  const settingsUrl = (error: string) =>
+    NextResponse.redirect(new URL(`/settings/email?error=${error}`, req.url));
+
   const code = url.searchParams.get("code");
   if (!code) {
-    return NextResponse.json(
-      { error: "missing_code", detail: url.searchParams.get("error_description") ?? undefined },
-      { status: 400 },
-    );
+    return settingsUrl(url.searchParams.get("error") ? "oauth_denied" : "oauth_state_mismatch");
   }
 
   const state = url.searchParams.get("state");
   const cookieState = cookieValue(req, "ms_oauth_state");
   if (!state || !cookieState || !safeEqual(state, cookieState)) {
-    return NextResponse.json({ error: "state_mismatch" }, { status: 400 });
+    return settingsUrl("oauth_state_mismatch");
   }
   const codeVerifier = cookieValue(req, "ms_oauth_verifier");
   if (!codeVerifier) {
-    return NextResponse.json({ error: "oauth_flow_expired" }, { status: 403 });
+    return settingsUrl("oauth_state_mismatch");
   }
 
   const tokens = await exchangeToken({ code, codeVerifier }).catch((err: Error) => err);
   if (tokens instanceof Error) {
-    return NextResponse.json({ error: "token_exchange_failed", detail: tokens.message }, { status: 422 });
+    return settingsUrl("oauth_denied");
   }
   if (!tokens.refresh_token) {
-    return NextResponse.json(
-      { error: "no_refresh_token", hint: "offline_access scope missing or consent not granted" },
-      { status: 422 },
-    );
+    return settingsUrl("no_refresh_token");
   }
 
   const meRes = await fetch("https://graph.microsoft.com/v1.0/me", {
@@ -97,7 +96,7 @@ const completeOauth = withOwner(async (req, auth) => {
   };
   const fromEmail = me.mail ?? me.userPrincipalName;
   if (!meRes.ok || !fromEmail) {
-    return NextResponse.json({ error: "no_profile_email" }, { status: 422 });
+    return settingsUrl("oauth_denied");
   }
 
   await db.insert(emailConnections).values({

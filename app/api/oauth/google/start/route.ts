@@ -10,14 +10,15 @@ import {
   OAUTH_FLOW_TTL_MS,
 } from "@/adapters/email/gmail-oauth";
 
-export const GET = withOwner(async () => {
+export const GET = withOwner(async (req) => {
   let client;
   try {
     client = oauthClient();
   } catch {
-    return NextResponse.json(
-      { error: "google_oauth_not_configured" },
-      { status: 501 },
+    // The settings page hides this button when unconfigured; anyone landing
+    // here anyway (stale tab, direct URL) gets a readable page, not raw JSON.
+    return NextResponse.redirect(
+      new URL("/settings/email?error=oauth_not_configured", req.url),
     );
   }
 

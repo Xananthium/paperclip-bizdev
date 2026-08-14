@@ -7,12 +7,16 @@ import { microsoftOauthConfig, MICROSOFT_SCOPES } from "@/adapters/email/microso
  * start route: owner-only, `state` CSRF cookie, and PKCE S256 — the
  * callback refuses a code that doesn't carry the state back and the token
  * exchange proves possession of the verifier. */
-export const GET = withOwner(async () => {
+export const GET = withOwner(async (req) => {
   let cfg;
   try {
     cfg = microsoftOauthConfig();
   } catch {
-    return NextResponse.json({ error: "microsoft_oauth_not_configured" }, { status: 501 });
+    // Mirrors the Google start route: the button is hidden when unconfigured,
+    // so a direct hit gets sent back to the settings page with a notice.
+    return NextResponse.redirect(
+      new URL("/settings/email?error=oauth_not_configured", req.url),
+    );
   }
 
   const state = randomBytes(32).toString("base64url");
