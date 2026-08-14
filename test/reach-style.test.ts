@@ -92,6 +92,25 @@ describe("lintDraft", () => {
     expect(result.violations).toContain("no_tentative_marker");
   });
 
+  it("rejects any claim of an attachment — the mailer cannot send one", () => {
+    for (const phantom of [
+      "the attached one-page spec",
+      "I've attached the one-page spec",
+      "see the attachment for the one-page spec",
+      "the enclosed one-page spec",
+    ]) {
+      const body = GOOD_BODY.replace("the one-page spec", phantom);
+      const result = lintDraft(GOOD_SUBJECT, body);
+      expect(
+        result.violations.some((v) => v.startsWith("claims_attachment")),
+        `expected claims_attachment for: ${phantom}`,
+      ).toBe(true);
+    }
+    // "attack", "attaché-adjacent" prose must not false-positive.
+    const clean = lintDraft(GOOD_SUBJECT, GOOD_BODY.replace("grant applications", "attack-plan reviews"));
+    expect(clean.violations.some((v) => v.startsWith("claims_attachment"))).toBe(false);
+  });
+
   it("rejects subjects that are uppercase, bait, or the wrong size", () => {
     expect(lintDraft("Sim Racing In The New Lab", GOOD_BODY).violations).toContain("subject_not_lowercase");
     expect(lintDraft("quick one?", GOOD_BODY).violations).toContain("subject_bait_punctuation");

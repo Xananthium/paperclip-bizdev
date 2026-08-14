@@ -234,6 +234,14 @@ export function lintDraft(
     violations.push("no_tentative_marker");
   }
 
+  // --- no phantom attachments: the mailer sends text+html only, so any
+  // draft telling the reader something is "attached" or "enclosed" is
+  // promising a document that will never arrive (the Init Esports
+  // "attached Email Data Handling Summary" incident, 2026-08-14) ---
+  if (/\b(attach(?:ed|ment|ments|ing)?|enclos(?:ed|ing|ure))\b/i.test(body)) {
+    violations.push("claims_attachment: emails cannot carry attachments — never reference one");
+  }
+
   // --- the model must not write greeting or compliance parts ---
   if (/^\s*(hi|hello|dear|hey)\b/i.test(body)) violations.push("body_contains_greeting");
   if (/unsubscribe/i.test(body)) violations.push("body_contains_unsubscribe");
@@ -255,4 +263,5 @@ export const STYLE_CONTRACT_PROMPT = `WRITING CONTRACT (deterministically enforc
 - Never write: ${BANNED_PHRASES.slice(0, 14).join("; ")} — or anything in that register.
 - No hype, no manufactured urgency, no unsupported compliments, no calendar links.
 - Do NOT write a greeting line, sign-off, sender name, postal address, or unsubscribe text — those are appended by the system.
+- Never say anything is attached or enclosed — this system cannot send attachments, so an "attached" document is a broken promise to the reader.
 - Make no claim that is not in the supplied evidence or the approved product facts.`;
