@@ -104,6 +104,57 @@ export function ExploreBuilder({
   const [errors, setErrors] = useState<string[]>([]);
   const [envelope, setEnvelope] = useState<RunEnvelope | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [question, setQuestion] = useState("");
+  const [askBusy, setAskBusy] = useState(false);
+  const [interpretation, setInterpretation] = useState<string | null>(null);
+
+  /** Load a (validated) spec into the builder controls. */
+  function applySpec(spec: Record<string, unknown>) {
+    const s = spec as typeof init;
+    if (s.data_source) setSourceKey(s.data_source);
+    setMetricKeys(s.measures?.map((m) => m.metric) ?? []);
+    const cat = s.dimensions?.find((d) => !d.date_grain);
+    const dated = s.dimensions?.find((d) => d.date_grain);
+    setCategoricalDim(cat?.field ?? "");
+    setDateGrainField(dated?.field ?? "");
+    setDateGrain(dated?.date_grain ?? "week");
+    setRangeMode(s.time_range?.mode ?? "relative");
+    setRelativePeriod(s.time_range?.relative_period ?? "last_30d");
+    setAbsStart(s.time_range?.start ?? "");
+    setAbsEnd(s.time_range?.end ?? "");
+    setComparison(s.comparison ?? "none");
+    setFilters(
+      s.filters?.children
+        ?.filter((c) => "field" in c)
+        .map((c) => ({ field: c.field, op: c.op, value: String(c.value ?? "") })) ?? [],
+    );
+    setEnvelope(null);
+  }
+
+  async function ask() {
+    if (question.trim().length < 5) return;
+    setAskBusy(true);
+    setErrors([]);
+    setInterpretation(null);
+    try {
+      const res = await fetch("/api/insights/assistant", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: question.trim() }),
+      });
+      const body = await res.json();
+      if (!res.ok || !body.ok) {
+        setErrors(body.errors ?? ["The assistant couldn't build that report."]);
+      } else {
+        applySpec(body.spec);
+        setInterpretation(body.interpretation ?? null);
+      }
+    } catch {
+      setErrors(["The assistant request failed — check your connection."]);
+    } finally {
+      setAskBusy(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/insights/catalog")
@@ -224,6 +275,31 @@ export function ExploreBuilder({
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(280px,360px)_1fr]">
       <div className="flex flex-col gap-4">
+        <div className="rounded-lg border border-edge/60 bg-raised/30 p-3">
+          <label className={labelCls} htmlFor="ex-ask">
+            Ask a question (AI drafts the report — you preview and save)
+          </label>
+          <div className="flex gap-1">
+            <input
+              id="ex-ask"
+              className={selectCls}
+              placeholder='e.g. "reply rate by state for the last quarter"'
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && ask()}
+            />
+            <button
+              type="button"
+              onClick={ask}
+              disabled={askBusy || question.trim().length < 5}
+              className="shrink-0 rounded-md border border-edge px-3 py-1.5 text-sm hover:bg-raised disabled:opacity-50"
+            >
+              {askBusy ? "Thinking…" : "Draft"}
+            </button>
+          </div>
+          {interpretation && <p className="mt-2 text-xs text-teal">Understood as: {interpretation}</p>}
+        </div>
+
         <div>
           <label className={labelCls} htmlFor="ex-source">1 · Data source</label>
           <select

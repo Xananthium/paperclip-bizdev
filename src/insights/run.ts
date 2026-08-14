@@ -140,7 +140,23 @@ export async function runReport(spec: ReportSpec, opts: RunOptions): Promise<Run
    * the generic compiler. All emit the same aliases (d0…, alias/__num/__den)
    * so downstream processing is identical. */
   const isTemplate = metrics.some((m) => m.kind === "template");
-  const useRollup = !isTemplate && chooseRollup(spec, metrics);
+  let useRollup =
+    !isTemplate &&
+    chooseRollup(spec, metrics, {
+      todayLocal: localDateString(now, timezone),
+      periodEndDate: period?.endDate,
+    });
+  if (useRollup && period) {
+    // Coverage check: the rollup must actually reach the period's end —
+    // an empty or lagging rollup falls back to live rather than silently
+    // showing zeros.
+    const [freshness] = await execute(
+      rawSql`select max(day) as max_day from insights_email_daily where tenant_id = ${opts.tenantId}`,
+      5_000,
+    );
+    const maxDay = (freshness?.max_day as string | null) ?? null;
+    if (!maxDay || maxDay < period.endDate) useRollup = false;
+  }
   let sourceLabel = "live";
   let compiled: { dimensionAliases: string[]; measures: CompiledMeasure[]; query: ReturnType<typeof rawSql> };
   let comparisonCompiled: typeof compiled | null = null;

@@ -36,6 +36,18 @@ describe("chooseRollup decision table", () => {
     });
     expect(chooseRollup(spec, metrics)).toBe(true);
   });
+  it("falls back to live when the window includes today (rollups end yesterday)", () => {
+    const { spec, metrics } = resolve({
+      measures: [{ metric: "emails_sent" }],
+      dimensions: [{ field: "sent_at", date_grain: "day" }],
+    });
+    expect(
+      chooseRollup(spec, metrics, { todayLocal: "2026-08-14", periodEndDate: "2026-08-14" }),
+    ).toBe(false);
+    expect(
+      chooseRollup(spec, metrics, { todayLocal: "2026-08-14", periodEndDate: "2026-08-13" }),
+    ).toBe(true);
+  });
   it("falls back to live on filters", () => {
     const { spec, metrics } = resolve({ filters: { op: "eq", field: "status", value: "sent" } });
     expect(chooseRollup(spec, metrics)).toBe(false);

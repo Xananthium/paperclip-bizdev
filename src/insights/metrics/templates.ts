@@ -52,8 +52,8 @@ export function buildStageConversion(
       ) as advanced
     from ${dealStageHistory} h
     where h.tenant_id = ${ctx.tenantId}
-      and h.created_at >= ${ctx.period.startUtc}
-      and h.created_at < ${ctx.period.endUtc}
+      and h.created_at >= ${ctx.period.startUtc.toISOString()}
+      and h.created_at < ${ctx.period.endUtc.toISOString()}
       and h.to_stage not in ('closed_won', 'closed_lost')
   )
   select ${sql.join([...dimSelects, num, den], sql`, `)} from e`;

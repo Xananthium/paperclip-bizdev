@@ -29,9 +29,24 @@ const ROLLUP_COLUMNS: Record<string, SQL> = {
   suppression_adds: sql`${insightsEmailDaily.suppressionAdds}`,
 };
 
-export function chooseRollup(spec: ReportSpec, metrics: MetricDef[]): boolean {
+export function chooseRollup(
+  spec: ReportSpec,
+  metrics: MetricDef[],
+  opts?: {
+    /** Local calendar date of "today" for the tenant. */
+    todayLocal?: string;
+    /** Inclusive local end date of the resolved period. */
+    periodEndDate?: string;
+  },
+): boolean {
   if (spec.filters || spec.top_n !== undefined || spec.include_other_bucket) return false;
   if (spec.time_range.mode === "all_time") return false;
+  // Rollups are complete only through YESTERDAY (the nightly chain). A
+  // window that includes today would silently undercount today's activity,
+  // so rolling "last 30 days" views stay live+exact; rollups accelerate the
+  // fully-settled historical periods (last full month, absolute past
+  // ranges) — exactly the heavy ones.
+  if (opts?.todayLocal && opts?.periodEndDate && opts.periodEndDate >= opts.todayLocal) return false;
   // Every metric maps into the SAME rollup table (email daily only in v1).
   for (const m of metrics) {
     if (m.timeBasis === "snapshot" || m.kind === "template") return false;

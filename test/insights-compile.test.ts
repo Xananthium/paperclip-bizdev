@@ -98,8 +98,8 @@ describe("compiled SQL shapes", () => {
     const q = toSql();
     expect(q.sql).toMatch(/"sent_at" >= \$/);
     expect(q.sql).toMatch(/"sent_at" < \$/);
-    expect(q.params).toContainEqual(PERIOD.startUtc);
-    expect(q.params).toContainEqual(PERIOD.endUtc);
+    expect(q.params).toContain(PERIOD.startUtc.toISOString());
+    expect(q.params).toContain(PERIOD.endUtc.toISOString());
   });
 
   it("mixed time fields fall back to per-measure FILTER predicates", () => {

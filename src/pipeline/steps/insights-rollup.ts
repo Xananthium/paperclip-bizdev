@@ -92,7 +92,7 @@ export async function ensureInsightsChains(): Promise<void> {
 async function recomputeEmailDaily(tenantId: string, timeZone: string, now: Date): Promise<void> {
   const cutoffDate = localDateString(new Date(now.getTime() - RECOMPUTE_DAYS * 86_400_000), timeZone);
   const [cy, cm, cd] = cutoffDate.split("-").map(Number);
-  const cutoffInstant = localMidnightUtc(cy, cm, cd, timeZone);
+  const cutoffInstant = localMidnightUtc(cy, cm, cd, timeZone).toISOString();
 
   await db.transaction(async (tx) => {
     await tx

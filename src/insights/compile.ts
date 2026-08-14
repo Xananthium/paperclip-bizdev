@@ -110,7 +110,9 @@ function timePredicate(source: DataSourceDef, timeFieldKey: string, period: Reso
   if (field.localCalendar) {
     return sql`${expr} >= ${period.startDate} and ${expr} <= ${period.endDate}`;
   }
-  return sql`${expr} >= ${period.startUtc} and ${expr} < ${period.endUtc}`;
+  // ISO strings, not Date objects: raw-fragment params bypass drizzle's
+  // column driver mapping, and postgres-js refuses to serialize Dates there.
+  return sql`${expr} >= ${period.startUtc.toISOString()} and ${expr} < ${period.endUtc.toISOString()}`;
 }
 
 /** Local-calendar bucket label for a time dimension. */
