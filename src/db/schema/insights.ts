@@ -172,6 +172,73 @@ export const insightAlerts = pgTable(
   (t) => [index("insight_alerts_tenant_ix").on(t.tenantId)],
 );
 
+/* ------------------------------------------------------------------ *
+ * Daily rollups — the ai_usage (tenant_id, day) pattern, with `day` as the
+ * TENANT-LOCAL calendar date and the timezone recorded. The insights_rollup
+ * chain recomputes the trailing 35 days idempotently every night, so late
+ * replies/opens and timezone changes self-heal. These tables are also the
+ * ONLY place snapshot metrics (pipeline value, funnel counts) get history —
+ * a live query cannot reconstruct the past.
+ * ------------------------------------------------------------------ */
+
+export const insightsEmailDaily = pgTable(
+  "insights_email_daily",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    /** Tenant-local calendar day, YYYY-MM-DD. */
+    day: text("day").notNull(),
+    timezone: text("timezone").notNull(),
+    sends: integer("sends").notNull().default(0),
+    firstTouches: integer("first_touches").notNull().default(0),
+    uniqueContacts: integer("unique_contacts").notNull().default(0),
+    uniqueAccounts: integer("unique_accounts").notNull().default(0),
+    /** Send-day cohort outcomes (recomputed nightly so late events land). */
+    opens: integer("opens").notNull().default(0),
+    replies: integer("replies").notNull().default(0),
+    positiveReplies: integer("positive_replies").notNull().default(0),
+    optOuts: integer("opt_outs").notNull().default(0),
+    /** Event-day counts from email_events / suppressions. */
+    bounces: integer("bounces").notNull().default(0),
+    suppressionAdds: integer("suppression_adds").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("insights_email_daily_tenant_day_ux").on(t.tenantId, t.day)],
+);
+
+export const insightsPipelineDaily = pgTable(
+  "insights_pipeline_daily",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    day: text("day").notNull(),
+    timezone: text("timezone").notNull(),
+    stage: text("stage").notNull(),
+    openCount: integer("open_count").notNull().default(0),
+    openValueCents: integer("open_value_cents").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("insights_pipeline_daily_tenant_day_stage_ux").on(t.tenantId, t.day, t.stage)],
+);
+
+export const insightsFunnelDaily = pgTable(
+  "insights_funnel_daily",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    day: text("day").notNull(),
+    timezone: text("timezone").notNull(),
+    leadCount: integer("lead_count").notNull().default(0),
+    qualifiedLeads: integer("qualified_leads").notNull().default(0),
+    eligibleLeads: integer("eligible_leads").notNull().default(0),
+    /** Mean score across all leads that day, 2-decimal fixed. */
+    avgScore: numeric("avg_score", { precision: 8, scale: 2 }),
+    activeAccounts: integer("active_accounts").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("insights_funnel_daily_tenant_day_ux").on(t.tenantId, t.day)],
+);
+
 export const insightExportJobs = pgTable(
   "insight_export_jobs",
   {

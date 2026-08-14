@@ -8,6 +8,8 @@ import { normalizeThreshold } from "@/scoring/threshold";
 import type { ReportSpec } from "./spec";
 import { validateSpec } from "./validate";
 import { compileReport, type CompiledMeasure } from "./compile";
+import { chooseRollup, buildRollupQuery } from "./choose-source";
+import { buildStageConversion } from "./metrics/templates";
 import {
   localDateString,
   resolveRelativePeriod,
@@ -133,21 +135,65 @@ export async function runReport(spec: ReportSpec, opts: RunOptions): Promise<Run
     now,
   };
 
-  /* Top-N first pass. */
-  let topKeys: string[] | undefined;
-  const firstPass = compileReport(spec, validation.resolved, ctx);
-  if (firstPass.topKeysQuery) {
-    const keyRows = await execute(firstPass.topKeysQuery, timeoutMs);
-    topKeys = keyRows.map((r) => String(r.key)).filter((k) => k !== "null");
-  }
-  const compiled = topKeys ? compileReport(spec, validation.resolved, { ...ctx, topKeys }) : firstPass;
-
-  /* Comparison period runs the same spec against a shifted window. */
+  /* Three execution paths, one row shape: template metrics build their own
+   * CTE, rollup-eligible specs sum the daily tables, everything else runs
+   * the generic compiler. All emit the same aliases (d0…, alias/__num/__den)
+   * so downstream processing is identical. */
+  const isTemplate = metrics.some((m) => m.kind === "template");
+  const useRollup = !isTemplate && chooseRollup(spec, metrics);
+  let sourceLabel = "live";
+  let compiled: { dimensionAliases: string[]; measures: CompiledMeasure[]; query: ReturnType<typeof rawSql> };
+  let comparisonCompiled: typeof compiled | null = null;
   const comparisonPeriod =
     spec.comparison !== "none" && period ? shiftPeriod(period, spec.comparison, timezone) : null;
-  const comparisonCompiled = comparisonPeriod
-    ? compileReport(spec, validation.resolved, { ...ctx, period: comparisonPeriod, topKeys })
-    : null;
+
+  if (isTemplate) {
+    if (!period) throw Object.assign(new Error("template metrics need a period"), {
+      validation: { errors: ["stage_conversion needs a date range (not all_time)"] },
+    });
+    // Template metrics always render as ratios (__num/__den).
+    const templateMeasures: CompiledMeasure[] = [
+      {
+        alias: spec.measures[0].alias ?? spec.measures[0].metric,
+        metric: { ...metrics[0], denominator: metrics[0].denominator ?? { kind: "count" } },
+        select: [],
+        orderExpr: rawSql``,
+      },
+    ];
+    const main = buildStageConversion(spec, { tenantId: opts.tenantId, timezone, period });
+    compiled = { ...main, measures: templateMeasures, query: main.query };
+    if (comparisonPeriod) {
+      const prior = buildStageConversion(spec, { tenantId: opts.tenantId, timezone, period: comparisonPeriod });
+      comparisonCompiled = { ...prior, measures: templateMeasures, query: prior.query };
+    }
+    sourceLabel = "template:stage_conversion";
+  } else if (useRollup && period) {
+    const rollupMeasures: CompiledMeasure[] = metrics.map((m, i) => ({
+      alias: spec.measures[i].alias ?? spec.measures[i].metric,
+      metric: m,
+      select: [],
+      orderExpr: rawSql``,
+    }));
+    const main = buildRollupQuery(spec, metrics, { tenantId: opts.tenantId, period });
+    compiled = { ...main, measures: rollupMeasures, query: main.query };
+    if (comparisonPeriod) {
+      const prior = buildRollupQuery(spec, metrics, { tenantId: opts.tenantId, period: comparisonPeriod });
+      comparisonCompiled = { ...prior, measures: rollupMeasures, query: prior.query };
+    }
+    sourceLabel = "rollup:insights_email_daily";
+  } else {
+    /* Top-N first pass. */
+    let topKeys: string[] | undefined;
+    const firstPass = compileReport(spec, validation.resolved, ctx);
+    if (firstPass.topKeysQuery) {
+      const keyRows = await execute(firstPass.topKeysQuery, timeoutMs);
+      topKeys = keyRows.map((r) => String(r.key)).filter((k) => k !== "null");
+    }
+    compiled = topKeys ? compileReport(spec, validation.resolved, { ...ctx, topKeys }) : firstPass;
+    comparisonCompiled = comparisonPeriod
+      ? compileReport(spec, validation.resolved, { ...ctx, period: comparisonPeriod, topKeys })
+      : null;
+  }
 
   const [mainRows, priorRows] = await Promise.all([
     execute(compiled.query, timeoutMs),
@@ -167,7 +213,7 @@ export async function runReport(spec: ReportSpec, opts: RunOptions): Promise<Run
   }
   if (comparisonCompiled) {
     const prior = priorRows.map((r) =>
-      rowToReportRow(r, comparisonCompiled.dimensionAliases, dimKeys, comparisonCompiled.measures),
+      rowToReportRow(r, comparisonCompiled!.dimensionAliases, dimKeys, comparisonCompiled!.measures),
     );
     const datedDim = spec.dimensions.find((d) => d.date_grain)?.field ?? null;
     mergeComparison(rows, prior, dimKeys, datedDim);
@@ -205,7 +251,7 @@ export async function runReport(spec: ReportSpec, opts: RunOptions): Promise<Run
     comparison_range: comparisonPeriod
       ? { start: comparisonPeriod.startDate, end: comparisonPeriod.endDate }
       : null,
-    source: "live",
+    source: sourceLabel,
     metric_versions: Object.fromEntries(metrics.map((m) => [m.key, m.version])),
     columns: [
       ...spec.dimensions.map((d) => ({

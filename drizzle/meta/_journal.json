@@ -183,6 +183,13 @@
       "when": 1786742186887,
       "tag": "0025_tan_leopardon",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1786742558499,
+      "tag": "0026_clear_wendigo",
+      "breakpoints": true
     }
   ]
 }

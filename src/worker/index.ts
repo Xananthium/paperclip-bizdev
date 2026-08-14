@@ -6,6 +6,7 @@ import "../env";
 import { claimJob, completeJob, failJob, reapStaleJobs } from "./queue";
 import { pollRepliesOnce } from "./reply-poller";
 import { stepHandlers } from "@/pipeline/steps";
+import { ensureInsightsChains } from "@/pipeline/steps/insights-rollup";
 
 const POOL_SIZE = 4;
 const IDLE_WAIT_MS = 2000;
@@ -46,6 +47,13 @@ async function workerLoop(slot: number): Promise<void> {
 
 async function main() {
   console.log(`[worker] starting pool of ${POOL_SIZE}`);
+
+  // One pending rollup link per insights-enabled tenant (idempotent —
+  // dedupe swallows duplicates). Soft-fail: a broken boot hook must not
+  // stop the whole worker.
+  ensureInsightsChains().catch((err) =>
+    console.error("[worker] ensureInsightsChains failed:", err),
+  );
 
   const reapTimer = setInterval(() => {
     reapStaleJobs()

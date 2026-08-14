@@ -132,6 +132,14 @@ export function validateSpec(spec: ReportSpec): ValidationResult {
     seen.add(alias);
   }
 
+  /* Template metrics compile their own SQL and must stand alone. */
+  if (metrics.some((m) => m.kind === "template")) {
+    if (metrics.length > 1) errors.push("template metrics must be the report's only measure");
+    if (spec.time_range.mode === "all_time") {
+      errors.push("this metric needs a date range (cohorts have no all-time view)");
+    }
+  }
+
   /* Time-basis mixing: snapshot cannot share a report with event/cohort —
    * they answer different questions ("now" vs "during the period"). */
   const bases = new Set(metrics.map((m) => m.timeBasis));
