@@ -85,4 +85,4 @@ What the GoDaddy account owner does:
    can stop follow-ups to anyone who has answered).
 3. Nothing sends automatically — every email is individually approved by JC before it goes out.
 
-Questions or want to do this on a call together: jamal@digitaldisconnections.com or jc@digitaldisconnections.com.
+Questions or want to do this on a call together: jamal@discnxt.com or jc@discnxt.com.
