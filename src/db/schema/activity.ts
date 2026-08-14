@@ -46,7 +46,11 @@ export type ActivityType =
   | "account_registered"
   | "protection_accepted"
   | "protection_rejected"
-  | "protection_expired";
+  | "protection_expired"
+  /** Insights: a scheduled report finished materializing (link in meta). */
+  | "insight_report_ready"
+  /** Insights: a threshold alert fired. */
+  | "insight_alert_triggered";
 
 /** The customer-visible work log. Curated events, NOT raw worker stdout —
  * this is what makes the GUI feel alive. */

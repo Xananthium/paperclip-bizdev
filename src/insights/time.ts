@@ -186,6 +186,38 @@ export function resolveRelativePeriod(
   }
 }
 
+export interface ScheduleLike {
+  cadence: "daily" | "weekly" | "monthly";
+  hourLocal: number;
+  /** ISO weekday 1(Mon)–7(Sun); weekly only. */
+  weekday: number | null;
+  /** 1–28; monthly only. */
+  dayOfMonth: number | null;
+}
+
+/** Next delivery instant strictly after `after`, at the schedule's local
+ * wall-clock hour. Iterates day by day (≤ 62 steps for monthly), which
+ * keeps the DST handling identical to every other local-time computation
+ * here. */
+export function nextScheduleRun(schedule: ScheduleLike, timeZone: string, after: Date): Date {
+  const hourMs = schedule.hourLocal * 3_600_000;
+  for (let i = 0; i <= 62; i++) {
+    const probe = new Date(after.getTime() + i * 86_400_000);
+    const dateStr = localDateString(probe, timeZone);
+    const [y, m, d] = ymd(dateStr);
+    if (schedule.cadence === "weekly") {
+      const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      const iso = dow === 0 ? 7 : dow;
+      if (iso !== (schedule.weekday ?? 1)) continue;
+    }
+    if (schedule.cadence === "monthly" && d !== (schedule.dayOfMonth ?? 1)) continue;
+    const instant = new Date(localMidnightUtc(y, m, d, timeZone).getTime() + hourMs);
+    if (instant.getTime() > after.getTime()) return instant;
+  }
+  // Unreachable for valid inputs; fail safe one day out.
+  return new Date(after.getTime() + 86_400_000);
+}
+
 /** The comparison window for a resolved period.
  * previous_period: same local-date length immediately preceding.
  * previous_year: same local dates one year earlier (Feb-29 clamped). */

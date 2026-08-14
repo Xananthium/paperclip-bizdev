@@ -5,34 +5,40 @@ import { useRouter } from "next/navigation";
 
 export function FeatureToggles({
   buyerIntent,
+  insights = false,
   canEdit,
   isBeta,
 }: {
   buyerIntent: boolean;
+  insights?: boolean;
   canEdit: boolean;
   isBeta: boolean;
 }) {
   const router = useRouter();
   const [enabled, setEnabled] = useState(buyerIntent);
+  const [insightsOn, setInsightsOn] = useState(insights);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function toggle(next: boolean) {
+  async function save(body: Record<string, boolean>, apply: () => void) {
     setBusy(true);
     setError(null);
     const res = await fetch("/api/settings/features", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ buyerIntent: next }),
+      body: JSON.stringify(body),
     });
     setBusy(false);
     if (res.ok) {
-      setEnabled(next);
+      apply();
       router.refresh();
     } else {
       setError(res.status === 403 ? "Only an owner can change this." : "Couldn't save.");
     }
   }
+
+  const toggle = (next: boolean) => save({ buyerIntent: next }, () => setEnabled(next));
+  const toggleInsights = (next: boolean) => save({ insights: next }, () => setInsightsOn(next));
 
   return (
     <div className="mb-6 max-w-2xl rounded-xl border border-edge bg-surface p-5">
@@ -91,6 +97,38 @@ export function FeatureToggles({
           </>
         )}
       </p>
+
+      <div className="mt-6 flex items-start justify-between gap-4 border-t border-edge pt-5">
+        <div>
+          <h2 className="mb-1 font-medium">
+            Insights{" "}
+            <span className="ml-1 rounded-full bg-magenta/15 px-2 py-0.5 text-[11px] text-magenta">
+              add-on
+            </span>
+          </h2>
+          <p className="text-sm text-muted">
+            The reporting area: opinionated dashboards (outreach, research, funnel, deliverability),
+            a governed report builder with CSV export, scheduled deliveries, threshold alerts, and
+            the metric catalog. Nightly rollups start automatically when enabled.
+          </p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={isBeta ? true : insightsOn}
+          aria-label="Insights"
+          disabled={!canEdit || busy || isBeta}
+          onClick={() => toggleInsights(!insightsOn)}
+          className={`mt-1 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
+            isBeta || insightsOn ? "bg-primary" : "bg-raised"
+          }`}
+        >
+          <span
+            className={`block h-5 w-5 rounded-full bg-white transition-transform ${
+              isBeta || insightsOn ? "translate-x-[22px]" : "translate-x-0.5"
+            }`}
+          />
+        </button>
+      </div>
 
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       {!canEdit && <p className="mt-3 text-sm text-muted">Only an owner can change this.</p>}

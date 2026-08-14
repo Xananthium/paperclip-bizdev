@@ -72,16 +72,20 @@ export async function enqueueInsightsRollup(
   );
 }
 
-/** Boot hook: one pending link per insights-enabled tenant. Idempotent —
- * enqueueJob's dedupe swallows duplicates. */
+/** Boot hook: one pending rollup link AND one dispatch link per
+ * insights-enabled tenant. Idempotent — enqueueJob's dedupe swallows
+ * duplicates. */
 export async function ensureInsightsChains(): Promise<void> {
+  // Lazy import avoids a circular module edge (dispatch imports run/csv).
+  const { enqueueInsightsDispatch } = await import("./insights-dispatch");
   const rows = await db.select().from(tenants);
   for (const tenant of rows) {
     if (!insightsEnabled(tenant.settings)) continue;
     const timeZone = resolveTimeZone(tenant.settings?.timezone);
     const slot = nextRollupRun(new Date(), timeZone);
     await enqueueInsightsRollup(tenant.id, slot, timeZone);
-    console.log(`[insights_rollup] chain ensured for tenant ${tenant.slug} @ ${slot.toISOString()}`);
+    await enqueueInsightsDispatch(tenant.id, new Date(Date.now() + 60_000));
+    console.log(`[insights_rollup] chains ensured for tenant ${tenant.slug} @ ${slot.toISOString()}`);
   }
 }
 

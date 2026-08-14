@@ -7,7 +7,8 @@ import { withOwner } from "@/auth/api";
 import { isBetaTenant } from "@/entitlements";
 
 const saveSchema = z.object({
-  buyerIntent: z.boolean(),
+  buyerIntent: z.boolean().optional(),
+  insights: z.boolean().optional(),
 });
 
 /** Grant or revoke a paid capability on this workspace.
@@ -31,7 +32,10 @@ export const POST = withOwner(async (req, auth) => {
   // Defence in depth: the entitlement layer already ignores per-feature
   // flags for a beta tenant, but refusing the write here means the stored
   // state can never disagree with what the tenant actually gets.
-  if (isBetaTenant(tenant.settings) && parsed.data.buyerIntent === false) {
+  if (
+    isBetaTenant(tenant.settings) &&
+    (parsed.data.buyerIntent === false || parsed.data.insights === false)
+  ) {
     return NextResponse.json(
       { error: "beta_tenant_cannot_be_downgraded" },
       { status: 409 },
@@ -40,7 +44,11 @@ export const POST = withOwner(async (req, auth) => {
 
   const settingsUpdate = {
     ...tenant.settings,
-    features: { ...tenant.settings.features, buyerIntent: parsed.data.buyerIntent },
+    features: {
+      ...tenant.settings.features,
+      ...(parsed.data.buyerIntent !== undefined ? { buyerIntent: parsed.data.buyerIntent } : {}),
+      ...(parsed.data.insights !== undefined ? { insights: parsed.data.insights } : {}),
+    },
   };
 
   await db.update(tenants).set({ settings: settingsUpdate }).where(eq(tenants.id, auth.tenant.id));

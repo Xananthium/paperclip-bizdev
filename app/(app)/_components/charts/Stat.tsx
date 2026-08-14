@@ -2,20 +2,9 @@
  * 0%), shows numerator/denominator context and an optional comparison
  * delta with directionality-aware coloring. Pure server component. */
 import type { MeasureValue, MetricFormat, Directionality } from "@/insights/types";
+import { formatMetricValue } from "@/insights/format";
 
-export function formatMetricValue(value: number | null, format?: MetricFormat): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  switch (format) {
-    case "percent":
-      return `${(value * 100).toFixed(1)}%`;
-    case "currency_cents":
-      return `$${(value / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-    case "days":
-      return `${value.toFixed(1)}d`;
-    default:
-      return value.toLocaleString("en-US", { maximumFractionDigits: 1 });
-  }
-}
+export { formatMetricValue };
 
 export function Stat({
   label,

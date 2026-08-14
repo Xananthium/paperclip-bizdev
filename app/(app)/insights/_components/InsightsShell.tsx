@@ -9,8 +9,10 @@ const TABS = [
   { href: "/insights/research", label: "Research & evidence" },
   { href: "/insights/pipeline", label: "Funnel & pipeline" },
   { href: "/insights/deliverability", label: "Deliverability" },
+  { href: "/insights/dashboards", label: "Dashboards" },
   { href: "/insights/reports", label: "Reports" },
   { href: "/insights/explore", label: "Explore" },
+  { href: "/insights/scheduled", label: "Scheduled" },
   { href: "/insights/metrics", label: "Metrics" },
   { href: "/insights/health", label: "Data health" },
 ];

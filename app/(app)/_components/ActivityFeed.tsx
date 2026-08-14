@@ -31,6 +31,8 @@ const TYPE_STYLE: Record<string, { icon: string; color: string }> = {
   email_opened: { icon: "👁", color: "text-teal" },
   email_replied: { icon: "↩", color: "text-teal" },
   unsubscribed: { icon: "⛔", color: "text-danger" },
+  insight_report_ready: { icon: "📊", color: "text-primary-hi" },
+  insight_alert_triggered: { icon: "🔔", color: "text-amber" },
 };
 
 export function ActivityFeed({
