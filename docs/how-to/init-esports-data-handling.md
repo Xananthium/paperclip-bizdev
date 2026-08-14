@@ -1,6 +1,6 @@
 # Email Data Handling Summary — Init Esports CRM
 
-**Provider:** Digital Disconnections LTD ("we") · jamal@digitaldisconnections.com
+**Provider:** Discnxt ("we") · jamal@digitaldisconnections.com
 **Customer:** Init Esports
 **Covers:** the mailbox connection between JC.GR@initesports.com and the Init Esports CRM at
 crm.digitaldisconnections.com. Version 2026-08-12.
@@ -30,7 +30,7 @@ the contact as "replied," stop any scheduled follow-ups, and (if the reply asks 
 contacted) suppress all future outreach to that person.
 
 This data is stored in the Init Esports CRM database on infrastructure owned and operated by
-Digital Disconnections in the United States. Init Esports' data lives in its own tenant and is
+Discnxt in the United States. Init Esports' data lives in its own tenant and is
 never shared with, or visible to, any other customer.
 
 ## 4. Security
@@ -38,7 +38,7 @@ never shared with, or visible to, any other customer.
 - Mailbox access tokens are encrypted at rest (AES-256-GCM), are never displayed to anyone, and
   are excluded from logs.
 - The public CRM endpoint is HTTPS-only and sits behind authentication.
-- Access to stored data is limited to Init Esports' own CRM login(s) and Digital Disconnections'
+- Access to stored data is limited to Init Esports' own CRM login(s) and Discnxt's
   operator for maintenance and support.
 
 ## 5. Third parties

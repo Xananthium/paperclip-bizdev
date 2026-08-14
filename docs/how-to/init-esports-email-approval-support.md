@@ -141,7 +141,7 @@ Their admin asked three questions; answered by email (drafted for Mal) + the att
    a tenant AI provider is configured does the snippet go to that provider (disclose this —
    it's in §5 of the data-handling doc). COMMITMENT MADE: deletion within 30 days of written
    request or end of engagement (data-handling doc §6).
-3. **Who is digitaldisconnections.com?** Digital Disconnections LTD — Mal's company; built,
+3. **Who is digitaldisconnections.com?** Discnxt (operating via Digital Disconnections LTD — Mal's company); built,
    hosts, and maintains the CRM and registered the Entra app. One entity.
 
 ## After it's green — first-send checklist
