@@ -331,8 +331,11 @@ export const DATA_SOURCES: Record<string, DataSourceDef> = {
         enumValues: ["check", "ach", "card", "po", "other"],
       }),
       deal_stage: dim("deal_stage", "Deal stage", deals.stage, "enum", { join: "deal", enumValues: DEAL_STAGES }),
-      // date column (not timestamptz) — bucketing treats it as local already.
-      collected_at: timeField("collected_at", "Collected on", dealCollections.collectedAt),
+      // date column (not timestamptz) — already a local calendar value.
+      collected_at: {
+        ...timeField("collected_at", "Collected on", dealCollections.collectedAt),
+        localCalendar: true,
+      },
     },
   },
 
@@ -347,7 +350,16 @@ export const DATA_SOURCES: Record<string, DataSourceDef> = {
       input_tokens: col("input_tokens", "Input tokens", aiUsage.inputTokens, "number"),
       output_tokens: col("output_tokens", "Output tokens", aiUsage.outputTokens, "number"),
       // text YYYY-MM-DD (UTC day) — already a calendar label.
-      day: { key: "day", label: "Day", expr: aiUsage.day, type: "text", dimension: true, filterable: true, timeDimension: true },
+      day: {
+        key: "day",
+        label: "Day",
+        expr: aiUsage.day,
+        type: "text",
+        dimension: true,
+        filterable: true,
+        timeDimension: true,
+        localCalendar: true,
+      },
     },
   },
 };

@@ -53,6 +53,9 @@ export interface FieldDef {
   filterable: boolean;
   /** Eligible for date_grain bucketing and time ranges. */
   timeDimension?: boolean;
+  /** The column already holds a LOCAL calendar value (a `date` column or a
+   * YYYY-MM-DD string) — range and bucket on its labels, no tz conversion. */
+  localCalendar?: boolean;
 }
 
 export interface JoinDef {
