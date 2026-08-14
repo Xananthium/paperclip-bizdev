@@ -37,7 +37,16 @@ export type JobType =
    * crawl→detect→score chain (with a per-date runTag threaded through the
    * dedupe keys) for P3+ accounts whose cached pages have gone stale, so
    * evidence freshness — and the decay clock — reflect the live site. */
-  | "refresh_research";
+  | "refresh_research"
+  /** Insights: self-rescheduling per-tenant daily rollup refresh (trailing
+   * recompute + pipeline snapshot + export pruning). */
+  | "insights_rollup"
+  /** Insights: materialize one CSV export job (cursor-streamed → bytea). */
+  | "insights_export"
+  /** Insights: per-tenant scheduled report/dashboard delivery sweep. */
+  | "insights_schedule_dispatch"
+  /** Insights: per-tenant threshold-alert evaluation sweep. */
+  | "insights_alert_sweep";
 
 export const jobs = pgTable(
   "jobs",

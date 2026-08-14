@@ -90,7 +90,12 @@ export const emails = pgTable(
     }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("emails_tenant_status_ix").on(t.tenantId, t.status), index("emails_lead_ix").on(t.leadId)],
+  (t) => [
+    index("emails_tenant_status_ix").on(t.tenantId, t.status),
+    index("emails_lead_ix").on(t.leadId),
+    // Insights ranges on (tenant, sent_at) constantly — outreach reports.
+    index("emails_tenant_sent_ix").on(t.tenantId, t.sentAt),
+  ],
 );
 
 export const emailEvents = pgTable(

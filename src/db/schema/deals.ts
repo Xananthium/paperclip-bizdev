@@ -117,7 +117,11 @@ export const dealStageHistory = pgTable(
     note: text("note"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("deal_stage_history_deal_created_ix").on(t.dealId, t.createdAt)],
+  (t) => [
+    index("deal_stage_history_deal_created_ix").on(t.dealId, t.createdAt),
+    // Insights ranges stage transitions by (tenant, created_at).
+    index("deal_stage_history_tenant_created_ix").on(t.tenantId, t.createdAt),
+  ],
 );
 
 /** One row per payment collected against a deal. `amountCents` is already

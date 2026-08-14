@@ -13,4 +13,5 @@ export * from "./protection";
 export * from "./scoring";
 export * from "./ai";
 export * from "./audit";
+export * from "./insights";
 export * from "./integrations-registry";
