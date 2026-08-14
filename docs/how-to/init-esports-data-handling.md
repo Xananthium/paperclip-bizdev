@@ -1,6 +1,6 @@
 # Email Data Handling Summary — Init Esports CRM
 
-**Provider:** Discnxt ("we") · jamal@digitaldisconnections.com
+**Provider:** Discnxt ("we") · jamal@digitaldisconnections.com · jc@digitaldisconnections.com
 **Customer:** Init Esports
 **Covers:** the mailbox connection between JC.GR@initesports.com and the Init Esports CRM at
 crm.digitaldisconnections.com. Version 2026-08-12.
@@ -68,5 +68,5 @@ Revoking access stops all sending and reading instantly; it does not require our
 
 ## 8. Questions
 
-jamal@digitaldisconnections.com — happy to walk through any of this on a call, and to sign this document
+jamal@digitaldisconnections.com or jc@digitaldisconnections.com — happy to walk through any of this on a call, and to sign this document
 if a countersigned copy is useful for your records.

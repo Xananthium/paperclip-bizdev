@@ -5,7 +5,7 @@ JC or the Init Esports admin replies with questions or gets stuck. Written 2026-
 
 **State when this was written:** one-pager + cover email handed to Mal for JC to forward.
 Waiting on Init Esports' Microsoft 365 admin to grant consent. Contact address on the one-pager
-is jamal@digitaldisconnections.com.
+is jamal@digitaldisconnections.com or jc@digitaldisconnections.com.
 
 **Cast:**
 - **JC** — the CRM user; mailbox `JC.GR@initesports.com` (Microsoft 365 resold through GoDaddy;
