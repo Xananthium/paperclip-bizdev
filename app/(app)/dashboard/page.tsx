@@ -38,7 +38,7 @@ export default async function DashboardPage() {
     openDealValues,
     { totals: commissionTotals },
     [protectedAccountsCountRow],
-    [upcomingRaceEvents],
+    raceEventRows,
   ] = await Promise.all([
     db.select({ c: dsql<number>`count(*)::int` }).from(schools).where(eq(schools.tenantId, tenantId)),
     db.select({ c: dsql<number>`count(*)::int` }).from(leads).where(and(eq(leads.tenantId, tenantId), gte(leads.score, draftBar))),
@@ -75,16 +75,17 @@ export default async function DashboardPage() {
       .select({ c: dsql<number>`count(*)::int` })
       .from(protectedAccounts)
       .where(and(eq(protectedAccounts.tenantId, tenantId), eq(protectedAccounts.status, "accepted"))),
-    // Upcoming = through the event's last day (endDate for multi-day).
-    db
-      .select({ c: dsql<number>`count(*)::int` })
-      .from(raceEvents)
-      .where(
-        and(
-          eq(raceEvents.tenantId, tenantId),
-          dsql`coalesce(${raceEvents.endDate}, ${raceEvents.eventDate}) >= current_date`,
-        ),
-      ),
+    vocab.education
+      ? db
+          .select({ c: dsql<number>`count(*)::int` })
+          .from(raceEvents)
+          .where(
+            and(
+              eq(raceEvents.tenantId, tenantId),
+              dsql`coalesce(${raceEvents.endDate}, ${raceEvents.eventDate}) >= current_date`,
+            ),
+          )
+      : Promise.resolve([]),
   ]);
 
   const openPipelineCents = openDealValues.reduce((sum, row) => sum + row.dealValueCents, 0);
@@ -165,7 +166,7 @@ export default async function DashboardPage() {
   // row — so the hero now earns its emphasis from colour and placement
   // (last, where the eye lands) rather than from width.
   const tiles: { label: string; value: string | number; href: string; wide?: boolean }[] = [
-    { label: "Schools", value: schoolCount?.c ?? 0, href: "/leads" },
+    { label: `${vocab.noun}s`, value: schoolCount?.c ?? 0, href: "/leads" },
     { label: "Qualified leads", value: qualified?.c ?? 0, href: `/leads?min_score=${draftBar}` },
     { label: "Emails sent", value: sent?.c ?? 0, href: "/leads?stage=sent" },
     { label: "Opened (approx)", value: opened?.c ?? 0, href: "/leads?stage=sent" },
@@ -174,7 +175,9 @@ export default async function DashboardPage() {
     { label: "Jobs queued", value: pendingJobs?.c ?? 0, href: "/activity" },
     { label: "Protected accounts", value: protectedAccountsCountRow?.c ?? 0, href: "/registrations" },
     { label: "Needs research", value: gapCount?.c ?? 0, href: "/gaps" },
-    { label: "Race events (upcoming)", value: upcomingRaceEvents?.c ?? 0, href: "/events" },
+    ...(vocab.education
+      ? [{ label: "Race events (upcoming)", value: raceEventRows[0]?.c ?? 0, href: "/events" }]
+      : []),
     { label: "Open pipeline", value: formatCents(openPipelineCents), href: "/deals" },
     {
       label: "Commission earned (this month)",

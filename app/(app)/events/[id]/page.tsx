@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { raceEvents, eventNotes, eventSponsors, leads, schools, users } from "@/db/schema";
 import { RaceEventStatusSelect } from "../../_components/RaceEventStatusSelect";
@@ -43,6 +44,8 @@ export default async function EventDetailPage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
+  if (!vocab.education) redirect("/dashboard");
   const { id } = await params;
 
   const [event] = await db

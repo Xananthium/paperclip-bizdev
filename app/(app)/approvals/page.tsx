@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab, type AccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { emails, emailTemplates, leads, schools, contacts, tenants, type ScoreBreakdownEntry } from "@/db/schema";
 import type { Explanation } from "@/scoring/spec";
@@ -19,17 +20,19 @@ export const dynamic = "force-dynamic";
  * positive-weight signals already on file are cited, never invented facts
  * about the school. */
 function buildReachRationale(
-  schoolName: string,
+  accountName: string,
   scoreBreakdown: ScoreBreakdownEntry[] | Explanation,
+  vocab: AccountVocab,
 ): { objective: string; evidenceUsed: string; whyRelevant: string; followUp: string } {
   const positives = positiveLabels(scoreBreakdown);
   const evidenceUsed = positives.length ? positives.join("; ") : "No qualifying signals on file.";
+  const angle = vocab.education ? "sim racing" : "the offer";
   const whyRelevant = positives.length
-    ? `${schoolName}'s existing signals suggest sim racing could be a natural next step or opening conversation.`
+    ? `${accountName}'s existing signals suggest ${angle} could be a natural next step or opening conversation.`
     : "No confirmed signal yet — this message tests whether the topic is relevant at all.";
 
   return {
-    objective: `Test whether ${schoolName} is open to adding sim racing — earn a reply or a correction.`,
+    objective: `Test whether ${accountName} is open to ${angle} — earn a reply or a correction.`,
     evidenceUsed,
     whyRelevant,
     followUp:
@@ -40,6 +43,7 @@ function buildReachRationale(
 export default async function ApprovalsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   const rows = await db
     .select({
@@ -153,7 +157,7 @@ export default async function ApprovalsPage() {
       <div className="space-y-4">
         {rows.map((row) => {
           const isReach = row.draftSource === "reach" && row.reachMeta;
-          const rationale = buildReachRationale(row.schoolName, row.scoreBreakdown);
+          const rationale = buildReachRationale(row.schoolName, row.scoreBreakdown, vocab);
           return (
             <div key={row.id} className="rounded-xl border border-edge bg-surface p-5">
               <div className="mb-2 flex items-center justify-between">

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { emailTemplates, emailConnections } from "@/db/schema";
 import { isGenericLocalpart } from "@/crawler/contacts";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function BatchPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
 
   const templateRows = await db
     .select()
@@ -89,7 +91,7 @@ export default async function BatchPage() {
       <h1 className="mb-1 text-2xl font-semibold">Batch</h1>
       <p className="mb-6 max-w-3xl text-sm text-muted">
         One template, many prospects — but each email is rendered against{" "}
-        <span className="text-ink/85">that school&apos;s own research</span>, so a batch of forty
+        <span className="text-ink/85">that {vocab.nounLower}&apos;s own research</span>, so a batch of forty
         is forty different emails that happen to share a structure, not one body copied forty
         times. Prospects already awaiting approval are shown greyed out rather than hidden, so the
         list matches what you expect to see.

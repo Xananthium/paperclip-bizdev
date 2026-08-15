@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
  * data-entry system. */
 const DISQUALIFY_REASONS = [
   { value: "closed", label: "Closed / no longer operating" },
-  { value: "no_program", label: "No athletics or esports program" },
   { value: "not_a_fit", label: "Not a fit for the offer" },
   { value: "out_of_territory", label: "Outside our territory" },
   { value: "do_not_contact", label: "Asked not to be contacted" },
@@ -32,8 +31,15 @@ export function GapActions({
   education?: boolean;
 }) {
   const router = useRouter();
+  const reasons = education
+    ? [
+        DISQUALIFY_REASONS[0],
+        { value: "no_program", label: "No athletics or esports program" },
+        ...DISQUALIFY_REASONS.slice(1),
+      ]
+    : DISQUALIFY_REASONS;
   const [open, setOpen] = useState<"none" | "athletics" | "contact" | "disqualify">("none");
-  const [reason, setReason] = useState(DISQUALIFY_REASONS[0].value);
+  const [reason, setReason] = useState(reasons[0].value);
   const [reasonNote, setReasonNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +186,7 @@ export function GapActions({
             onChange={(e) => setReason(e.target.value)}
             aria-label={`Reason for ruling out ${schoolName}`}
           >
-            {DISQUALIFY_REASONS.map((r) => (
+            {reasons.map((r) => (
               <option key={r.value} value={r.value}>
                 {r.label}
               </option>
@@ -245,7 +251,7 @@ export function GapActions({
             className={`${input} w-52`}
             type="email"
             required
-            placeholder="email@school.edu"
+            placeholder={education ? "email@school.edu" : "name@business.com"}
             value={contact.email}
             onChange={(e) => setContact({ ...contact, email: e.target.value })}
           />

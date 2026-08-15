@@ -1,4 +1,4 @@
-/** Public inbound teardown/contact form (blueprint §9.1). Deliberately
+/** Public inbound project/contact form (blueprint §9.1). Deliberately
  * OPT-IN: the endpoint is live only when CONTACT_FORM_TENANT_SLUG names the
  * tenant that owns inbound leads (a single-tenant bundle sets it to its
  * TENANT_SLUG). Unset — the live multi-tenant deployment today — every
@@ -7,7 +7,7 @@
  * On submit: validate + rate-limit + honeypot → dedupe by site domain, then
  * by submitter email → create/refresh account + contact + lead → record the
  * visitor's own statements as REPORTED CLAIMS (a note, never a crawler
- * fact) → enqueue the research crawl with a 24h teardown target → immutable
+ * fact) → enqueue the research crawl with a one-business-day target → immutable
  * audit. The submitter gets a transactional receipt body and is NEVER
  * enrolled in promotional sequences — outbound to them requires the normal
  * human-approved path with separate consent. */
@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { schools, contacts, notes, tenants } from "@/db/schema";
+import { schools, contacts, notes, tenants, leads } from "@/db/schema";
 import { ensureLead } from "@/pipeline/steps/shared";
 import { enqueueJob } from "@/worker/queue";
 import { emitActivity } from "@/activity/emit";
@@ -26,12 +26,13 @@ const bodySchema = z.object({
   business: z.string().min(2).max(200),
   email: z.string().email().max(200),
   currentUrl: z.string().max(500).optional(),
-  platform: z.string().max(120).optional(),
-  goals: z.string().max(2000).optional(),
+  platform: z.string().max(120).nullable().optional(),
+  goals: z.string().max(2000).nullable().optional(),
   phone: z.string().max(40).optional(),
   sourcePage: z.string().max(300).optional(),
-  referrer: z.string().max(500).optional(),
-  utm: z.record(z.string(), z.string().max(200)).optional(),
+  referrer: z.string().max(500).nullable().optional(),
+  utm: z.record(z.string(), z.string().max(200)).nullable().optional(),
+  externalId: z.string().max(120).optional(),
   /** Honeypot — humans never see it; bots fill it. */
   website: z.string().max(200).optional(),
 });
@@ -69,10 +70,26 @@ function domainOf(url: string): string | null {
   }
 }
 
+function isInternalSmokeSubmission(
+  submitterEmail: string,
+  input: z.infer<typeof bodySchema>,
+): boolean {
+  const [localpart, domain] = submitterEmail.split("@", 2);
+  if (domain !== "digitaldisconnections.com") return false;
+  if (/^(reed|wren|sherry|mercer|paulina|cass|jamal|jc)\+/.test(localpart)) {
+    return true;
+  }
+  const text = [input.name, input.business, input.platform, input.goals, input.sourcePage]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return /\b(internal smoke|smoke test|dis-\d+|dis\d+)\b/.test(text);
+}
+
 const RECEIPT = {
   ok: true,
   message:
-    "Thanks — we got your request. A human will review your site and send a teardown within one business day. This confirmation is the only email trigger; you have not been added to any marketing list.",
+    "Thanks — we got your project inquiry. A human will review it and follow up within one business day. This confirmation is the only email trigger; you have not been added to any marketing list.",
 };
 
 export async function POST(req: Request) {
@@ -100,10 +117,13 @@ export async function POST(req: Request) {
   const siteUrl = input.currentUrl ? normalizeUrl(input.currentUrl) : null;
   const siteDomain = siteUrl ? domainOf(siteUrl) : null;
   const submitterEmail = input.email.toLowerCase();
+  const bridgeExternalId =
+    input.externalId?.trim() || req.headers.get("x-discnxt-lead-id")?.trim() || null;
+  const internalSmoke = isInternalSmokeSubmission(submitterEmail, input);
 
   // --- dedupe: by site domain first, then by submitter email ---
   let school =
-    siteDomain != null
+    !internalSmoke && siteDomain != null
       ? (
           await db
             .select()
@@ -111,7 +131,7 @@ export async function POST(req: Request) {
             .where(eq(schools.tenantId, tenant.id))
         ).find((s) => s.websiteUrl && domainOf(s.websiteUrl) === siteDomain)
       : undefined;
-  if (!school) {
+  if (!school && !internalSmoke) {
     const [byContact] = await db
       .select({ schoolId: contacts.schoolId })
       .from(contacts)
@@ -126,10 +146,20 @@ export async function POST(req: Request) {
       .insert(schools)
       .values({
         tenantId: tenant.id,
-        name: input.business,
+        name:
+          internalSmoke && bridgeExternalId
+            ? `${input.business} internal smoke ${bridgeExternalId.slice(0, 8)}`
+            : input.business,
         type: "company",
-        websiteUrl: siteUrl,
+        websiteUrl: internalSmoke ? null : siteUrl,
         source: "manual",
+        disqualifiedAt: internalSmoke ? new Date() : null,
+        disqualifiedReason: internalSmoke ? "other" : null,
+        disqualifiedNote: internalSmoke
+          ? `Internal DiscNXT form smoke from ${submitterEmail}${
+              bridgeExternalId ? `; Contabo lead ${bridgeExternalId}` : ""
+            }`
+          : null,
       })
       .returning();
   } else if (!school.websiteUrl && siteUrl) {
@@ -158,21 +188,29 @@ export async function POST(req: Request) {
   }
 
   const lead = await ensureLead(tenant.id, school.id);
+  if (internalSmoke) {
+    await db
+      .update(leads)
+      .set({ stage: "lost", eligible: false, updatedAt: new Date() })
+      .where(eq(leads.id, lead.id));
+  }
 
   // The visitor's statements are REPORTED CLAIMS with provenance — never
   // upgraded to crawler facts. The crawl below verifies independently.
   const claims: string[] = [];
   if (input.platform) claims.push(`platform: "${input.platform}"`);
   if (input.goals) claims.push(`goals: "${input.goals}"`);
+  if (bridgeExternalId) claims.push(`externalId: "${bridgeExternalId}"`);
+  if (internalSmoke) claims.push(`internalSmoke: "true"`);
   await db.insert(notes).values({
     tenantId: tenant.id,
     leadId: lead.id,
-    body: `Inbound teardown request from ${input.name} <${submitterEmail}> (reported_claim — visitor-stated, unverified)${claims.length ? `: ${claims.join("; ")}` : ""}${input.referrer ? ` [referrer: ${input.referrer}]` : ""}${input.utm ? ` [utm: ${JSON.stringify(input.utm)}]` : ""}`,
+    body: `Inbound project inquiry from ${input.name} <${submitterEmail}> (reported_claim — visitor-stated, unverified)${claims.length ? `: ${claims.join("; ")}` : ""}${input.referrer ? ` [referrer: ${input.referrer}]` : ""}${input.utm ? ` [utm: ${JSON.stringify(input.utm)}]` : ""}`,
   });
 
-  // Research crawl now; the teardown itself is a human deliverable with a
-  // 24h target surfaced in the activity feed.
-  if (school.websiteUrl || siteUrl) {
+  // Research crawl now; the inquiry follow-up is a human deliverable with a
+  // one-business-day target surfaced in the activity feed.
+  if (!internalSmoke && (school.websiteUrl || siteUrl)) {
     await enqueueJob(tenant.id, "crawl_site", { schoolId: school.id }, {
       dedupeKey: `crawl_site:${school.id}:inbound:${new Date().toISOString().slice(0, 10)}`,
     });
@@ -180,8 +218,19 @@ export async function POST(req: Request) {
   await emitActivity(
     tenant.id,
     "inbound_received",
-    `Teardown requested by ${input.business} — due within 24h (inbound form)`,
-    { schoolId: school.id, leadId: lead.id, meta: { source: "contact_form", due: "24h" } },
+    internalSmoke
+      ? `Internal DiscNXT smoke received and excluded from worklists — ${input.business}`
+      : `Project inquiry received from ${input.business} — due within one business day (inbound form)`,
+    {
+      schoolId: school.id,
+      leadId: lead.id,
+      meta: {
+        source: "contact_form",
+        due: internalSmoke ? null : "one_business_day",
+        externalId: bridgeExternalId,
+        internalSmoke,
+      },
+    },
   );
   await emitAudit({
     tenantId: tenant.id,
@@ -194,6 +243,8 @@ export async function POST(req: Request) {
       siteDomain,
       platformClaim: input.platform ?? null,
       sourcePage: input.sourcePage ?? null,
+      externalId: bridgeExternalId,
+      internalSmoke,
       consent: "transactional_receipt_only",
     },
   });

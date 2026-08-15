@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 const STATUS_COPY: Record<string, { label: string; hint: string; className: string }> = {
   blocked: {
     label: "Site blocks us",
-    hint: "Their firewall refuses automated visitors — a real browser is blocked too. Paste the athletics site.",
+    hint: "Their firewall refuses automated visitors — a real browser is blocked too.",
     className: "bg-danger/15 text-danger",
   },
   unreachable: {
@@ -45,6 +45,9 @@ export default async function GapsPage({
   const auth = await getAuth();
   if (!auth) redirect("/login");
   const vocab = await getAccountVocab();
+  const blockedHint = vocab.education
+    ? "Their firewall refuses automated visitors — a real browser is blocked too. Paste the athletics site."
+    : "Their firewall refuses automated visitors — a real browser is blocked too. Add a direct contact from a source page.";
   const params = await searchParams;
   // Ruled-out accounts are hidden by default. The whole point of the action
   // is that the list stops showing you work you have already decided about.
@@ -176,8 +179,10 @@ export default async function GapsPage({
         <div className="mb-6 rounded-xl border border-amber/40 bg-amber/10 px-4 py-3 text-sm">
           <span className="font-medium text-amber">{blocked.length} of these block our crawler.</span>{" "}
           <span className="text-ink/85">
-            No amount of retrying fixes that — their firewall refuses a real browser too. Pasting an
-            athletics URL is the whole job, and it takes about a minute each.
+            No amount of retrying fixes that — their firewall refuses a real browser too.{" "}
+            {vocab.education
+              ? "Pasting an athletics URL is the whole job, and it takes about a minute each."
+              : "Adding a sourced direct contact is the whole job, and it takes about a minute each."}
           </span>
         </div>
       )}
@@ -197,10 +202,13 @@ export default async function GapsPage({
             </thead>
             <tbody>
               {rows.map((row) => {
-                const status = STATUS_COPY[row.crawlStatus] ?? {
-                  label: row.crawlStatus,
-                  hint: "",
-                  className: "bg-raised text-ink/70",
+                const status = {
+                  ...(STATUS_COPY[row.crawlStatus] ?? {
+                    label: row.crawlStatus,
+                    hint: "",
+                    className: "bg-raised text-ink/70",
+                  }),
+                  ...(row.crawlStatus === "blocked" ? { hint: blockedHint } : {}),
                 };
                 return (
                   <tr key={row.schoolId} className="border-t border-edge/60 align-top first:border-t-0">

@@ -15,6 +15,7 @@ interface Props {
   };
   nextRun: string | null;
   canEdit: boolean;
+  accountNounPlural?: string;
 }
 
 /** Common US zones plus whatever the tenant already has. Not exhaustive by
@@ -31,7 +32,12 @@ const ZONES = [
   "UTC",
 ];
 
-export function DiscoveryScheduleForm({ initial, nextRun, canEdit }: Props) {
+export function DiscoveryScheduleForm({
+  initial,
+  nextRun,
+  canEdit,
+  accountNounPlural = "schools",
+}: Props) {
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -141,7 +147,7 @@ export function DiscoveryScheduleForm({ initial, nextRun, canEdit }: Props) {
       </label>
 
       <label className="mb-4 block text-sm font-medium">
-        New institutions evaluated per run
+        New {accountNounPlural} evaluated per run
         <input
           type="number"
           min={1}
@@ -153,7 +159,7 @@ export function DiscoveryScheduleForm({ initial, nextRun, canEdit }: Props) {
           onBlur={() => save({})}
         />
         <span className="mt-1 block text-xs text-muted">
-          Already-judged schools are skipped before any work happens, so this
+          Already-judged {accountNounPlural} are skipped before any work happens, so this
           caps only the genuinely new ones.
         </span>
       </label>

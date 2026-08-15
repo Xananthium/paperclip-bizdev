@@ -1,3 +1,6 @@
+packages:
+  - "."
+
 allowBuilds:
   '@embedded-postgres/darwin-arm64': true
   # linux-arm64 is what the Docker image (node:24-slim on Apple Silicon)

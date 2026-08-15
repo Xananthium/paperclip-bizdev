@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { emailConnections, emailTemplates, contacts, schools, personas } from "@/db/schema";
 import { OutreachNav } from "../_components/OutreachNav";
@@ -15,6 +16,7 @@ export default async function ComposePage({
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
   const params = await searchParams;
 
   // Arriving from a prospect page: preselect who this is for, so you never
@@ -84,7 +86,12 @@ export default async function ComposePage({
         </div>
       )}
 
-      <ComposeForm postalAddress={postal} templates={templates} initialContact={initialContact} />
+      <ComposeForm
+        postalAddress={postal}
+        templates={templates}
+        initialContact={initialContact}
+        accountNoun={vocab.nounLower}
+      />
     </div>
   );
 }

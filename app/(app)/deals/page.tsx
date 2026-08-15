@@ -158,7 +158,7 @@ export default async function DealsPage({
           type="text"
           name="q"
           defaultValue={params.q ?? ""}
-          placeholder="Search deals or schools…"
+          placeholder={`Search deals or ${vocab.nounLower}s...`}
           className="rounded-md border border-edge px-3 py-1.5 text-sm"
         />
         <select

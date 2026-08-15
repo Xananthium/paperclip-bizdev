@@ -29,10 +29,12 @@ export function ComposeForm({
   postalAddress,
   templates,
   initialContact,
+  accountNoun,
 }: {
   postalAddress: string;
   templates: TemplateChoice[];
   initialContact?: ContactHit | null;
+  accountNoun: string;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -151,7 +153,7 @@ export function ComposeForm({
           <>
             <input
               className={input}
-              placeholder="Search a school, person or address…"
+              placeholder={`Search a ${accountNoun}, person or address...`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -217,7 +219,7 @@ export function ComposeForm({
           className={input}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="Sim racing at …"
+          placeholder="Quick question for..."
         />
       </div>
 

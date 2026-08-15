@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { getAuth } from "@/auth/session";
+import { getAccountVocab } from "@/packs/vocab";
 import { db } from "@/db/client";
 import { raceEvents } from "@/db/schema";
 import { daysOut, partitionRaceEvents } from "@/events/split";
@@ -123,6 +124,8 @@ function EventRows({
 export default async function RaceEventsPage() {
   const auth = await getAuth();
   if (!auth) redirect("/login");
+  const vocab = await getAccountVocab();
+  if (!vocab.education) redirect("/dashboard");
 
   const rows = await db
     .select()
